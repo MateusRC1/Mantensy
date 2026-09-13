@@ -1,0 +1,14 @@
+spring:
+  application:
+    name: autocare
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/autocare}
+    username: ${DB_USERNAME:autocare}
+    password: ${DB_PASSWORD:careauto}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true

@@ -1,0 +1,54 @@
+package br.com.autocare.autocare.exception;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+@RestControllerAdvice
+public class TratadorGlobalExcecoes {
+
+	@ExceptionHandler(EmailJaCadastradoException.class)
+	public ResponseEntity<RespostaErro> tratarEmailJaCadastrado(EmailJaCadastradoException exception) {
+		HttpStatus status = HttpStatus.CONFLICT;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Conflito",
+				exception.getMessage(),
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
+	@ExceptionHandler(UsuarioNaoEncontradoException.class)
+	public ResponseEntity<RespostaErro> tratarUsuarioNaoEncontrado(UsuarioNaoEncontradoException exception) {
+		HttpStatus status = HttpStatus.NOT_FOUND;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Não encontrado",
+				exception.getMessage(),
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
+	@ExceptionHandler(MethodArgumentNotValidException.class)
+	public ResponseEntity<RespostaErro> tratarValidacao(MethodArgumentNotValidException exception) {
+		Map<String, String> campos = new LinkedHashMap<>();
+		exception.getBindingResult().getFieldErrors().forEach(erro ->
+				campos.putIfAbsent(erro.getField(), erro.getDefaultMessage()));
+
+		HttpStatus status = HttpStatus.BAD_REQUEST;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Requisição inválida",
+				"Um ou mais campos estão inválidos",
+				campos);
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+}

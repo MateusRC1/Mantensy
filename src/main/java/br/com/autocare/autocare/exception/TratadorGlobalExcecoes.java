@@ -36,6 +36,55 @@ public class TratadorGlobalExcecoes {
 		return ResponseEntity.status(status).body(resposta);
 	}
 
+	@ExceptionHandler(CnpjJaCadastradoException.class)
+	public ResponseEntity<RespostaErro> tratarCnpjJaCadastrado(CnpjJaCadastradoException exception) {
+		HttpStatus status = HttpStatus.CONFLICT;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Conflito",
+				exception.getMessage(),
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
+	@ExceptionHandler(EmpresaJaCadastradaParaUsuarioException.class)
+	public ResponseEntity<RespostaErro> tratarEmpresaJaCadastradaParaUsuario(
+			EmpresaJaCadastradaParaUsuarioException exception) {
+		HttpStatus status = HttpStatus.CONFLICT;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Conflito",
+				exception.getMessage(),
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
+	@ExceptionHandler(UsuarioNaoEhEmpresaException.class)
+	public ResponseEntity<RespostaErro> tratarUsuarioNaoEhEmpresa(UsuarioNaoEhEmpresaException exception) {
+		HttpStatus status = HttpStatus.BAD_REQUEST;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Requisição inválida",
+				exception.getMessage(),
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
+	@ExceptionHandler(EmpresaNaoEncontradaException.class)
+	public ResponseEntity<RespostaErro> tratarEmpresaNaoEncontrada(EmpresaNaoEncontradaException exception) {
+		HttpStatus status = HttpStatus.NOT_FOUND;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Não encontrado",
+				exception.getMessage(),
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
 	@ExceptionHandler(MethodArgumentNotValidException.class)
 	public ResponseEntity<RespostaErro> tratarValidacao(MethodArgumentNotValidException exception) {
 		Map<String, String> campos = new LinkedHashMap<>();

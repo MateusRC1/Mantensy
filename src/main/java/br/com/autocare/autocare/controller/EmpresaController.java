@@ -1,0 +1,37 @@
+package br.com.autocare.autocare.controller;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+import br.com.autocare.autocare.dto.EmpresaCadastroRequest;
+import br.com.autocare.autocare.dto.EmpresaResponse;
+import br.com.autocare.autocare.service.EmpresaService;
+import jakarta.validation.Valid;
+
+@RestController
+@RequestMapping("/api/empresas")
+public class EmpresaController {
+
+	private final EmpresaService empresaService;
+
+	public EmpresaController(EmpresaService empresaService) {
+		this.empresaService = empresaService;
+	}
+
+	@PostMapping
+	@ResponseStatus(HttpStatus.CREATED)
+	public EmpresaResponse cadastrar(@Valid @RequestBody EmpresaCadastroRequest request) {
+		return empresaService.cadastrar(request);
+	}
+
+	@GetMapping("/{id}")
+	public EmpresaResponse buscarPorId(@PathVariable Long id) {
+		return empresaService.buscarPorId(id);
+	}
+}

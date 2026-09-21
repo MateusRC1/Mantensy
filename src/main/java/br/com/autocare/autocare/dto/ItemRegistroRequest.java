@@ -1,0 +1,66 @@
+package br.com.autocare.autocare.dto;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
+
+public class ItemRegistroRequest {
+
+	@NotBlank(message = "O nome do item é obrigatório")
+	private String nomeItem;
+
+	@Positive(message = "A quantidade deve ser maior que zero")
+	private Double quantidade;
+
+	@PositiveOrZero(message = "O valor unitário deve ser zero ou maior")
+	private Double valorUnitario;
+
+	@Positive(message = "O intervalo em quilômetros deve ser maior que zero")
+	private Integer intervaloKm;
+
+	@Positive(message = "O intervalo em meses deve ser maior que zero")
+	private Integer intervaloMeses;
+
+	public ItemRegistroRequest() {
+	}
+
+	public String getNomeItem() {
+		return nomeItem;
+	}
+
+	public void setNomeItem(String nomeItem) {
+		this.nomeItem = nomeItem;
+	}
+
+	public Double getQuantidade() {
+		return quantidade;
+	}
+
+	public void setQuantidade(Double quantidade) {
+		this.quantidade = quantidade;
+	}
+
+	public Double getValorUnitario() {
+		return valorUnitario;
+	}
+
+	public void setValorUnitario(Double valorUnitario) {
+		this.valorUnitario = valorUnitario;
+	}
+
+	public Integer getIntervaloKm() {
+		return intervaloKm;
+	}
+
+	public void setIntervaloKm(Integer intervaloKm) {
+		this.intervaloKm = intervaloKm;
+	}
+
+	public Integer getIntervaloMeses() {
+		return intervaloMeses;
+	}
+
+	public void setIntervaloMeses(Integer intervaloMeses) {
+		this.intervaloMeses = intervaloMeses;
+	}
+}

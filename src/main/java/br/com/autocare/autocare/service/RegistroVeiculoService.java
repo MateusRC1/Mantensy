@@ -1,0 +1,209 @@
+package br.com.autocare.autocare.service;
+
+import java.util.List;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import br.com.autocare.autocare.dto.ItemRegistroRequest;
+import br.com.autocare.autocare.dto.ItemRegistroResponse;
+import br.com.autocare.autocare.dto.RegistroVeiculoCadastroRequest;
+import br.com.autocare.autocare.dto.RegistroVeiculoResponse;
+import br.com.autocare.autocare.entity.Empresa;
+import br.com.autocare.autocare.entity.ItemRegistro;
+import br.com.autocare.autocare.entity.PropriedadeVeiculo;
+import br.com.autocare.autocare.entity.RegistroVeiculo;
+import br.com.autocare.autocare.entity.Usuario;
+import br.com.autocare.autocare.entity.Veiculo;
+import br.com.autocare.autocare.enums.OrigemRegistro;
+import br.com.autocare.autocare.enums.TipoUsuario;
+import br.com.autocare.autocare.exception.EmpresaNaoEncontradaParaUsuarioException;
+import br.com.autocare.autocare.exception.OrigemRegistroInvalidaException;
+import br.com.autocare.autocare.exception.QuilometragemRegistroInvalidaException;
+import br.com.autocare.autocare.exception.RegistroVeiculoNaoEncontradoException;
+import br.com.autocare.autocare.exception.UsuarioNaoEhEmpresaException;
+import br.com.autocare.autocare.exception.UsuarioNaoEhProprietarioException;
+import br.com.autocare.autocare.exception.UsuarioNaoEncontradoException;
+import br.com.autocare.autocare.exception.UsuarioNaoPodeRegistrarNoVeiculoException;
+import br.com.autocare.autocare.exception.VeiculoNaoEncontradoException;
+import br.com.autocare.autocare.repository.EmpresaRepository;
+import br.com.autocare.autocare.repository.ItemRegistroRepository;
+import br.com.autocare.autocare.repository.PropriedadeVeiculoRepository;
+import br.com.autocare.autocare.repository.RegistroVeiculoRepository;
+import br.com.autocare.autocare.repository.UsuarioRepository;
+import br.com.autocare.autocare.repository.VeiculoRepository;
+
+@Service
+public class RegistroVeiculoService {
+
+	private final RegistroVeiculoRepository registroVeiculoRepository;
+	private final ItemRegistroRepository itemRegistroRepository;
+	private final VeiculoRepository veiculoRepository;
+	private final UsuarioRepository usuarioRepository;
+	private final EmpresaRepository empresaRepository;
+	private final PropriedadeVeiculoRepository propriedadeVeiculoRepository;
+
+	public RegistroVeiculoService(RegistroVeiculoRepository registroVeiculoRepository,
+			ItemRegistroRepository itemRegistroRepository,
+			VeiculoRepository veiculoRepository,
+			UsuarioRepository usuarioRepository,
+			EmpresaRepository empresaRepository,
+			PropriedadeVeiculoRepository propriedadeVeiculoRepository) {
+		this.registroVeiculoRepository = registroVeiculoRepository;
+		this.itemRegistroRepository = itemRegistroRepository;
+		this.veiculoRepository = veiculoRepository;
+		this.usuarioRepository = usuarioRepository;
+		this.empresaRepository = empresaRepository;
+		this.propriedadeVeiculoRepository = propriedadeVeiculoRepository;
+	}
+
+	@Transactional
+	public RegistroVeiculoResponse cadastrar(RegistroVeiculoCadastroRequest request) {
+		Veiculo veiculo = veiculoRepository.findById(request.getVeiculoId())
+				.orElseThrow(() -> new VeiculoNaoEncontradoException(request.getVeiculoId()));
+
+		Usuario usuarioRegistrador = usuarioRepository.findById(request.getUsuarioRegistradorId())
+				.orElseThrow(() -> new UsuarioNaoEncontradoException(request.getUsuarioRegistradorId()));
+
+		Empresa empresa = validarOrigem(request.getOrigem(), usuarioRegistrador, veiculo);
+		validarQuilometragem(request.getQuilometragem(), veiculo);
+
+		RegistroVeiculo registro = new RegistroVeiculo();
+		registro.setVeiculo(veiculo);
+		registro.setUsuarioRegistrador(usuarioRegistrador);
+		registro.setEmpresa(empresa);
+		registro.setTipo(request.getTipo());
+		registro.setData(request.getData());
+		registro.setQuilometragem(request.getQuilometragem());
+		registro.setValorTotal(request.getValorTotal());
+		registro.setObservacao(request.getObservacao());
+		registro.setOrigem(request.getOrigem());
+
+		RegistroVeiculo registroSalvo = registroVeiculoRepository.save(registro);
+
+		List<ItemRegistro> itens = request.getItens().stream()
+				.map(itemRequest -> criarItem(itemRequest, registroSalvo))
+				.toList();
+		List<ItemRegistro> itensSalvos = itemRegistroRepository.saveAll(itens);
+
+		return converterParaResponse(registroSalvo, itensSalvos);
+	}
+
+	public RegistroVeiculoResponse buscarPorId(Long id) {
+		RegistroVeiculo registro = registroVeiculoRepository.findById(id)
+				.orElseThrow(() -> new RegistroVeiculoNaoEncontradoException(id));
+		List<ItemRegistro> itens = itemRegistroRepository.findByRegistroId(id);
+
+		return converterParaResponse(registro, itens);
+	}
+
+	public List<RegistroVeiculoResponse> listarPorVeiculo(Long veiculoId) {
+		veiculoRepository.findById(veiculoId)
+				.orElseThrow(() -> new VeiculoNaoEncontradoException(veiculoId));
+
+		return registroVeiculoRepository.findByVeiculoIdOrderByDataDesc(veiculoId).stream()
+				.map(registro -> converterParaResponse(
+						registro,
+						itemRegistroRepository.findByRegistroId(registro.getId())))
+				.toList();
+	}
+
+	private Empresa validarOrigem(OrigemRegistro origem, Usuario usuarioRegistrador, Veiculo veiculo) {
+		if (origem == OrigemRegistro.PROPRIETARIO) {
+			validarRegistroDoProprietario(usuarioRegistrador, veiculo);
+			return null;
+		}
+
+		if (origem == OrigemRegistro.EMPRESA) {
+			return validarRegistroDaEmpresa(usuarioRegistrador);
+		}
+
+		throw new OrigemRegistroInvalidaException();
+	}
+
+	private void validarRegistroDoProprietario(Usuario usuarioRegistrador, Veiculo veiculo) {
+		if (usuarioRegistrador.getTipoUsuario() != TipoUsuario.PROPRIETARIO) {
+			throw new UsuarioNaoEhProprietarioException(usuarioRegistrador.getId());
+		}
+
+		PropriedadeVeiculo propriedadeAtual = propriedadeVeiculoRepository
+				.findByVeiculoIdAndDataFimIsNull(veiculo.getId())
+				.orElseThrow(() -> new UsuarioNaoPodeRegistrarNoVeiculoException(
+						usuarioRegistrador.getId(),
+						veiculo.getId()));
+
+		if (!propriedadeAtual.getUsuario().getId().equals(usuarioRegistrador.getId())) {
+			throw new UsuarioNaoPodeRegistrarNoVeiculoException(
+					usuarioRegistrador.getId(),
+					veiculo.getId());
+		}
+	}
+
+	private Empresa validarRegistroDaEmpresa(Usuario usuarioRegistrador) {
+		if (usuarioRegistrador.getTipoUsuario() != TipoUsuario.EMPRESA) {
+			throw new UsuarioNaoEhEmpresaException(usuarioRegistrador.getId());
+		}
+
+		return empresaRepository.findByUsuarioId(usuarioRegistrador.getId())
+				.orElseThrow(() -> new EmpresaNaoEncontradaParaUsuarioException(usuarioRegistrador.getId()));
+	}
+
+	private void validarQuilometragem(Integer quilometragem, Veiculo veiculo) {
+		if (quilometragem < veiculo.getQuilometragemAtual()) {
+			throw new QuilometragemRegistroInvalidaException(veiculo.getQuilometragemAtual());
+		}
+	}
+
+	private ItemRegistro criarItem(ItemRegistroRequest request, RegistroVeiculo registro) {
+		ItemRegistro item = new ItemRegistro();
+		item.setRegistro(registro);
+		item.setNomeItem(request.getNomeItem());
+		item.setQuantidade(request.getQuantidade());
+		item.setValorUnitario(request.getValorUnitario());
+		item.setIntervaloKm(request.getIntervaloKm());
+		item.setIntervaloMeses(request.getIntervaloMeses());
+
+		if (request.getIntervaloKm() != null) {
+			item.setQuilometragemLimite(registro.getQuilometragem() + request.getIntervaloKm());
+		}
+
+		if (request.getIntervaloMeses() != null) {
+			item.setDataLimite(registro.getData().toLocalDate().plusMonths(request.getIntervaloMeses()));
+		}
+
+		return item;
+	}
+
+	private RegistroVeiculoResponse converterParaResponse(RegistroVeiculo registro, List<ItemRegistro> itens) {
+		List<ItemRegistroResponse> itensResponse = itens.stream()
+				.map(this::converterItemParaResponse)
+				.toList();
+
+		Long empresaId = registro.getEmpresa() == null ? null : registro.getEmpresa().getId();
+
+		return new RegistroVeiculoResponse(
+				registro.getId(),
+				registro.getVeiculo().getId(),
+				registro.getUsuarioRegistrador().getId(),
+				empresaId,
+				registro.getTipo(),
+				registro.getData(),
+				registro.getQuilometragem(),
+				registro.getValorTotal(),
+				registro.getObservacao(),
+				registro.getOrigem(),
+				itensResponse);
+	}
+
+	private ItemRegistroResponse converterItemParaResponse(ItemRegistro item) {
+		return new ItemRegistroResponse(
+				item.getId(),
+				item.getNomeItem(),
+				item.getQuantidade(),
+				item.getValorUnitario(),
+				item.getIntervaloKm(),
+				item.getIntervaloMeses(),
+				item.getQuilometragemLimite(),
+				item.getDataLimite());
+	}
+}

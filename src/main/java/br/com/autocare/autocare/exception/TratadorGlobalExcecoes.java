@@ -122,6 +122,70 @@ public class TratadorGlobalExcecoes {
 		return ResponseEntity.status(status).body(resposta);
 	}
 
+	@ExceptionHandler(RegistroVeiculoNaoEncontradoException.class)
+	public ResponseEntity<RespostaErro> tratarRegistroVeiculoNaoEncontrado(
+			RegistroVeiculoNaoEncontradoException exception) {
+		HttpStatus status = HttpStatus.NOT_FOUND;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Não encontrado",
+				exception.getMessage(),
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
+	@ExceptionHandler(UsuarioNaoPodeRegistrarNoVeiculoException.class)
+	public ResponseEntity<RespostaErro> tratarUsuarioNaoPodeRegistrarNoVeiculo(
+			UsuarioNaoPodeRegistrarNoVeiculoException exception) {
+		HttpStatus status = HttpStatus.FORBIDDEN;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Acesso negado",
+				exception.getMessage(),
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
+	@ExceptionHandler(OrigemRegistroInvalidaException.class)
+	public ResponseEntity<RespostaErro> tratarOrigemRegistroInvalida(OrigemRegistroInvalidaException exception) {
+		HttpStatus status = HttpStatus.BAD_REQUEST;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Requisição inválida",
+				exception.getMessage(),
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
+	@ExceptionHandler(EmpresaNaoEncontradaParaUsuarioException.class)
+	public ResponseEntity<RespostaErro> tratarEmpresaNaoEncontradaParaUsuario(
+			EmpresaNaoEncontradaParaUsuarioException exception) {
+		HttpStatus status = HttpStatus.NOT_FOUND;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Não encontrado",
+				exception.getMessage(),
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
+	@ExceptionHandler(QuilometragemRegistroInvalidaException.class)
+	public ResponseEntity<RespostaErro> tratarQuilometragemRegistroInvalida(
+			QuilometragemRegistroInvalidaException exception) {
+		HttpStatus status = HttpStatus.BAD_REQUEST;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Requisição inválida",
+				exception.getMessage(),
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
 	@ExceptionHandler(MethodArgumentNotValidException.class)
 	public ResponseEntity<RespostaErro> tratarValidacao(MethodArgumentNotValidException exception) {
 		Map<String, String> campos = new LinkedHashMap<>();

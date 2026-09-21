@@ -85,6 +85,8 @@ class RegistroVeiculoServiceTests {
 				proprietario.getId(),
 				veiculo.getId(),
 				50000);
+		request.getItens().getFirst().setQuantidade(3.0);
+		request.getItens().getFirst().setValorUnitario(10.005);
 
 		when(veiculoRepository.findById(veiculo.getId())).thenReturn(Optional.of(veiculo));
 		when(usuarioRepository.findById(proprietario.getId())).thenReturn(Optional.of(proprietario));
@@ -97,6 +99,7 @@ class RegistroVeiculoServiceTests {
 		assertEquals(20L, response.getId());
 		assertEquals(proprietario.getId(), response.getUsuarioRegistradorId());
 		assertNull(response.getEmpresaId());
+		assertEquals(30.02, response.getValorTotal());
 		assertEquals(60000, response.getItens().getFirst().getQuilometragemLimite());
 		assertEquals(LocalDate.of(2027, 9, 20), response.getItens().getFirst().getDataLimite());
 		assertEquals(50000, veiculo.getQuilometragemAtual());
@@ -202,7 +205,6 @@ class RegistroVeiculoServiceTests {
 		request.setTipo(TipoRegistro.TROCA_OLEO);
 		request.setData(LocalDateTime.of(2026, 9, 20, 10, 0));
 		request.setQuilometragem(quilometragem);
-		request.setValorTotal(200.0);
 		request.setOrigem(origem);
 		request.setItens(List.of(item));
 		return request;

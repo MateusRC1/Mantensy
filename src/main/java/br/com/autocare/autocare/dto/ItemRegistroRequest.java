@@ -1,6 +1,7 @@
 package br.com.autocare.autocare.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 
@@ -9,9 +10,11 @@ public class ItemRegistroRequest {
 	@NotBlank(message = "O nome do item é obrigatório")
 	private String nomeItem;
 
+	@NotNull(message = "A quantidade é obrigatória")
 	@Positive(message = "A quantidade deve ser maior que zero")
 	private Double quantidade;
 
+	@NotNull(message = "O valor unitário é obrigatório")
 	@PositiveOrZero(message = "O valor unitário deve ser zero ou maior")
 	private Double valorUnitario;
 

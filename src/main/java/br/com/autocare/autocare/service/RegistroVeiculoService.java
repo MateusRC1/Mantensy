@@ -67,6 +67,7 @@ public class RegistroVeiculoService {
 
 		Empresa empresa = validarOrigem(request.getOrigem(), usuarioRegistrador, veiculo);
 		validarQuilometragem(request.getQuilometragem(), veiculo);
+		Double valorTotal = calcularValorTotal(request.getItens());
 
 		RegistroVeiculo registro = new RegistroVeiculo();
 		registro.setVeiculo(veiculo);
@@ -75,7 +76,7 @@ public class RegistroVeiculoService {
 		registro.setTipo(request.getTipo());
 		registro.setData(request.getData());
 		registro.setQuilometragem(request.getQuilometragem());
-		registro.setValorTotal(request.getValorTotal());
+		registro.setValorTotal(valorTotal);
 		registro.setObservacao(request.getObservacao());
 		registro.setOrigem(request.getOrigem());
 
@@ -152,6 +153,14 @@ public class RegistroVeiculoService {
 		if (quilometragem < veiculo.getQuilometragemAtual()) {
 			throw new QuilometragemRegistroInvalidaException(veiculo.getQuilometragemAtual());
 		}
+	}
+
+	private Double calcularValorTotal(List<ItemRegistroRequest> itens) {
+		double valorTotal = itens.stream()
+				.mapToDouble(item -> item.getQuantidade() * item.getValorUnitario())
+				.sum();
+
+		return Math.round(valorTotal * 100.0) / 100.0;
 	}
 
 	private ItemRegistro criarItem(ItemRegistroRequest request, RegistroVeiculo registro) {

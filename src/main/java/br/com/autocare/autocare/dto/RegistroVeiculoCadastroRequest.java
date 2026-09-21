@@ -28,9 +28,6 @@ public class RegistroVeiculoCadastroRequest {
 	@PositiveOrZero(message = "A quilometragem deve ser zero ou maior")
 	private Integer quilometragem;
 
-	@PositiveOrZero(message = "O valor total deve ser zero ou maior")
-	private Double valorTotal;
-
 	private String observacao;
 
 	@NotNull(message = "A origem é obrigatória")
@@ -82,14 +79,6 @@ public class RegistroVeiculoCadastroRequest {
 
 	public void setQuilometragem(Integer quilometragem) {
 		this.quilometragem = quilometragem;
-	}
-
-	public Double getValorTotal() {
-		return valorTotal;
-	}
-
-	public void setValorTotal(Double valorTotal) {
-		this.valorTotal = valorTotal;
 	}
 
 	public String getObservacao() {

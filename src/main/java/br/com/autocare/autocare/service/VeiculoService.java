@@ -27,13 +27,16 @@ public class VeiculoService {
 	private final VeiculoRepository veiculoRepository;
 	private final PropriedadeVeiculoRepository propriedadeVeiculoRepository;
 	private final UsuarioRepository usuarioRepository;
+	private final RegistroQuilometragemService registroQuilometragemService;
 
 	public VeiculoService(VeiculoRepository veiculoRepository,
 			PropriedadeVeiculoRepository propriedadeVeiculoRepository,
-			UsuarioRepository usuarioRepository) {
+			UsuarioRepository usuarioRepository,
+			RegistroQuilometragemService registroQuilometragemService) {
 		this.veiculoRepository = veiculoRepository;
 		this.propriedadeVeiculoRepository = propriedadeVeiculoRepository;
 		this.usuarioRepository = usuarioRepository;
+		this.registroQuilometragemService = registroQuilometragemService;
 	}
 
 	@Transactional
@@ -66,6 +69,7 @@ public class VeiculoService {
 		propriedade.setDataInicio(LocalDateTime.now());
 		propriedade.setDataFim(null);
 		propriedadeVeiculoRepository.save(propriedade);
+		registroQuilometragemService.registrarInicial(veiculoSalvo);
 
 		return converterParaResponse(veiculoSalvo, proprietario.getId());
 	}

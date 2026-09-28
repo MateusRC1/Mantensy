@@ -19,7 +19,6 @@ import br.com.autocare.autocare.enums.OrigemRegistro;
 import br.com.autocare.autocare.enums.TipoUsuario;
 import br.com.autocare.autocare.exception.EmpresaNaoEncontradaParaUsuarioException;
 import br.com.autocare.autocare.exception.OrigemRegistroInvalidaException;
-import br.com.autocare.autocare.exception.QuilometragemRegistroInvalidaException;
 import br.com.autocare.autocare.exception.RegistroVeiculoNaoEncontradoException;
 import br.com.autocare.autocare.exception.UsuarioNaoEhEmpresaException;
 import br.com.autocare.autocare.exception.UsuarioNaoEhProprietarioException;
@@ -42,19 +41,22 @@ public class RegistroVeiculoService {
 	private final UsuarioRepository usuarioRepository;
 	private final EmpresaRepository empresaRepository;
 	private final PropriedadeVeiculoRepository propriedadeVeiculoRepository;
+	private final RegistroQuilometragemService registroQuilometragemService;
 
 	public RegistroVeiculoService(RegistroVeiculoRepository registroVeiculoRepository,
 			ItemRegistroRepository itemRegistroRepository,
 			VeiculoRepository veiculoRepository,
 			UsuarioRepository usuarioRepository,
 			EmpresaRepository empresaRepository,
-			PropriedadeVeiculoRepository propriedadeVeiculoRepository) {
+			PropriedadeVeiculoRepository propriedadeVeiculoRepository,
+			RegistroQuilometragemService registroQuilometragemService) {
 		this.registroVeiculoRepository = registroVeiculoRepository;
 		this.itemRegistroRepository = itemRegistroRepository;
 		this.veiculoRepository = veiculoRepository;
 		this.usuarioRepository = usuarioRepository;
 		this.empresaRepository = empresaRepository;
 		this.propriedadeVeiculoRepository = propriedadeVeiculoRepository;
+		this.registroQuilometragemService = registroQuilometragemService;
 	}
 
 	@Transactional
@@ -66,7 +68,6 @@ public class RegistroVeiculoService {
 				.orElseThrow(() -> new UsuarioNaoEncontradoException(request.getUsuarioRegistradorId()));
 
 		Empresa empresa = validarOrigem(request.getOrigem(), usuarioRegistrador, veiculo);
-		validarQuilometragem(request.getQuilometragem(), veiculo);
 		Double valorTotal = calcularValorTotal(request.getItens());
 
 		RegistroVeiculo registro = new RegistroVeiculo();
@@ -86,6 +87,10 @@ public class RegistroVeiculoService {
 				.map(itemRequest -> criarItem(itemRequest, registroSalvo))
 				.toList();
 		List<ItemRegistro> itensSalvos = itemRegistroRepository.saveAll(itens);
+		registroQuilometragemService.atualizarPorRegistro(
+				veiculo,
+				registroSalvo.getQuilometragem(),
+				registroSalvo.getTipo());
 
 		return converterParaResponse(registroSalvo, itensSalvos);
 	}
@@ -147,12 +152,6 @@ public class RegistroVeiculoService {
 
 		return empresaRepository.findByUsuarioId(usuarioRegistrador.getId())
 				.orElseThrow(() -> new EmpresaNaoEncontradaParaUsuarioException(usuarioRegistrador.getId()));
-	}
-
-	private void validarQuilometragem(Integer quilometragem, Veiculo veiculo) {
-		if (quilometragem < veiculo.getQuilometragemAtual()) {
-			throw new QuilometragemRegistroInvalidaException(veiculo.getQuilometragemAtual());
-		}
 	}
 
 	private Double calcularValorTotal(List<ItemRegistroRequest> itens) {

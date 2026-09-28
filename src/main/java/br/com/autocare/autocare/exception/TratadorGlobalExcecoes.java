@@ -173,9 +173,8 @@ public class TratadorGlobalExcecoes {
 		return ResponseEntity.status(status).body(resposta);
 	}
 
-	@ExceptionHandler(QuilometragemRegistroInvalidaException.class)
-	public ResponseEntity<RespostaErro> tratarQuilometragemRegistroInvalida(
-			QuilometragemRegistroInvalidaException exception) {
+	@ExceptionHandler(QuilometragemInvalidaException.class)
+	public ResponseEntity<RespostaErro> tratarQuilometragemInvalida(QuilometragemInvalidaException exception) {
 		HttpStatus status = HttpStatus.BAD_REQUEST;
 		RespostaErro resposta = new RespostaErro(
 				status.value(),

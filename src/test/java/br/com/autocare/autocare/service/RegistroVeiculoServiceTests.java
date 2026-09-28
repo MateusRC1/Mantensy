@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -32,7 +33,7 @@ import br.com.autocare.autocare.entity.Veiculo;
 import br.com.autocare.autocare.enums.OrigemRegistro;
 import br.com.autocare.autocare.enums.TipoRegistro;
 import br.com.autocare.autocare.enums.TipoUsuario;
-import br.com.autocare.autocare.exception.QuilometragemRegistroInvalidaException;
+import br.com.autocare.autocare.exception.QuilometragemInvalidaException;
 import br.com.autocare.autocare.exception.UsuarioNaoPodeRegistrarNoVeiculoException;
 import br.com.autocare.autocare.repository.EmpresaRepository;
 import br.com.autocare.autocare.repository.ItemRegistroRepository;
@@ -62,6 +63,9 @@ class RegistroVeiculoServiceTests {
 	@Mock
 	private PropriedadeVeiculoRepository propriedadeVeiculoRepository;
 
+	@Mock
+	private RegistroQuilometragemService registroQuilometragemService;
+
 	private RegistroVeiculoService registroVeiculoService;
 
 	@BeforeEach
@@ -72,7 +76,8 @@ class RegistroVeiculoServiceTests {
 				veiculoRepository,
 				usuarioRepository,
 				empresaRepository,
-				propriedadeVeiculoRepository);
+				propriedadeVeiculoRepository,
+				registroQuilometragemService);
 	}
 
 	@Test
@@ -103,6 +108,10 @@ class RegistroVeiculoServiceTests {
 		assertEquals(60000, response.getItens().getFirst().getQuilometragemLimite());
 		assertEquals(LocalDate.of(2027, 9, 20), response.getItens().getFirst().getDataLimite());
 		assertEquals(50000, veiculo.getQuilometragemAtual());
+		verify(registroQuilometragemService).atualizarPorRegistro(
+				veiculo,
+				50000,
+				TipoRegistro.TROCA_OLEO);
 	}
 
 	@Test
@@ -128,6 +137,10 @@ class RegistroVeiculoServiceTests {
 		assertEquals(empresa.getId(), response.getEmpresaId());
 		assertEquals(OrigemRegistro.EMPRESA, response.getOrigem());
 		verify(propriedadeVeiculoRepository, never()).findByVeiculoIdAndDataFimIsNull(any());
+		verify(registroQuilometragemService).atualizarPorRegistro(
+				veiculo,
+				51000,
+				TipoRegistro.TROCA_OLEO);
 	}
 
 	@Test
@@ -169,12 +182,18 @@ class RegistroVeiculoServiceTests {
 		when(usuarioRepository.findById(proprietario.getId())).thenReturn(Optional.of(proprietario));
 		when(propriedadeVeiculoRepository.findByVeiculoIdAndDataFimIsNull(veiculo.getId()))
 				.thenReturn(Optional.of(propriedade));
+		prepararPersistencia();
+		doThrow(new QuilometragemInvalidaException())
+				.when(registroQuilometragemService)
+				.atualizarPorRegistro(veiculo, 49999, TipoRegistro.TROCA_OLEO);
 
 		assertThrows(
-				QuilometragemRegistroInvalidaException.class,
+				QuilometragemInvalidaException.class,
 				() -> registroVeiculoService.cadastrar(request));
-		verify(registroVeiculoRepository, never()).save(any());
-		verify(itemRegistroRepository, never()).saveAll(anyList());
+		verify(registroQuilometragemService).atualizarPorRegistro(
+				veiculo,
+				49999,
+				TipoRegistro.TROCA_OLEO);
 	}
 
 	private void prepararPersistencia() {

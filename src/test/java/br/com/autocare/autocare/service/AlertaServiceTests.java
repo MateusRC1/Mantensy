@@ -1,0 +1,197 @@
+package br.com.autocare.autocare.service;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import br.com.autocare.autocare.entity.Alerta;
+import br.com.autocare.autocare.entity.ItemRegistro;
+import br.com.autocare.autocare.entity.RegistroVeiculo;
+import br.com.autocare.autocare.entity.Veiculo;
+import br.com.autocare.autocare.enums.MotivoAlerta;
+import br.com.autocare.autocare.enums.StatusAlerta;
+import br.com.autocare.autocare.enums.TipoAlerta;
+import br.com.autocare.autocare.repository.AlertaRepository;
+import br.com.autocare.autocare.repository.ItemRegistroRepository;
+import br.com.autocare.autocare.repository.PropriedadeVeiculoRepository;
+import br.com.autocare.autocare.repository.UsuarioRepository;
+import br.com.autocare.autocare.repository.VeiculoRepository;
+
+@ExtendWith(MockitoExtension.class)
+class AlertaServiceTests {
+
+	@Mock
+	private AlertaRepository alertaRepository;
+
+	@Mock
+	private ItemRegistroRepository itemRegistroRepository;
+
+	@Mock
+	private VeiculoRepository veiculoRepository;
+
+	@Mock
+	private UsuarioRepository usuarioRepository;
+
+	@Mock
+	private PropriedadeVeiculoRepository propriedadeVeiculoRepository;
+
+	private AlertaService alertaService;
+
+	@BeforeEach
+	void configurar() {
+		alertaService = new AlertaService(
+				alertaRepository,
+				itemRegistroRepository,
+				veiculoRepository,
+				usuarioRepository,
+				propriedadeVeiculoRepository,
+				1000,
+				30);
+	}
+
+	@Test
+	void deveCriarAlertaProximoPorQuilometragem() {
+		Veiculo veiculo = criarVeiculo(10L, 59000);
+		ItemRegistro item = criarItem(20L, veiculo, 60000, null);
+		prepararProcessamento(veiculo, item);
+
+		alertaService.processarAlertasDoVeiculo(veiculo.getId());
+
+		ArgumentCaptor<Alerta> captor = ArgumentCaptor.forClass(Alerta.class);
+		verify(alertaRepository).save(captor.capture());
+		assertEquals(TipoAlerta.MANUTENCAO_PROXIMA, captor.getValue().getTipo());
+		assertEquals(MotivoAlerta.QUILOMETRAGEM, captor.getValue().getMotivo());
+		assertEquals(StatusAlerta.ATIVO, captor.getValue().getStatus());
+		assertSame(item, captor.getValue().getItemOrigem());
+	}
+
+	@Test
+	void devePriorizarCriterioVencidoAoDefinirTipoEMotivo() {
+		Veiculo veiculo = criarVeiculo(10L, 59000);
+		ItemRegistro item = criarItem(20L, veiculo, 60000, LocalDate.now());
+		prepararProcessamento(veiculo, item);
+
+		alertaService.processarAlertasDoVeiculo(veiculo.getId());
+
+		ArgumentCaptor<Alerta> captor = ArgumentCaptor.forClass(Alerta.class);
+		verify(alertaRepository).save(captor.capture());
+		assertEquals(TipoAlerta.MANUTENCAO_VENCIDA, captor.getValue().getTipo());
+		assertEquals(MotivoAlerta.TEMPO, captor.getValue().getMotivo());
+	}
+
+	@Test
+	void deveDefinirMotivoAmbosQuandoQuilometragemETempoEstiveremVencidos() {
+		Veiculo veiculo = criarVeiculo(10L, 60000);
+		ItemRegistro item = criarItem(20L, veiculo, 60000, LocalDate.now());
+		prepararProcessamento(veiculo, item);
+
+		alertaService.processarAlertasDoVeiculo(veiculo.getId());
+
+		ArgumentCaptor<Alerta> captor = ArgumentCaptor.forClass(Alerta.class);
+		verify(alertaRepository).save(captor.capture());
+		assertEquals(TipoAlerta.MANUTENCAO_VENCIDA, captor.getValue().getTipo());
+		assertEquals(MotivoAlerta.AMBOS, captor.getValue().getMotivo());
+	}
+
+	@Test
+	void deveAtualizarMesmoAlertaQuandoManutencaoProximaSeTornarVencida() {
+		Veiculo veiculo = criarVeiculo(10L, 60000);
+		ItemRegistro item = criarItem(20L, veiculo, 60000, null);
+		LocalDateTime dataGeracao = LocalDateTime.now().minusDays(5);
+		Alerta alertaExistente = new Alerta();
+		alertaExistente.setId(30L);
+		alertaExistente.setItemOrigem(item);
+		alertaExistente.setTipo(TipoAlerta.MANUTENCAO_PROXIMA);
+		alertaExistente.setStatus(StatusAlerta.ATIVO);
+		alertaExistente.setMotivo(MotivoAlerta.QUILOMETRAGEM);
+		alertaExistente.setDataGeracao(dataGeracao);
+
+		when(veiculoRepository.findById(veiculo.getId())).thenReturn(Optional.of(veiculo));
+		when(itemRegistroRepository.findByRegistroVeiculoId(veiculo.getId())).thenReturn(List.of(item));
+		when(alertaRepository.findByItemOrigemIdAndStatus(item.getId(), StatusAlerta.ATIVO))
+				.thenReturn(Optional.of(alertaExistente));
+
+		alertaService.processarAlertasDoVeiculo(veiculo.getId());
+
+		ArgumentCaptor<Alerta> captor = ArgumentCaptor.forClass(Alerta.class);
+		verify(alertaRepository).save(captor.capture());
+		assertSame(alertaExistente, captor.getValue());
+		assertEquals(30L, captor.getValue().getId());
+		assertEquals(dataGeracao, captor.getValue().getDataGeracao());
+		assertEquals(TipoAlerta.MANUTENCAO_VENCIDA, captor.getValue().getTipo());
+	}
+
+	@Test
+	void naoDeveCriarNovoAlertaQuandoItemJaPossuiAlertaResolvido() {
+		Veiculo veiculo = criarVeiculo(10L, 60000);
+		ItemRegistro item = criarItem(20L, veiculo, 60000, null);
+		when(veiculoRepository.findById(veiculo.getId())).thenReturn(Optional.of(veiculo));
+		when(itemRegistroRepository.findByRegistroVeiculoId(veiculo.getId())).thenReturn(List.of(item));
+		when(alertaRepository.existsByItemOrigemIdAndStatus(item.getId(), StatusAlerta.RESOLVIDO))
+				.thenReturn(true);
+
+		alertaService.processarAlertasDoVeiculo(veiculo.getId());
+
+		verify(alertaRepository, never()).findByItemOrigemIdAndStatus(any(), any());
+		verify(alertaRepository, never()).save(any());
+	}
+
+	@Test
+	void naoDeveGerarAlertaQuandoItemNaoPossuiLimites() {
+		Veiculo veiculo = criarVeiculo(10L, 60000);
+		ItemRegistro item = criarItem(20L, veiculo, null, null);
+		when(veiculoRepository.findById(veiculo.getId())).thenReturn(Optional.of(veiculo));
+		when(itemRegistroRepository.findByRegistroVeiculoId(veiculo.getId())).thenReturn(List.of(item));
+
+		alertaService.processarAlertasDoVeiculo(veiculo.getId());
+
+		verify(alertaRepository, never()).existsByItemOrigemIdAndStatus(any(), any());
+		verify(alertaRepository, never()).save(any());
+	}
+
+	private void prepararProcessamento(Veiculo veiculo, ItemRegistro item) {
+		when(veiculoRepository.findById(veiculo.getId())).thenReturn(Optional.of(veiculo));
+		when(itemRegistroRepository.findByRegistroVeiculoId(veiculo.getId())).thenReturn(List.of(item));
+		when(alertaRepository.findByItemOrigemIdAndStatus(item.getId(), StatusAlerta.ATIVO))
+				.thenReturn(Optional.empty());
+	}
+
+	private Veiculo criarVeiculo(Long id, Integer quilometragemAtual) {
+		Veiculo veiculo = new Veiculo();
+		veiculo.setId(id);
+		veiculo.setQuilometragemAtual(quilometragemAtual);
+		return veiculo;
+	}
+
+	private ItemRegistro criarItem(
+			Long id,
+			Veiculo veiculo,
+			Integer quilometragemLimite,
+			LocalDate dataLimite) {
+		RegistroVeiculo registro = new RegistroVeiculo();
+		registro.setVeiculo(veiculo);
+
+		ItemRegistro item = new ItemRegistro();
+		item.setId(id);
+		item.setRegistro(registro);
+		item.setNomeItem("Óleo do motor");
+		item.setQuilometragemLimite(quilometragemLimite);
+		item.setDataLimite(dataLimite);
+		return item;
+	}
+}

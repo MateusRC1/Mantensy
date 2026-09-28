@@ -49,6 +49,9 @@ class RegistroQuilometragemServiceTests {
 	@Mock
 	private PropriedadeVeiculoRepository propriedadeVeiculoRepository;
 
+	@Mock
+	private AlertaService alertaService;
+
 	private RegistroQuilometragemService registroQuilometragemService;
 
 	@BeforeEach
@@ -57,7 +60,8 @@ class RegistroQuilometragemServiceTests {
 				registroQuilometragemRepository,
 				veiculoRepository,
 				usuarioRepository,
-				propriedadeVeiculoRepository);
+				propriedadeVeiculoRepository,
+				alertaService);
 	}
 
 	@Test
@@ -76,6 +80,7 @@ class RegistroQuilometragemServiceTests {
 		assertEquals(OrigemQuilometragem.ATUALIZACAO_MANUAL, response.getOrigem());
 		assertNotNull(response.getDataRegistro());
 		verify(veiculoRepository).save(veiculo);
+		verify(alertaService).processarAlertasDoVeiculo(veiculo.getId());
 	}
 
 	@Test
@@ -95,6 +100,7 @@ class RegistroQuilometragemServiceTests {
 		assertEquals(registroAtual.getId(), response.getId());
 		verify(veiculoRepository, never()).save(any());
 		verify(registroQuilometragemRepository, never()).save(any());
+		verify(alertaService, never()).processarAlertasDoVeiculo(any());
 	}
 
 	@Test
@@ -109,6 +115,7 @@ class RegistroQuilometragemServiceTests {
 				() -> registroQuilometragemService.atualizarManualmente(veiculo.getId(), request));
 		verify(veiculoRepository, never()).save(any());
 		verify(registroQuilometragemRepository, never()).save(any());
+		verify(alertaService, never()).processarAlertasDoVeiculo(any());
 	}
 
 	@Test

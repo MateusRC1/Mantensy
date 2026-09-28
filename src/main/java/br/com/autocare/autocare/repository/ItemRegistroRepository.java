@@ -9,4 +9,6 @@ import br.com.autocare.autocare.entity.ItemRegistro;
 public interface ItemRegistroRepository extends JpaRepository<ItemRegistro, Long> {
 
 	List<ItemRegistro> findByRegistroId(Long registroId);
+
+	List<ItemRegistro> findByRegistroVeiculoId(Long veiculoId);
 }

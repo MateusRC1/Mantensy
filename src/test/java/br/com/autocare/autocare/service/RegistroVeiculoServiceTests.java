@@ -66,6 +66,9 @@ class RegistroVeiculoServiceTests {
 	@Mock
 	private RegistroQuilometragemService registroQuilometragemService;
 
+	@Mock
+	private AlertaService alertaService;
+
 	private RegistroVeiculoService registroVeiculoService;
 
 	@BeforeEach
@@ -77,7 +80,8 @@ class RegistroVeiculoServiceTests {
 				usuarioRepository,
 				empresaRepository,
 				propriedadeVeiculoRepository,
-				registroQuilometragemService);
+				registroQuilometragemService,
+				alertaService);
 	}
 
 	@Test
@@ -112,6 +116,7 @@ class RegistroVeiculoServiceTests {
 				veiculo,
 				50000,
 				TipoRegistro.TROCA_OLEO);
+		verify(alertaService).processarAlertasDoVeiculo(veiculo.getId());
 	}
 
 	@Test
@@ -141,6 +146,7 @@ class RegistroVeiculoServiceTests {
 				veiculo,
 				51000,
 				TipoRegistro.TROCA_OLEO);
+		verify(alertaService).processarAlertasDoVeiculo(veiculo.getId());
 	}
 
 	@Test
@@ -194,6 +200,7 @@ class RegistroVeiculoServiceTests {
 				veiculo,
 				49999,
 				TipoRegistro.TROCA_OLEO);
+		verify(alertaService, never()).processarAlertasDoVeiculo(any());
 	}
 
 	private void prepararPersistencia() {

@@ -42,6 +42,7 @@ public class RegistroVeiculoService {
 	private final EmpresaRepository empresaRepository;
 	private final PropriedadeVeiculoRepository propriedadeVeiculoRepository;
 	private final RegistroQuilometragemService registroQuilometragemService;
+	private final AlertaService alertaService;
 
 	public RegistroVeiculoService(RegistroVeiculoRepository registroVeiculoRepository,
 			ItemRegistroRepository itemRegistroRepository,
@@ -49,7 +50,8 @@ public class RegistroVeiculoService {
 			UsuarioRepository usuarioRepository,
 			EmpresaRepository empresaRepository,
 			PropriedadeVeiculoRepository propriedadeVeiculoRepository,
-			RegistroQuilometragemService registroQuilometragemService) {
+			RegistroQuilometragemService registroQuilometragemService,
+			AlertaService alertaService) {
 		this.registroVeiculoRepository = registroVeiculoRepository;
 		this.itemRegistroRepository = itemRegistroRepository;
 		this.veiculoRepository = veiculoRepository;
@@ -57,6 +59,7 @@ public class RegistroVeiculoService {
 		this.empresaRepository = empresaRepository;
 		this.propriedadeVeiculoRepository = propriedadeVeiculoRepository;
 		this.registroQuilometragemService = registroQuilometragemService;
+		this.alertaService = alertaService;
 	}
 
 	@Transactional
@@ -91,6 +94,7 @@ public class RegistroVeiculoService {
 				veiculo,
 				registroSalvo.getQuilometragem(),
 				registroSalvo.getTipo());
+		alertaService.processarAlertasDoVeiculo(veiculo.getId());
 
 		return converterParaResponse(registroSalvo, itensSalvos);
 	}

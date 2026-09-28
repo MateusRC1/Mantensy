@@ -12,3 +12,8 @@ spring:
     properties:
       hibernate:
         format_sql: true
+
+autocare:
+  alertas:
+    antecedencia-km: 1000
+    antecedencia-dias: 30

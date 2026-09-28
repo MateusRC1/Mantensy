@@ -32,15 +32,18 @@ public class RegistroQuilometragemService {
 	private final VeiculoRepository veiculoRepository;
 	private final UsuarioRepository usuarioRepository;
 	private final PropriedadeVeiculoRepository propriedadeVeiculoRepository;
+	private final AlertaService alertaService;
 
 	public RegistroQuilometragemService(RegistroQuilometragemRepository registroQuilometragemRepository,
 			VeiculoRepository veiculoRepository,
 			UsuarioRepository usuarioRepository,
-			PropriedadeVeiculoRepository propriedadeVeiculoRepository) {
+			PropriedadeVeiculoRepository propriedadeVeiculoRepository,
+			AlertaService alertaService) {
 		this.registroQuilometragemRepository = registroQuilometragemRepository;
 		this.veiculoRepository = veiculoRepository;
 		this.usuarioRepository = usuarioRepository;
 		this.propriedadeVeiculoRepository = propriedadeVeiculoRepository;
+		this.alertaService = alertaService;
 	}
 
 	@Transactional
@@ -59,6 +62,7 @@ public class RegistroQuilometragemService {
 				OrigemQuilometragem.ATUALIZACAO_MANUAL);
 
 		if (novoRegistro != null) {
+			alertaService.processarAlertasDoVeiculo(veiculoId);
 			return converterParaResponse(novoRegistro);
 		}
 

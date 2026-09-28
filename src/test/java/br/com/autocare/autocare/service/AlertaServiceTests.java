@@ -1,7 +1,9 @@
 package br.com.autocare.autocare.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -26,6 +28,9 @@ import br.com.autocare.autocare.entity.Veiculo;
 import br.com.autocare.autocare.enums.MotivoAlerta;
 import br.com.autocare.autocare.enums.StatusAlerta;
 import br.com.autocare.autocare.enums.TipoAlerta;
+import br.com.autocare.autocare.exception.AlertaJaResolvidoException;
+import br.com.autocare.autocare.exception.AlertaNaoEncontradoException;
+import br.com.autocare.autocare.exception.AlertaNaoPertenceAoVeiculoException;
 import br.com.autocare.autocare.repository.AlertaRepository;
 import br.com.autocare.autocare.repository.ItemRegistroRepository;
 import br.com.autocare.autocare.repository.PropriedadeVeiculoRepository;
@@ -164,6 +169,64 @@ class AlertaServiceTests {
 		verify(alertaRepository, never()).save(any());
 	}
 
+	@Test
+	void deveResolverAlertaAtivoDoMesmoVeiculo() {
+		Veiculo veiculo = criarVeiculo(10L, 60000);
+		ItemRegistro itemOrigem = criarItem(20L, veiculo, 60000, null);
+		ItemRegistro itemResolucao = criarItem(21L, veiculo, 90000, null);
+		Alerta alerta = criarAlerta(30L, itemOrigem, StatusAlerta.ATIVO);
+		when(alertaRepository.findById(alerta.getId())).thenReturn(Optional.of(alerta));
+
+		alertaService.resolverAlerta(alerta.getId(), itemResolucao, veiculo);
+
+		assertEquals(StatusAlerta.RESOLVIDO, alerta.getStatus());
+		assertNotNull(alerta.getDataResolucao());
+		assertSame(itemOrigem, alerta.getItemOrigem());
+		assertSame(itemResolucao, alerta.getItemResolucao());
+		verify(alertaRepository).save(alerta);
+	}
+
+	@Test
+	void deveImpedirResolucaoDeAlertaInexistente() {
+		Veiculo veiculo = criarVeiculo(10L, 60000);
+		ItemRegistro itemResolucao = criarItem(21L, veiculo, 90000, null);
+		when(alertaRepository.findById(30L)).thenReturn(Optional.empty());
+
+		assertThrows(
+				AlertaNaoEncontradoException.class,
+				() -> alertaService.resolverAlerta(30L, itemResolucao, veiculo));
+		verify(alertaRepository, never()).save(any());
+	}
+
+	@Test
+	void deveImpedirNovaResolucaoDeAlertaJaResolvido() {
+		Veiculo veiculo = criarVeiculo(10L, 60000);
+		ItemRegistro itemOrigem = criarItem(20L, veiculo, 60000, null);
+		ItemRegistro itemResolucao = criarItem(21L, veiculo, 90000, null);
+		Alerta alerta = criarAlerta(30L, itemOrigem, StatusAlerta.RESOLVIDO);
+		when(alertaRepository.findById(alerta.getId())).thenReturn(Optional.of(alerta));
+
+		assertThrows(
+				AlertaJaResolvidoException.class,
+				() -> alertaService.resolverAlerta(alerta.getId(), itemResolucao, veiculo));
+		verify(alertaRepository, never()).save(any());
+	}
+
+	@Test
+	void deveImpedirResolucaoDeAlertaDeOutroVeiculo() {
+		Veiculo veiculoDoRegistro = criarVeiculo(10L, 60000);
+		Veiculo outroVeiculo = criarVeiculo(11L, 60000);
+		ItemRegistro itemOrigem = criarItem(20L, outroVeiculo, 60000, null);
+		ItemRegistro itemResolucao = criarItem(21L, veiculoDoRegistro, 90000, null);
+		Alerta alerta = criarAlerta(30L, itemOrigem, StatusAlerta.ATIVO);
+		when(alertaRepository.findById(alerta.getId())).thenReturn(Optional.of(alerta));
+
+		assertThrows(
+				AlertaNaoPertenceAoVeiculoException.class,
+				() -> alertaService.resolverAlerta(alerta.getId(), itemResolucao, veiculoDoRegistro));
+		verify(alertaRepository, never()).save(any());
+	}
+
 	private void prepararProcessamento(Veiculo veiculo, ItemRegistro item) {
 		when(veiculoRepository.findById(veiculo.getId())).thenReturn(Optional.of(veiculo));
 		when(itemRegistroRepository.findByRegistroVeiculoId(veiculo.getId())).thenReturn(List.of(item));
@@ -193,5 +256,13 @@ class AlertaServiceTests {
 		item.setQuilometragemLimite(quilometragemLimite);
 		item.setDataLimite(dataLimite);
 		return item;
+	}
+
+	private Alerta criarAlerta(Long id, ItemRegistro itemOrigem, StatusAlerta status) {
+		Alerta alerta = new Alerta();
+		alerta.setId(id);
+		alerta.setItemOrigem(itemOrigem);
+		alerta.setStatus(status);
+		return alerta;
 	}
 }

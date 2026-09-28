@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -18,6 +19,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -33,6 +35,7 @@ import br.com.autocare.autocare.entity.Veiculo;
 import br.com.autocare.autocare.enums.OrigemRegistro;
 import br.com.autocare.autocare.enums.TipoRegistro;
 import br.com.autocare.autocare.enums.TipoUsuario;
+import br.com.autocare.autocare.exception.AlertaDuplicadoNoRegistroException;
 import br.com.autocare.autocare.exception.QuilometragemInvalidaException;
 import br.com.autocare.autocare.exception.UsuarioNaoPodeRegistrarNoVeiculoException;
 import br.com.autocare.autocare.repository.EmpresaRepository;
@@ -203,6 +206,84 @@ class RegistroVeiculoServiceTests {
 		verify(alertaService, never()).processarAlertasDoVeiculo(any());
 	}
 
+	@Test
+	void deveResolverAlertasInformadosPeloNovoItem() {
+		Veiculo veiculo = criarVeiculo(10L, 60000);
+		Usuario proprietario = criarUsuario(1L, TipoUsuario.PROPRIETARIO);
+		PropriedadeVeiculo propriedade = criarPropriedade(proprietario, veiculo);
+		RegistroVeiculoCadastroRequest request = criarRequest(
+				OrigemRegistro.PROPRIETARIO,
+				proprietario.getId(),
+				veiculo.getId(),
+				60500);
+		request.getItens().getFirst().setIntervaloKm(30000);
+		request.getItens().getFirst().setAlertasResolvidosIds(List.of(40L));
+
+		when(veiculoRepository.findById(veiculo.getId())).thenReturn(Optional.of(veiculo));
+		when(usuarioRepository.findById(proprietario.getId())).thenReturn(Optional.of(proprietario));
+		when(propriedadeVeiculoRepository.findByVeiculoIdAndDataFimIsNull(veiculo.getId()))
+				.thenReturn(Optional.of(propriedade));
+		prepararPersistencia();
+
+		registroVeiculoService.cadastrar(request);
+
+		ArgumentCaptor<ItemRegistro> itemCaptor = ArgumentCaptor.forClass(ItemRegistro.class);
+		verify(alertaService).resolverAlerta(eq(40L), itemCaptor.capture(), eq(veiculo));
+		assertEquals(30L, itemCaptor.getValue().getId());
+		assertEquals(90500, itemCaptor.getValue().getQuilometragemLimite());
+		verify(alertaService).processarAlertasDoVeiculo(veiculo.getId());
+	}
+
+	@Test
+	void deveImpedirAlertaDuplicadoNoMesmoItem() {
+		Veiculo veiculo = criarVeiculo(10L, 60000);
+		Usuario proprietario = criarUsuario(1L, TipoUsuario.PROPRIETARIO);
+		PropriedadeVeiculo propriedade = criarPropriedade(proprietario, veiculo);
+		RegistroVeiculoCadastroRequest request = criarRequest(
+				OrigemRegistro.PROPRIETARIO,
+				proprietario.getId(),
+				veiculo.getId(),
+				60500);
+		request.getItens().getFirst().setAlertasResolvidosIds(List.of(40L, 40L));
+
+		when(veiculoRepository.findById(veiculo.getId())).thenReturn(Optional.of(veiculo));
+		when(usuarioRepository.findById(proprietario.getId())).thenReturn(Optional.of(proprietario));
+		when(propriedadeVeiculoRepository.findByVeiculoIdAndDataFimIsNull(veiculo.getId()))
+				.thenReturn(Optional.of(propriedade));
+
+		assertThrows(
+				AlertaDuplicadoNoRegistroException.class,
+				() -> registroVeiculoService.cadastrar(request));
+		verify(registroVeiculoRepository, never()).save(any());
+	}
+
+	@Test
+	void deveImpedirMesmoAlertaAssociadoADoisItens() {
+		Veiculo veiculo = criarVeiculo(10L, 60000);
+		Usuario proprietario = criarUsuario(1L, TipoUsuario.PROPRIETARIO);
+		PropriedadeVeiculo propriedade = criarPropriedade(proprietario, veiculo);
+		RegistroVeiculoCadastroRequest request = criarRequest(
+				OrigemRegistro.PROPRIETARIO,
+				proprietario.getId(),
+				veiculo.getId(),
+				60500);
+		ItemRegistroRequest primeiroItem = request.getItens().getFirst();
+		primeiroItem.setAlertasResolvidosIds(List.of(40L));
+		ItemRegistroRequest segundoItem = criarItemRequest("Disco de freio");
+		segundoItem.setAlertasResolvidosIds(List.of(40L));
+		request.setItens(List.of(primeiroItem, segundoItem));
+
+		when(veiculoRepository.findById(veiculo.getId())).thenReturn(Optional.of(veiculo));
+		when(usuarioRepository.findById(proprietario.getId())).thenReturn(Optional.of(proprietario));
+		when(propriedadeVeiculoRepository.findByVeiculoIdAndDataFimIsNull(veiculo.getId()))
+				.thenReturn(Optional.of(propriedade));
+
+		assertThrows(
+				AlertaDuplicadoNoRegistroException.class,
+				() -> registroVeiculoService.cadastrar(request));
+		verify(registroVeiculoRepository, never()).save(any());
+	}
+
 	private void prepararPersistencia() {
 		when(registroVeiculoRepository.save(any(RegistroVeiculo.class))).thenAnswer(invocacao -> {
 			RegistroVeiculo registro = invocacao.getArgument(0);
@@ -218,12 +299,7 @@ class RegistroVeiculoServiceTests {
 
 	private RegistroVeiculoCadastroRequest criarRequest(OrigemRegistro origem, Long usuarioId, Long veiculoId,
 			Integer quilometragem) {
-		ItemRegistroRequest item = new ItemRegistroRequest();
-		item.setNomeItem("Óleo do motor");
-		item.setQuantidade(4.0);
-		item.setValorUnitario(50.0);
-		item.setIntervaloKm(10000);
-		item.setIntervaloMeses(12);
+		ItemRegistroRequest item = criarItemRequest("Óleo do motor");
 
 		RegistroVeiculoCadastroRequest request = new RegistroVeiculoCadastroRequest();
 		request.setVeiculoId(veiculoId);
@@ -234,6 +310,16 @@ class RegistroVeiculoServiceTests {
 		request.setOrigem(origem);
 		request.setItens(List.of(item));
 		return request;
+	}
+
+	private ItemRegistroRequest criarItemRequest(String nomeItem) {
+		ItemRegistroRequest item = new ItemRegistroRequest();
+		item.setNomeItem(nomeItem);
+		item.setQuantidade(4.0);
+		item.setValorUnitario(50.0);
+		item.setIntervaloKm(10000);
+		item.setIntervaloMeses(12);
+		return item;
 	}
 
 	private Veiculo criarVeiculo(Long id, Integer quilometragemAtual) {

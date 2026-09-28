@@ -17,6 +17,9 @@ import br.com.autocare.autocare.entity.Veiculo;
 import br.com.autocare.autocare.enums.MotivoAlerta;
 import br.com.autocare.autocare.enums.StatusAlerta;
 import br.com.autocare.autocare.enums.TipoAlerta;
+import br.com.autocare.autocare.exception.AlertaJaResolvidoException;
+import br.com.autocare.autocare.exception.AlertaNaoEncontradoException;
+import br.com.autocare.autocare.exception.AlertaNaoPertenceAoVeiculoException;
 import br.com.autocare.autocare.exception.UsuarioNaoEncontradoException;
 import br.com.autocare.autocare.exception.VeiculoNaoEncontradoException;
 import br.com.autocare.autocare.repository.AlertaRepository;
@@ -88,6 +91,26 @@ public class AlertaService {
 				.sorted(Comparator.comparing(Alerta::getDataGeracao).reversed())
 				.map(this::converterParaResponse)
 				.toList();
+	}
+
+	@Transactional
+	public void resolverAlerta(Long alertaId, ItemRegistro itemResolucao, Veiculo veiculo) {
+		Alerta alerta = alertaRepository.findById(alertaId)
+				.orElseThrow(() -> new AlertaNaoEncontradoException(alertaId));
+
+		if (alerta.getStatus() != StatusAlerta.ATIVO) {
+			throw new AlertaJaResolvidoException(alertaId);
+		}
+
+		Long veiculoDoAlertaId = alerta.getItemOrigem().getRegistro().getVeiculo().getId();
+		if (!veiculoDoAlertaId.equals(veiculo.getId())) {
+			throw new AlertaNaoPertenceAoVeiculoException(alertaId, veiculo.getId());
+		}
+
+		alerta.setStatus(StatusAlerta.RESOLVIDO);
+		alerta.setDataResolucao(LocalDateTime.now());
+		alerta.setItemResolucao(itemResolucao);
+		alertaRepository.save(alerta);
 	}
 
 	private void avaliarItem(ItemRegistro item, Integer quilometragemAtual, LocalDate dataAtual) {

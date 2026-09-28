@@ -1,6 +1,8 @@
 package br.com.autocare.autocare.service;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,6 +19,7 @@ import br.com.autocare.autocare.entity.Usuario;
 import br.com.autocare.autocare.entity.Veiculo;
 import br.com.autocare.autocare.enums.OrigemRegistro;
 import br.com.autocare.autocare.enums.TipoUsuario;
+import br.com.autocare.autocare.exception.AlertaDuplicadoNoRegistroException;
 import br.com.autocare.autocare.exception.EmpresaNaoEncontradaParaUsuarioException;
 import br.com.autocare.autocare.exception.OrigemRegistroInvalidaException;
 import br.com.autocare.autocare.exception.RegistroVeiculoNaoEncontradoException;
@@ -71,6 +74,7 @@ public class RegistroVeiculoService {
 				.orElseThrow(() -> new UsuarioNaoEncontradoException(request.getUsuarioRegistradorId()));
 
 		Empresa empresa = validarOrigem(request.getOrigem(), usuarioRegistrador, veiculo);
+		validarAlertasDuplicados(request.getItens());
 		Double valorTotal = calcularValorTotal(request.getItens());
 
 		RegistroVeiculo registro = new RegistroVeiculo();
@@ -90,6 +94,7 @@ public class RegistroVeiculoService {
 				.map(itemRequest -> criarItem(itemRequest, registroSalvo))
 				.toList();
 		List<ItemRegistro> itensSalvos = itemRegistroRepository.saveAll(itens);
+		resolverAlertasInformados(request.getItens(), itensSalvos, veiculo);
 		registroQuilometragemService.atualizarPorRegistro(
 				veiculo,
 				registroSalvo.getQuilometragem(),
@@ -97,6 +102,38 @@ public class RegistroVeiculoService {
 		alertaService.processarAlertasDoVeiculo(veiculo.getId());
 
 		return converterParaResponse(registroSalvo, itensSalvos);
+	}
+
+	private void validarAlertasDuplicados(List<ItemRegistroRequest> itens) {
+		Set<Long> alertasInformados = new HashSet<>();
+
+		for (ItemRegistroRequest item : itens) {
+			if (item.getAlertasResolvidosIds() == null) {
+				continue;
+			}
+
+			for (Long alertaId : item.getAlertasResolvidosIds()) {
+				if (!alertasInformados.add(alertaId)) {
+					throw new AlertaDuplicadoNoRegistroException(alertaId);
+				}
+			}
+		}
+	}
+
+	private void resolverAlertasInformados(
+			List<ItemRegistroRequest> itensRequest,
+			List<ItemRegistro> itensSalvos,
+			Veiculo veiculo) {
+		for (int indice = 0; indice < itensRequest.size(); indice++) {
+			List<Long> alertasResolvidosIds = itensRequest.get(indice).getAlertasResolvidosIds();
+			if (alertasResolvidosIds == null) {
+				continue;
+			}
+
+			ItemRegistro itemResolucao = itensSalvos.get(indice);
+			alertasResolvidosIds.forEach(alertaId ->
+					alertaService.resolverAlerta(alertaId, itemResolucao, veiculo));
+		}
 	}
 
 	public RegistroVeiculoResponse buscarPorId(Long id) {

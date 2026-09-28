@@ -1,5 +1,7 @@
 package br.com.autocare.autocare.dto;
 
+import java.util.List;
+
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -23,6 +25,8 @@ public class ItemRegistroRequest {
 
 	@Positive(message = "O intervalo em meses deve ser maior que zero")
 	private Integer intervaloMeses;
+
+	private List<@NotNull(message = "O id do alerta resolvido não pode ser nulo") Long> alertasResolvidosIds;
 
 	public ItemRegistroRequest() {
 	}
@@ -65,5 +69,13 @@ public class ItemRegistroRequest {
 
 	public void setIntervaloMeses(Integer intervaloMeses) {
 		this.intervaloMeses = intervaloMeses;
+	}
+
+	public List<Long> getAlertasResolvidosIds() {
+		return alertasResolvidosIds;
+	}
+
+	public void setAlertasResolvidosIds(List<Long> alertasResolvidosIds) {
+		this.alertasResolvidosIds = alertasResolvidosIds;
 	}
 }

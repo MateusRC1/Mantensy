@@ -185,6 +185,42 @@ public class TratadorGlobalExcecoes {
 		return ResponseEntity.status(status).body(resposta);
 	}
 
+	@ExceptionHandler(AlertaNaoEncontradoException.class)
+	public ResponseEntity<RespostaErro> tratarAlertaNaoEncontrado(AlertaNaoEncontradoException exception) {
+		HttpStatus status = HttpStatus.NOT_FOUND;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Não encontrado",
+				exception.getMessage(),
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
+	@ExceptionHandler(AlertaJaResolvidoException.class)
+	public ResponseEntity<RespostaErro> tratarAlertaJaResolvido(AlertaJaResolvidoException exception) {
+		HttpStatus status = HttpStatus.CONFLICT;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Conflito",
+				exception.getMessage(),
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
+	@ExceptionHandler({AlertaNaoPertenceAoVeiculoException.class, AlertaDuplicadoNoRegistroException.class})
+	public ResponseEntity<RespostaErro> tratarAlertaInvalido(RuntimeException exception) {
+		HttpStatus status = HttpStatus.BAD_REQUEST;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Requisição inválida",
+				exception.getMessage(),
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
 	@ExceptionHandler(MethodArgumentNotValidException.class)
 	public ResponseEntity<RespostaErro> tratarValidacao(MethodArgumentNotValidException exception) {
 		Map<String, String> campos = new LinkedHashMap<>();

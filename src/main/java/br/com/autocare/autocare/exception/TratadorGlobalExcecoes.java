@@ -12,6 +12,18 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice
 public class TratadorGlobalExcecoes {
 
+	@ExceptionHandler({CredenciaisInvalidasException.class, UsuarioNaoAutenticadoException.class})
+	public ResponseEntity<RespostaErro> tratarNaoAutorizado(RuntimeException exception) {
+		HttpStatus status = HttpStatus.UNAUTHORIZED;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Não autorizado",
+				exception.getMessage(),
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
 	@ExceptionHandler(EmailJaCadastradoException.class)
 	public ResponseEntity<RespostaErro> tratarEmailJaCadastrado(EmailJaCadastradoException exception) {
 		HttpStatus status = HttpStatus.CONFLICT;

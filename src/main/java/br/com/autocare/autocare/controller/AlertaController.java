@@ -25,8 +25,8 @@ public class AlertaController {
 		return alertaService.listarAtivosPorVeiculo(veiculoId);
 	}
 
-	@GetMapping("/por-proprietario/{usuarioId}")
-	public List<AlertaResponse> listarAtivosPorProprietario(@PathVariable Long usuarioId) {
-		return alertaService.listarAtivosPorProprietario(usuarioId);
+	@GetMapping("/meus")
+	public List<AlertaResponse> listarMeus() {
+		return alertaService.listarMeus();
 	}
 }

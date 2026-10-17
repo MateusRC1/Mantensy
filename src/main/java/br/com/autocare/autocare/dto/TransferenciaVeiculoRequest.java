@@ -9,9 +9,6 @@ public class TransferenciaVeiculoRequest {
 	@NotNull(message = "O veículo é obrigatório")
 	private Long veiculoId;
 
-	@NotNull(message = "O solicitante é obrigatório")
-	private Long solicitanteId;
-
 	@NotBlank(message = "O e-mail do destinatário é obrigatório")
 	@Email(message = "O e-mail do destinatário deve ser válido")
 	private String emailDestinatario;
@@ -28,14 +25,6 @@ public class TransferenciaVeiculoRequest {
 
 	public void setVeiculoId(Long veiculoId) {
 		this.veiculoId = veiculoId;
-	}
-
-	public Long getSolicitanteId() {
-		return solicitanteId;
-	}
-
-	public void setSolicitanteId(Long solicitanteId) {
-		this.solicitanteId = solicitanteId;
 	}
 
 	public String getEmailDestinatario() {

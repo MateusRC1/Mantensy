@@ -12,7 +12,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import br.com.autocare.autocare.dto.RespostaTransferenciaRequest;
 import br.com.autocare.autocare.dto.TransferenciaVeiculoRequest;
 import br.com.autocare.autocare.dto.TransferenciaVeiculoResponse;
 import br.com.autocare.autocare.service.TransferenciaVeiculoService;
@@ -36,29 +35,22 @@ public class TransferenciaVeiculoController {
 	}
 
 	@PatchMapping("/{id}/aceitar")
-	public TransferenciaVeiculoResponse aceitar(
-			@PathVariable Long id,
-			@Valid @RequestBody RespostaTransferenciaRequest request) {
-		return transferenciaVeiculoService.aceitar(id, request);
+	public TransferenciaVeiculoResponse aceitar(@PathVariable Long id) {
+		return transferenciaVeiculoService.aceitar(id);
 	}
 
 	@PatchMapping("/{id}/recusar")
-	public TransferenciaVeiculoResponse recusar(
-			@PathVariable Long id,
-			@Valid @RequestBody RespostaTransferenciaRequest request) {
-		return transferenciaVeiculoService.recusar(id, request);
+	public TransferenciaVeiculoResponse recusar(@PathVariable Long id) {
+		return transferenciaVeiculoService.recusar(id);
 	}
 
 	@PatchMapping("/{id}/cancelar")
-	public TransferenciaVeiculoResponse cancelar(
-			@PathVariable Long id,
-			@Valid @RequestBody RespostaTransferenciaRequest request) {
-		return transferenciaVeiculoService.cancelar(id, request);
+	public TransferenciaVeiculoResponse cancelar(@PathVariable Long id) {
+		return transferenciaVeiculoService.cancelar(id);
 	}
 
-	@GetMapping("/pendentes/por-destinatario/{usuarioId}")
-	public List<TransferenciaVeiculoResponse> listarPendentesPorDestinatario(
-			@PathVariable Long usuarioId) {
-		return transferenciaVeiculoService.listarPendentesPorDestinatario(usuarioId);
+	@GetMapping("/pendentes/recebidas")
+	public List<TransferenciaVeiculoResponse> listarPendentesRecebidas() {
+		return transferenciaVeiculoService.listarPendentesRecebidas();
 	}
 }

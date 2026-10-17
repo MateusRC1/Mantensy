@@ -29,9 +29,9 @@ import br.com.autocare.autocare.enums.OrigemQuilometragem;
 import br.com.autocare.autocare.enums.TipoRegistro;
 import br.com.autocare.autocare.enums.TipoUsuario;
 import br.com.autocare.autocare.exception.QuilometragemInvalidaException;
+import br.com.autocare.autocare.exception.UsuarioNaoPodeRegistrarNoVeiculoException;
 import br.com.autocare.autocare.repository.PropriedadeVeiculoRepository;
 import br.com.autocare.autocare.repository.RegistroQuilometragemRepository;
-import br.com.autocare.autocare.repository.UsuarioRepository;
 import br.com.autocare.autocare.repository.VeiculoRepository;
 
 @ExtendWith(MockitoExtension.class)
@@ -44,7 +44,7 @@ class RegistroQuilometragemServiceTests {
 	private VeiculoRepository veiculoRepository;
 
 	@Mock
-	private UsuarioRepository usuarioRepository;
+	private UsuarioAutenticadoService usuarioAutenticadoService;
 
 	@Mock
 	private PropriedadeVeiculoRepository propriedadeVeiculoRepository;
@@ -59,16 +59,16 @@ class RegistroQuilometragemServiceTests {
 		registroQuilometragemService = new RegistroQuilometragemService(
 				registroQuilometragemRepository,
 				veiculoRepository,
-				usuarioRepository,
 				propriedadeVeiculoRepository,
-				alertaService);
+				alertaService,
+				usuarioAutenticadoService);
 	}
 
 	@Test
 	void deveAtualizarManualmenteERegistrarNoHistorico() {
 		Veiculo veiculo = criarVeiculo(10L, 50000);
 		Usuario proprietario = criarUsuario(1L);
-		AtualizacaoQuilometragemRequest request = criarRequest(proprietario.getId(), 51000);
+		AtualizacaoQuilometragemRequest request = criarRequest(51000);
 		prepararAtualizacaoManual(veiculo, proprietario);
 		prepararPersistenciaDoHistorico();
 
@@ -87,7 +87,7 @@ class RegistroQuilometragemServiceTests {
 	void naoDeveCriarRegistroQuandoQuilometragemNaoMudar() {
 		Veiculo veiculo = criarVeiculo(10L, 50000);
 		Usuario proprietario = criarUsuario(1L);
-		AtualizacaoQuilometragemRequest request = criarRequest(proprietario.getId(), 50000);
+		AtualizacaoQuilometragemRequest request = criarRequest(50000);
 		RegistroQuilometragem registroAtual = criarRegistro(20L, veiculo, 50000,
 				OrigemQuilometragem.ATUALIZACAO_MANUAL);
 		prepararAtualizacaoManual(veiculo, proprietario);
@@ -107,7 +107,7 @@ class RegistroQuilometragemServiceTests {
 	void deveImpedirReducaoDaQuilometragem() {
 		Veiculo veiculo = criarVeiculo(10L, 50000);
 		Usuario proprietario = criarUsuario(1L);
-		AtualizacaoQuilometragemRequest request = criarRequest(proprietario.getId(), 49000);
+		AtualizacaoQuilometragemRequest request = criarRequest(49000);
 		prepararAtualizacaoManual(veiculo, proprietario);
 
 		assertThrows(
@@ -116,6 +116,28 @@ class RegistroQuilometragemServiceTests {
 		verify(veiculoRepository, never()).save(any());
 		verify(registroQuilometragemRepository, never()).save(any());
 		verify(alertaService, never()).processarAlertasDoVeiculo(any());
+	}
+
+	@Test
+	void deveImpedirAtualizacaoPorUsuarioAutenticadoQueNaoEhProprietarioAtual() {
+		Veiculo veiculo = criarVeiculo(10L, 50000);
+		Usuario usuarioAutenticado = criarUsuario(1L);
+		Usuario proprietarioAtual = criarUsuario(2L);
+		PropriedadeVeiculo propriedade = new PropriedadeVeiculo();
+		propriedade.setVeiculo(veiculo);
+		propriedade.setUsuario(proprietarioAtual);
+		AtualizacaoQuilometragemRequest request = criarRequest(51000);
+		when(veiculoRepository.findById(veiculo.getId())).thenReturn(Optional.of(veiculo));
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(usuarioAutenticado);
+		when(propriedadeVeiculoRepository.findByVeiculoIdAndDataFimIsNull(veiculo.getId()))
+				.thenReturn(Optional.of(propriedade));
+
+		assertThrows(
+				UsuarioNaoPodeRegistrarNoVeiculoException.class,
+				() -> registroQuilometragemService.atualizarManualmente(veiculo.getId(), request));
+
+		verify(veiculoRepository, never()).save(any());
+		verify(registroQuilometragemRepository, never()).save(any());
 	}
 
 	@Test
@@ -157,7 +179,7 @@ class RegistroQuilometragemServiceTests {
 		propriedade.setUsuario(proprietario);
 
 		when(veiculoRepository.findById(veiculo.getId())).thenReturn(Optional.of(veiculo));
-		when(usuarioRepository.findById(proprietario.getId())).thenReturn(Optional.of(proprietario));
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(proprietario);
 		when(propriedadeVeiculoRepository.findByVeiculoIdAndDataFimIsNull(veiculo.getId()))
 				.thenReturn(Optional.of(propriedade));
 	}
@@ -170,9 +192,8 @@ class RegistroQuilometragemServiceTests {
 		});
 	}
 
-	private AtualizacaoQuilometragemRequest criarRequest(Long proprietarioId, Integer quilometragem) {
+	private AtualizacaoQuilometragemRequest criarRequest(Integer quilometragem) {
 		AtualizacaoQuilometragemRequest request = new AtualizacaoQuilometragemRequest();
-		request.setProprietarioId(proprietarioId);
 		request.setQuilometragem(quilometragem);
 		return request;
 	}

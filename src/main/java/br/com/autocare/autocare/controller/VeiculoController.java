@@ -45,9 +45,9 @@ public class VeiculoController {
 		return veiculoService.buscarPorId(id);
 	}
 
-	@GetMapping("/por-usuario/{usuarioId}")
-	public List<VeiculoResponse> listarPorProprietario(@PathVariable Long usuarioId) {
-		return veiculoService.listarPorProprietario(usuarioId);
+	@GetMapping("/meus")
+	public List<VeiculoResponse> listarMeus() {
+		return veiculoService.listarMeus();
 	}
 
 	@PatchMapping("/{id}/quilometragem")

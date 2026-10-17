@@ -3,6 +3,7 @@ package br.com.autocare.autocare.config;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -17,16 +18,30 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import br.com.autocare.autocare.controller.AlertaController;
 import br.com.autocare.autocare.controller.AuthController;
 import br.com.autocare.autocare.controller.HealthController;
+import br.com.autocare.autocare.controller.TransferenciaVeiculoController;
 import br.com.autocare.autocare.controller.UsuarioController;
+import br.com.autocare.autocare.controller.VeiculoController;
 import br.com.autocare.autocare.dto.LoginResponse;
 import br.com.autocare.autocare.dto.UsuarioAutenticadoResponse;
 import br.com.autocare.autocare.enums.TipoUsuario;
+import br.com.autocare.autocare.service.AlertaService;
 import br.com.autocare.autocare.service.AuthService;
+import br.com.autocare.autocare.service.RegistroQuilometragemService;
+import br.com.autocare.autocare.service.TransferenciaVeiculoService;
 import br.com.autocare.autocare.service.UsuarioService;
+import br.com.autocare.autocare.service.VeiculoService;
 
-@WebMvcTest(controllers = {AuthController.class, HealthController.class, UsuarioController.class})
+@WebMvcTest(controllers = {
+		AuthController.class,
+		HealthController.class,
+		UsuarioController.class,
+		VeiculoController.class,
+		TransferenciaVeiculoController.class,
+		AlertaController.class
+})
 @Import({ConfiguracaoSeguranca.class, RespostaAutenticacaoEntryPoint.class})
 class ConfiguracaoSegurancaTests {
 
@@ -38,6 +53,18 @@ class ConfiguracaoSegurancaTests {
 
 	@MockitoBean
 	private UsuarioService usuarioService;
+
+	@MockitoBean
+	private VeiculoService veiculoService;
+
+	@MockitoBean
+	private RegistroQuilometragemService registroQuilometragemService;
+
+	@MockitoBean
+	private TransferenciaVeiculoService transferenciaVeiculoService;
+
+	@MockitoBean
+	private AlertaService alertaService;
 
 	@MockitoBean
 	private JwtDecoder jwtDecoder;
@@ -121,5 +148,32 @@ class ConfiguracaoSegurancaTests {
 				.andExpect(jsonPath("$.id").value(1))
 				.andExpect(jsonPath("$.email").value("usuario@email.com"))
 				.andExpect(jsonPath("$.tipoUsuario").value("PROPRIETARIO"));
+	}
+
+	@Test
+	void deveDisponibilizarRotasBaseadasNoUsuarioAutenticado() throws Exception {
+		mockMvc.perform(get("/api/veiculos/meus").with(jwt()))
+				.andExpect(status().isOk());
+
+		mockMvc.perform(get("/api/transferencias/pendentes/recebidas").with(jwt()))
+				.andExpect(status().isOk());
+
+		mockMvc.perform(get("/api/alertas/meus").with(jwt()))
+				.andExpect(status().isOk());
+
+		mockMvc.perform(patch("/api/transferencias/15/aceitar").with(jwt()))
+				.andExpect(status().isOk());
+	}
+
+	@Test
+	void deveRemoverRotasQueRecebiamIdDoProprioUsuario() throws Exception {
+		mockMvc.perform(get("/api/veiculos/por-usuario/1").with(jwt()))
+				.andExpect(status().isNotFound());
+
+		mockMvc.perform(get("/api/transferencias/pendentes/por-destinatario/1").with(jwt()))
+				.andExpect(status().isNotFound());
+
+		mockMvc.perform(get("/api/alertas/por-proprietario/1").with(jwt()))
+				.andExpect(status().isNotFound());
 	}
 }

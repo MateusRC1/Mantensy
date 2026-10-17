@@ -11,24 +11,23 @@ import br.com.autocare.autocare.exception.CnpjJaCadastradoException;
 import br.com.autocare.autocare.exception.EmpresaJaCadastradaParaUsuarioException;
 import br.com.autocare.autocare.exception.EmpresaNaoEncontradaException;
 import br.com.autocare.autocare.exception.UsuarioNaoEhEmpresaException;
-import br.com.autocare.autocare.exception.UsuarioNaoEncontradoException;
 import br.com.autocare.autocare.repository.EmpresaRepository;
-import br.com.autocare.autocare.repository.UsuarioRepository;
 
 @Service
 public class EmpresaService {
 
 	private final EmpresaRepository empresaRepository;
-	private final UsuarioRepository usuarioRepository;
+	private final UsuarioAutenticadoService usuarioAutenticadoService;
 
-	public EmpresaService(EmpresaRepository empresaRepository, UsuarioRepository usuarioRepository) {
+	public EmpresaService(
+			EmpresaRepository empresaRepository,
+			UsuarioAutenticadoService usuarioAutenticadoService) {
 		this.empresaRepository = empresaRepository;
-		this.usuarioRepository = usuarioRepository;
+		this.usuarioAutenticadoService = usuarioAutenticadoService;
 	}
 
 	public EmpresaResponse cadastrar(EmpresaCadastroRequest request) {
-		Usuario usuario = usuarioRepository.findById(request.getUsuarioId())
-				.orElseThrow(() -> new UsuarioNaoEncontradoException(request.getUsuarioId()));
+		Usuario usuario = usuarioAutenticadoService.getUsuario();
 
 		if (usuario.getTipoUsuario() != TipoUsuario.EMPRESA) {
 			throw new UsuarioNaoEhEmpresaException(usuario.getId());

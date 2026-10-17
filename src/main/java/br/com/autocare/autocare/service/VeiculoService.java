@@ -15,10 +15,8 @@ import br.com.autocare.autocare.entity.Veiculo;
 import br.com.autocare.autocare.enums.TipoUsuario;
 import br.com.autocare.autocare.exception.PlacaJaCadastradaException;
 import br.com.autocare.autocare.exception.UsuarioNaoEhProprietarioException;
-import br.com.autocare.autocare.exception.UsuarioNaoEncontradoException;
 import br.com.autocare.autocare.exception.VeiculoNaoEncontradoException;
 import br.com.autocare.autocare.repository.PropriedadeVeiculoRepository;
-import br.com.autocare.autocare.repository.UsuarioRepository;
 import br.com.autocare.autocare.repository.VeiculoRepository;
 
 @Service
@@ -26,23 +24,22 @@ public class VeiculoService {
 
 	private final VeiculoRepository veiculoRepository;
 	private final PropriedadeVeiculoRepository propriedadeVeiculoRepository;
-	private final UsuarioRepository usuarioRepository;
 	private final RegistroQuilometragemService registroQuilometragemService;
+	private final UsuarioAutenticadoService usuarioAutenticadoService;
 
 	public VeiculoService(VeiculoRepository veiculoRepository,
 			PropriedadeVeiculoRepository propriedadeVeiculoRepository,
-			UsuarioRepository usuarioRepository,
-			RegistroQuilometragemService registroQuilometragemService) {
+			RegistroQuilometragemService registroQuilometragemService,
+			UsuarioAutenticadoService usuarioAutenticadoService) {
 		this.veiculoRepository = veiculoRepository;
 		this.propriedadeVeiculoRepository = propriedadeVeiculoRepository;
-		this.usuarioRepository = usuarioRepository;
 		this.registroQuilometragemService = registroQuilometragemService;
+		this.usuarioAutenticadoService = usuarioAutenticadoService;
 	}
 
 	@Transactional
 	public VeiculoResponse cadastrar(VeiculoCadastroRequest request) {
-		Usuario proprietario = usuarioRepository.findById(request.getProprietarioId())
-				.orElseThrow(() -> new UsuarioNaoEncontradoException(request.getProprietarioId()));
+		Usuario proprietario = usuarioAutenticadoService.getUsuario();
 
 		if (proprietario.getTipoUsuario() != TipoUsuario.PROPRIETARIO) {
 			throw new UsuarioNaoEhProprietarioException(proprietario.getId());
@@ -85,11 +82,10 @@ public class VeiculoService {
 		return converterParaResponse(veiculo, propriedadeAtual.getUsuario().getId());
 	}
 
-	public List<VeiculoResponse> listarPorProprietario(Long usuarioId) {
-		usuarioRepository.findById(usuarioId)
-				.orElseThrow(() -> new UsuarioNaoEncontradoException(usuarioId));
+	public List<VeiculoResponse> listarMeus() {
+		Usuario proprietario = usuarioAutenticadoService.getUsuario();
 
-		return propriedadeVeiculoRepository.findByUsuarioIdAndDataFimIsNull(usuarioId).stream()
+		return propriedadeVeiculoRepository.findByUsuarioIdAndDataFimIsNull(proprietario.getId()).stream()
 				.map(propriedade -> converterParaResponse(
 						propriedade.getVeiculo(),
 						propriedade.getUsuario().getId()))

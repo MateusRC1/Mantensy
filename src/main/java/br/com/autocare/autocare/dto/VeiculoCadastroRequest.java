@@ -7,9 +7,6 @@ import jakarta.validation.constraints.PositiveOrZero;
 
 public class VeiculoCadastroRequest {
 
-	@NotNull(message = "O proprietário é obrigatório")
-	private Long proprietarioId;
-
 	@NotBlank(message = "A placa é obrigatória")
 	@Pattern(
 			regexp = "(?i)^[A-Z]{3}-?(?:[0-9]{4}|[0-9][A-Z][0-9]{2})$",
@@ -30,14 +27,6 @@ public class VeiculoCadastroRequest {
 	private Integer quilometragemAtual;
 
 	public VeiculoCadastroRequest() {
-	}
-
-	public Long getProprietarioId() {
-		return proprietarioId;
-	}
-
-	public void setProprietarioId(Long proprietarioId) {
-		this.proprietarioId = proprietarioId;
 	}
 
 	public String getPlaca() {

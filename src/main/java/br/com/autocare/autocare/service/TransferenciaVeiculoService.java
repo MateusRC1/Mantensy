@@ -7,7 +7,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import br.com.autocare.autocare.dto.RespostaTransferenciaRequest;
 import br.com.autocare.autocare.dto.TransferenciaVeiculoRequest;
 import br.com.autocare.autocare.dto.TransferenciaVeiculoResponse;
 import br.com.autocare.autocare.entity.PropriedadeVeiculo;
@@ -39,25 +38,27 @@ public class TransferenciaVeiculoService {
 	private final VeiculoRepository veiculoRepository;
 	private final UsuarioRepository usuarioRepository;
 	private final PasswordEncoder passwordEncoder;
+	private final UsuarioAutenticadoService usuarioAutenticadoService;
 
 	public TransferenciaVeiculoService(TransferenciaVeiculoRepository transferenciaVeiculoRepository,
 			PropriedadeVeiculoRepository propriedadeVeiculoRepository,
 			VeiculoRepository veiculoRepository,
 			UsuarioRepository usuarioRepository,
-			PasswordEncoder passwordEncoder) {
+			PasswordEncoder passwordEncoder,
+			UsuarioAutenticadoService usuarioAutenticadoService) {
 		this.transferenciaVeiculoRepository = transferenciaVeiculoRepository;
 		this.propriedadeVeiculoRepository = propriedadeVeiculoRepository;
 		this.veiculoRepository = veiculoRepository;
 		this.usuarioRepository = usuarioRepository;
 		this.passwordEncoder = passwordEncoder;
+		this.usuarioAutenticadoService = usuarioAutenticadoService;
 	}
 
 	@Transactional
 	public TransferenciaVeiculoResponse solicitar(TransferenciaVeiculoRequest request) {
 		Veiculo veiculo = veiculoRepository.findById(request.getVeiculoId())
 				.orElseThrow(() -> new VeiculoNaoEncontradoException(request.getVeiculoId()));
-		Usuario solicitante = usuarioRepository.findById(request.getSolicitanteId())
-				.orElseThrow(() -> new UsuarioNaoEncontradoException(request.getSolicitanteId()));
+		Usuario solicitante = usuarioAutenticadoService.getUsuario();
 		Usuario destinatario = usuarioRepository.findByEmail(request.getEmailDestinatario())
 				.orElseThrow(() -> new UsuarioNaoEncontradoException(request.getEmailDestinatario()));
 
@@ -91,12 +92,11 @@ public class TransferenciaVeiculoService {
 	}
 
 	@Transactional
-	public TransferenciaVeiculoResponse aceitar(
-			Long transferenciaId,
-			RespostaTransferenciaRequest request) {
+	public TransferenciaVeiculoResponse aceitar(Long transferenciaId) {
 		TransferenciaVeiculo transferencia = buscarTransferenciaPendente(transferenciaId);
+		Usuario usuarioAutenticado = usuarioAutenticadoService.getUsuario();
 		validarUsuarioExecutor(
-				request.getUsuarioId(),
+				usuarioAutenticado.getId(),
 				transferencia.getDestinatario().getId(),
 				transferenciaId);
 
@@ -129,12 +129,11 @@ public class TransferenciaVeiculoService {
 	}
 
 	@Transactional
-	public TransferenciaVeiculoResponse recusar(
-			Long transferenciaId,
-			RespostaTransferenciaRequest request) {
+	public TransferenciaVeiculoResponse recusar(Long transferenciaId) {
 		TransferenciaVeiculo transferencia = buscarTransferenciaPendente(transferenciaId);
+		Usuario usuarioAutenticado = usuarioAutenticadoService.getUsuario();
 		validarUsuarioExecutor(
-				request.getUsuarioId(),
+				usuarioAutenticado.getId(),
 				transferencia.getDestinatario().getId(),
 				transferenciaId);
 
@@ -142,12 +141,11 @@ public class TransferenciaVeiculoService {
 	}
 
 	@Transactional
-	public TransferenciaVeiculoResponse cancelar(
-			Long transferenciaId,
-			RespostaTransferenciaRequest request) {
+	public TransferenciaVeiculoResponse cancelar(Long transferenciaId) {
 		TransferenciaVeiculo transferencia = buscarTransferenciaPendente(transferenciaId);
+		Usuario usuarioAutenticado = usuarioAutenticadoService.getUsuario();
 		validarUsuarioExecutor(
-				request.getUsuarioId(),
+				usuarioAutenticado.getId(),
 				transferencia.getSolicitante().getId(),
 				transferenciaId);
 
@@ -155,13 +153,12 @@ public class TransferenciaVeiculoService {
 	}
 
 	@Transactional(readOnly = true)
-	public List<TransferenciaVeiculoResponse> listarPendentesPorDestinatario(Long usuarioId) {
-		usuarioRepository.findById(usuarioId)
-				.orElseThrow(() -> new UsuarioNaoEncontradoException(usuarioId));
+	public List<TransferenciaVeiculoResponse> listarPendentesRecebidas() {
+		Usuario destinatario = usuarioAutenticadoService.getUsuario();
 
 		return transferenciaVeiculoRepository
 				.findByDestinatarioIdAndStatusOrderByDataSolicitacaoDesc(
-						usuarioId,
+						destinatario.getId(),
 						StatusTransferencia.PENDENTE).stream()
 				.map(this::converterParaResponse)
 				.toList();

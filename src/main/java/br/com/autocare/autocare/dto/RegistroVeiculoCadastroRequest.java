@@ -3,7 +3,6 @@ package br.com.autocare.autocare.dto;
 import java.time.LocalDateTime;
 import java.util.List;
 
-import br.com.autocare.autocare.enums.OrigemRegistro;
 import br.com.autocare.autocare.enums.TipoRegistro;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -14,9 +13,6 @@ public class RegistroVeiculoCadastroRequest {
 
 	@NotNull(message = "O veículo é obrigatório")
 	private Long veiculoId;
-
-	@NotNull(message = "O usuário registrador é obrigatório")
-	private Long usuarioRegistradorId;
 
 	@NotNull(message = "O tipo de registro é obrigatório")
 	private TipoRegistro tipo;
@@ -29,9 +25,6 @@ public class RegistroVeiculoCadastroRequest {
 	private Integer quilometragem;
 
 	private String observacao;
-
-	@NotNull(message = "A origem é obrigatória")
-	private OrigemRegistro origem;
 
 	@Valid
 	@NotNull(message = "Os itens são obrigatórios")
@@ -47,14 +40,6 @@ public class RegistroVeiculoCadastroRequest {
 
 	public void setVeiculoId(Long veiculoId) {
 		this.veiculoId = veiculoId;
-	}
-
-	public Long getUsuarioRegistradorId() {
-		return usuarioRegistradorId;
-	}
-
-	public void setUsuarioRegistradorId(Long usuarioRegistradorId) {
-		this.usuarioRegistradorId = usuarioRegistradorId;
 	}
 
 	public TipoRegistro getTipo() {
@@ -87,14 +72,6 @@ public class RegistroVeiculoCadastroRequest {
 
 	public void setObservacao(String observacao) {
 		this.observacao = observacao;
-	}
-
-	public OrigemRegistro getOrigem() {
-		return origem;
-	}
-
-	public void setOrigem(OrigemRegistro origem) {
-		this.origem = origem;
 	}
 
 	public List<ItemRegistroRequest> getItens() {

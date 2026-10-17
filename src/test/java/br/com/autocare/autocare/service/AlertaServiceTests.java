@@ -23,18 +23,21 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import br.com.autocare.autocare.entity.Alerta;
 import br.com.autocare.autocare.entity.ItemRegistro;
+import br.com.autocare.autocare.entity.PropriedadeVeiculo;
 import br.com.autocare.autocare.entity.RegistroVeiculo;
+import br.com.autocare.autocare.entity.Usuario;
 import br.com.autocare.autocare.entity.Veiculo;
 import br.com.autocare.autocare.enums.MotivoAlerta;
 import br.com.autocare.autocare.enums.StatusAlerta;
 import br.com.autocare.autocare.enums.TipoAlerta;
+import br.com.autocare.autocare.enums.TipoUsuario;
 import br.com.autocare.autocare.exception.AlertaJaResolvidoException;
 import br.com.autocare.autocare.exception.AlertaNaoEncontradoException;
 import br.com.autocare.autocare.exception.AlertaNaoPertenceAoVeiculoException;
+import br.com.autocare.autocare.exception.UsuarioNaoEhProprietarioException;
 import br.com.autocare.autocare.repository.AlertaRepository;
 import br.com.autocare.autocare.repository.ItemRegistroRepository;
 import br.com.autocare.autocare.repository.PropriedadeVeiculoRepository;
-import br.com.autocare.autocare.repository.UsuarioRepository;
 import br.com.autocare.autocare.repository.VeiculoRepository;
 
 @ExtendWith(MockitoExtension.class)
@@ -50,7 +53,7 @@ class AlertaServiceTests {
 	private VeiculoRepository veiculoRepository;
 
 	@Mock
-	private UsuarioRepository usuarioRepository;
+	private UsuarioAutenticadoService usuarioAutenticadoService;
 
 	@Mock
 	private PropriedadeVeiculoRepository propriedadeVeiculoRepository;
@@ -63,10 +66,44 @@ class AlertaServiceTests {
 				alertaRepository,
 				itemRegistroRepository,
 				veiculoRepository,
-				usuarioRepository,
 				propriedadeVeiculoRepository,
+				usuarioAutenticadoService,
 				1000,
 				30);
+	}
+
+	@Test
+	void deveListarAlertasDosVeiculosDoProprietarioAutenticado() {
+		Usuario proprietario = new Usuario();
+		proprietario.setId(1L);
+		proprietario.setTipoUsuario(TipoUsuario.PROPRIETARIO);
+		Veiculo veiculo = criarVeiculo(10L, 59000);
+		PropriedadeVeiculo propriedade = new PropriedadeVeiculo();
+		propriedade.setUsuario(proprietario);
+		propriedade.setVeiculo(veiculo);
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(proprietario);
+		when(propriedadeVeiculoRepository.findByUsuarioIdAndDataFimIsNull(proprietario.getId()))
+				.thenReturn(List.of(propriedade));
+		when(veiculoRepository.findById(veiculo.getId())).thenReturn(Optional.of(veiculo));
+		when(itemRegistroRepository.findByRegistroVeiculoId(veiculo.getId())).thenReturn(List.of());
+		when(alertaRepository.findByItemOrigemRegistroVeiculoIdAndStatusOrderByDataGeracaoDesc(
+				veiculo.getId(),
+				StatusAlerta.ATIVO)).thenReturn(List.of());
+
+		assertEquals(List.of(), alertaService.listarMeus());
+		verify(propriedadeVeiculoRepository)
+				.findByUsuarioIdAndDataFimIsNull(proprietario.getId());
+	}
+
+	@Test
+	void deveImpedirEmpresaDeListarAlertasComoProprietario() {
+		Usuario usuarioEmpresa = new Usuario();
+		usuarioEmpresa.setId(2L);
+		usuarioEmpresa.setTipoUsuario(TipoUsuario.EMPRESA);
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(usuarioEmpresa);
+
+		assertThrows(UsuarioNaoEhProprietarioException.class, alertaService::listarMeus);
+		verify(propriedadeVeiculoRepository, never()).findByUsuarioIdAndDataFimIsNull(any());
 	}
 
 	@Test

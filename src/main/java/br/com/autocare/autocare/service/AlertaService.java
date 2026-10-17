@@ -13,19 +13,20 @@ import org.springframework.transaction.annotation.Transactional;
 import br.com.autocare.autocare.dto.AlertaResponse;
 import br.com.autocare.autocare.entity.Alerta;
 import br.com.autocare.autocare.entity.ItemRegistro;
+import br.com.autocare.autocare.entity.Usuario;
 import br.com.autocare.autocare.entity.Veiculo;
 import br.com.autocare.autocare.enums.MotivoAlerta;
 import br.com.autocare.autocare.enums.StatusAlerta;
 import br.com.autocare.autocare.enums.TipoAlerta;
+import br.com.autocare.autocare.enums.TipoUsuario;
 import br.com.autocare.autocare.exception.AlertaJaResolvidoException;
 import br.com.autocare.autocare.exception.AlertaNaoEncontradoException;
 import br.com.autocare.autocare.exception.AlertaNaoPertenceAoVeiculoException;
-import br.com.autocare.autocare.exception.UsuarioNaoEncontradoException;
+import br.com.autocare.autocare.exception.UsuarioNaoEhProprietarioException;
 import br.com.autocare.autocare.exception.VeiculoNaoEncontradoException;
 import br.com.autocare.autocare.repository.AlertaRepository;
 import br.com.autocare.autocare.repository.ItemRegistroRepository;
 import br.com.autocare.autocare.repository.PropriedadeVeiculoRepository;
-import br.com.autocare.autocare.repository.UsuarioRepository;
 import br.com.autocare.autocare.repository.VeiculoRepository;
 
 @Service
@@ -34,23 +35,23 @@ public class AlertaService {
 	private final AlertaRepository alertaRepository;
 	private final ItemRegistroRepository itemRegistroRepository;
 	private final VeiculoRepository veiculoRepository;
-	private final UsuarioRepository usuarioRepository;
 	private final PropriedadeVeiculoRepository propriedadeVeiculoRepository;
+	private final UsuarioAutenticadoService usuarioAutenticadoService;
 	private final int antecedenciaKm;
 	private final int antecedenciaDias;
 
 	public AlertaService(AlertaRepository alertaRepository,
 			ItemRegistroRepository itemRegistroRepository,
 			VeiculoRepository veiculoRepository,
-			UsuarioRepository usuarioRepository,
 			PropriedadeVeiculoRepository propriedadeVeiculoRepository,
+			UsuarioAutenticadoService usuarioAutenticadoService,
 			@Value("${autocare.alertas.antecedencia-km}") int antecedenciaKm,
 			@Value("${autocare.alertas.antecedencia-dias}") int antecedenciaDias) {
 		this.alertaRepository = alertaRepository;
 		this.itemRegistroRepository = itemRegistroRepository;
 		this.veiculoRepository = veiculoRepository;
-		this.usuarioRepository = usuarioRepository;
 		this.propriedadeVeiculoRepository = propriedadeVeiculoRepository;
+		this.usuarioAutenticadoService = usuarioAutenticadoService;
 		this.antecedenciaKm = antecedenciaKm;
 		this.antecedenciaDias = antecedenciaDias;
 	}
@@ -74,12 +75,14 @@ public class AlertaService {
 	}
 
 	@Transactional
-	public List<AlertaResponse> listarAtivosPorProprietario(Long usuarioId) {
-		usuarioRepository.findById(usuarioId)
-				.orElseThrow(() -> new UsuarioNaoEncontradoException(usuarioId));
+	public List<AlertaResponse> listarMeus() {
+		Usuario proprietario = usuarioAutenticadoService.getUsuario();
+		if (proprietario.getTipoUsuario() != TipoUsuario.PROPRIETARIO) {
+			throw new UsuarioNaoEhProprietarioException(proprietario.getId());
+		}
 
 		List<Long> veiculoIds = propriedadeVeiculoRepository
-				.findByUsuarioIdAndDataFimIsNull(usuarioId).stream()
+				.findByUsuarioIdAndDataFimIsNull(proprietario.getId()).stream()
 				.map(propriedade -> propriedade.getVeiculo().getId())
 				.distinct()
 				.toList();

@@ -23,7 +23,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
-import br.com.autocare.autocare.dto.RespostaTransferenciaRequest;
 import br.com.autocare.autocare.dto.TransferenciaVeiculoRequest;
 import br.com.autocare.autocare.dto.TransferenciaVeiculoResponse;
 import br.com.autocare.autocare.entity.PropriedadeVeiculo;
@@ -60,6 +59,9 @@ class TransferenciaVeiculoServiceTests {
 	@Mock
 	private PasswordEncoder passwordEncoder;
 
+	@Mock
+	private UsuarioAutenticadoService usuarioAutenticadoService;
+
 	private TransferenciaVeiculoService transferenciaVeiculoService;
 
 	@BeforeEach
@@ -69,7 +71,8 @@ class TransferenciaVeiculoServiceTests {
 				propriedadeVeiculoRepository,
 				veiculoRepository,
 				usuarioRepository,
-				passwordEncoder);
+				passwordEncoder,
+				usuarioAutenticadoService);
 	}
 
 	@Test
@@ -77,7 +80,7 @@ class TransferenciaVeiculoServiceTests {
 		Veiculo veiculo = criarVeiculo(10L);
 		Usuario solicitante = criarUsuario(1L, "Solicitante", "solicitante@email.com", true);
 		Usuario destinatario = criarUsuario(2L, "Destinatário", "destinatario@email.com", true);
-		TransferenciaVeiculoRequest request = criarSolicitacao(veiculo, solicitante, destinatario);
+		TransferenciaVeiculoRequest request = criarSolicitacao(veiculo, destinatario);
 		prepararSolicitacaoValida(veiculo, solicitante, destinatario, request);
 		when(transferenciaVeiculoRepository.save(any(TransferenciaVeiculo.class)))
 				.thenAnswer(invocacao -> {
@@ -101,9 +104,9 @@ class TransferenciaVeiculoServiceTests {
 		Veiculo veiculo = criarVeiculo(10L);
 		Usuario solicitante = criarUsuario(1L, "Solicitante", "solicitante@email.com", true);
 		Usuario destinatario = criarUsuario(2L, "Destinatário", "destinatario@email.com", true);
-		TransferenciaVeiculoRequest request = criarSolicitacao(veiculo, solicitante, destinatario);
+		TransferenciaVeiculoRequest request = criarSolicitacao(veiculo, destinatario);
 		when(veiculoRepository.findById(veiculo.getId())).thenReturn(Optional.of(veiculo));
-		when(usuarioRepository.findById(solicitante.getId())).thenReturn(Optional.of(solicitante));
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(solicitante);
 		when(usuarioRepository.findByEmail(destinatario.getEmail())).thenReturn(Optional.of(destinatario));
 		when(passwordEncoder.matches(request.getSenhaSolicitante(), solicitante.getSenhaHash()))
 				.thenReturn(false);
@@ -117,7 +120,7 @@ class TransferenciaVeiculoServiceTests {
 		Veiculo veiculo = criarVeiculo(10L);
 		Usuario solicitante = criarUsuario(1L, "Solicitante", "solicitante@email.com", true);
 		Usuario destinatario = criarUsuario(2L, "Destinatário", "destinatario@email.com", true);
-		TransferenciaVeiculoRequest request = criarSolicitacao(veiculo, solicitante, destinatario);
+		TransferenciaVeiculoRequest request = criarSolicitacao(veiculo, destinatario);
 		prepararSolicitacaoValida(veiculo, solicitante, destinatario, request);
 		when(transferenciaVeiculoRepository.existsByVeiculoIdAndStatus(
 				veiculo.getId(),
@@ -141,15 +144,15 @@ class TransferenciaVeiculoServiceTests {
 				destinatario,
 				StatusTransferencia.PENDENTE);
 		PropriedadeVeiculo propriedadeAtual = criarPropriedade(solicitante, veiculo);
-		RespostaTransferenciaRequest request = criarResposta(destinatario.getId());
 		when(transferenciaVeiculoRepository.findById(transferencia.getId()))
 				.thenReturn(Optional.of(transferencia));
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(destinatario);
 		when(propriedadeVeiculoRepository.findByVeiculoIdAndDataFimIsNull(veiculo.getId()))
 				.thenReturn(Optional.of(propriedadeAtual));
 		when(transferenciaVeiculoRepository.save(transferencia)).thenReturn(transferencia);
 
 		TransferenciaVeiculoResponse response = transferenciaVeiculoService
-				.aceitar(transferencia.getId(), request);
+				.aceitar(transferencia.getId());
 
 		ArgumentCaptor<PropriedadeVeiculo> propriedadeCaptor =
 				ArgumentCaptor.forClass(PropriedadeVeiculo.class);
@@ -182,9 +185,7 @@ class TransferenciaVeiculoServiceTests {
 
 		assertThrows(
 				TransferenciaNaoEstaPendenteException.class,
-				() -> transferenciaVeiculoService.aceitar(
-						transferencia.getId(),
-						criarResposta(destinatario.getId())));
+				() -> transferenciaVeiculoService.aceitar(transferencia.getId()));
 		verify(propriedadeVeiculoRepository, never()).save(any());
 	}
 
@@ -194,12 +195,11 @@ class TransferenciaVeiculoServiceTests {
 		transferencia.getDestinatario().setAtivo(false);
 		when(transferenciaVeiculoRepository.findById(transferencia.getId()))
 				.thenReturn(Optional.of(transferencia));
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(transferencia.getDestinatario());
 
 		assertThrows(
 				UsuarioNaoAutorizadoNaTransferenciaException.class,
-				() -> transferenciaVeiculoService.aceitar(
-						transferencia.getId(),
-						criarResposta(transferencia.getDestinatario().getId())));
+				() -> transferenciaVeiculoService.aceitar(transferencia.getId()));
 		verify(propriedadeVeiculoRepository, never()).save(any());
 	}
 
@@ -212,14 +212,13 @@ class TransferenciaVeiculoServiceTests {
 				transferencia.getVeiculo());
 		when(transferenciaVeiculoRepository.findById(transferencia.getId()))
 				.thenReturn(Optional.of(transferencia));
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(transferencia.getDestinatario());
 		when(propriedadeVeiculoRepository.findByVeiculoIdAndDataFimIsNull(
 				transferencia.getVeiculo().getId())).thenReturn(Optional.of(propriedadeAtual));
 
 		assertThrows(
 				UsuarioNaoPodeRegistrarNoVeiculoException.class,
-				() -> transferenciaVeiculoService.aceitar(
-						transferencia.getId(),
-						criarResposta(transferencia.getDestinatario().getId())));
+				() -> transferenciaVeiculoService.aceitar(transferencia.getId()));
 		verify(propriedadeVeiculoRepository, never()).save(any());
 		verify(transferenciaVeiculoRepository, never()).save(any());
 	}
@@ -230,10 +229,9 @@ class TransferenciaVeiculoServiceTests {
 		when(transferenciaVeiculoRepository.findById(transferencia.getId()))
 				.thenReturn(Optional.of(transferencia));
 		when(transferenciaVeiculoRepository.save(transferencia)).thenReturn(transferencia);
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(transferencia.getDestinatario());
 
-		TransferenciaVeiculoResponse response = transferenciaVeiculoService.recusar(
-				transferencia.getId(),
-				criarResposta(transferencia.getDestinatario().getId()));
+		TransferenciaVeiculoResponse response = transferenciaVeiculoService.recusar(transferencia.getId());
 
 		assertEquals(StatusTransferencia.RECUSADA, response.getStatus());
 		assertNotNull(response.getDataResposta());
@@ -246,10 +244,9 @@ class TransferenciaVeiculoServiceTests {
 		when(transferenciaVeiculoRepository.findById(transferencia.getId()))
 				.thenReturn(Optional.of(transferencia));
 		when(transferenciaVeiculoRepository.save(transferencia)).thenReturn(transferencia);
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(transferencia.getSolicitante());
 
-		TransferenciaVeiculoResponse response = transferenciaVeiculoService.cancelar(
-				transferencia.getId(),
-				criarResposta(transferencia.getSolicitante().getId()));
+		TransferenciaVeiculoResponse response = transferenciaVeiculoService.cancelar(transferencia.getId());
 
 		assertEquals(StatusTransferencia.CANCELADA, response.getStatus());
 		assertNotNull(response.getDataResposta());
@@ -259,14 +256,14 @@ class TransferenciaVeiculoServiceTests {
 	@Test
 	void deveImpedirRecusaPorUsuarioQueNaoEhDestinatario() {
 		TransferenciaVeiculo transferencia = criarTransferenciaPendente();
+		Usuario outroUsuario = criarUsuario(99L, "Outro", "outro@email.com", true);
 		when(transferenciaVeiculoRepository.findById(transferencia.getId()))
 				.thenReturn(Optional.of(transferencia));
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(outroUsuario);
 
 		assertThrows(
 				UsuarioNaoAutorizadoNaTransferenciaException.class,
-				() -> transferenciaVeiculoService.recusar(
-						transferencia.getId(),
-						criarResposta(99L)));
+				() -> transferenciaVeiculoService.recusar(transferencia.getId()));
 		verify(transferenciaVeiculoRepository, never()).save(any());
 	}
 
@@ -274,8 +271,7 @@ class TransferenciaVeiculoServiceTests {
 	void deveListarSomenteTransferenciasPendentesRecebidas() {
 		TransferenciaVeiculo transferencia = criarTransferenciaPendente();
 		Long destinatarioId = transferencia.getDestinatario().getId();
-		when(usuarioRepository.findById(destinatarioId))
-				.thenReturn(Optional.of(transferencia.getDestinatario()));
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(transferencia.getDestinatario());
 		when(transferenciaVeiculoRepository
 				.findByDestinatarioIdAndStatusOrderByDataSolicitacaoDesc(
 						destinatarioId,
@@ -283,7 +279,7 @@ class TransferenciaVeiculoServiceTests {
 				.thenReturn(List.of(transferencia));
 
 		List<TransferenciaVeiculoResponse> response = transferenciaVeiculoService
-				.listarPendentesPorDestinatario(destinatarioId);
+				.listarPendentesRecebidas();
 
 		assertEquals(1, response.size());
 		assertEquals(StatusTransferencia.PENDENTE, response.getFirst().getStatus());
@@ -296,7 +292,7 @@ class TransferenciaVeiculoServiceTests {
 			Usuario destinatario,
 			TransferenciaVeiculoRequest request) {
 		when(veiculoRepository.findById(veiculo.getId())).thenReturn(Optional.of(veiculo));
-		when(usuarioRepository.findById(solicitante.getId())).thenReturn(Optional.of(solicitante));
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(solicitante);
 		when(usuarioRepository.findByEmail(destinatario.getEmail())).thenReturn(Optional.of(destinatario));
 		when(passwordEncoder.matches(request.getSenhaSolicitante(), solicitante.getSenhaHash()))
 				.thenReturn(true);
@@ -306,19 +302,11 @@ class TransferenciaVeiculoServiceTests {
 
 	private TransferenciaVeiculoRequest criarSolicitacao(
 			Veiculo veiculo,
-			Usuario solicitante,
 			Usuario destinatario) {
 		TransferenciaVeiculoRequest request = new TransferenciaVeiculoRequest();
 		request.setVeiculoId(veiculo.getId());
-		request.setSolicitanteId(solicitante.getId());
 		request.setEmailDestinatario(destinatario.getEmail());
 		request.setSenhaSolicitante("senha-confirmacao");
-		return request;
-	}
-
-	private RespostaTransferenciaRequest criarResposta(Long usuarioId) {
-		RespostaTransferenciaRequest request = new RespostaTransferenciaRequest();
-		request.setUsuarioId(usuarioId);
 		return request;
 	}
 

@@ -25,14 +25,12 @@ import br.com.autocare.autocare.exception.OrigemRegistroInvalidaException;
 import br.com.autocare.autocare.exception.RegistroVeiculoNaoEncontradoException;
 import br.com.autocare.autocare.exception.UsuarioNaoEhEmpresaException;
 import br.com.autocare.autocare.exception.UsuarioNaoEhProprietarioException;
-import br.com.autocare.autocare.exception.UsuarioNaoEncontradoException;
 import br.com.autocare.autocare.exception.UsuarioNaoPodeRegistrarNoVeiculoException;
 import br.com.autocare.autocare.exception.VeiculoNaoEncontradoException;
 import br.com.autocare.autocare.repository.EmpresaRepository;
 import br.com.autocare.autocare.repository.ItemRegistroRepository;
 import br.com.autocare.autocare.repository.PropriedadeVeiculoRepository;
 import br.com.autocare.autocare.repository.RegistroVeiculoRepository;
-import br.com.autocare.autocare.repository.UsuarioRepository;
 import br.com.autocare.autocare.repository.VeiculoRepository;
 
 @Service
@@ -41,28 +39,28 @@ public class RegistroVeiculoService {
 	private final RegistroVeiculoRepository registroVeiculoRepository;
 	private final ItemRegistroRepository itemRegistroRepository;
 	private final VeiculoRepository veiculoRepository;
-	private final UsuarioRepository usuarioRepository;
 	private final EmpresaRepository empresaRepository;
 	private final PropriedadeVeiculoRepository propriedadeVeiculoRepository;
 	private final RegistroQuilometragemService registroQuilometragemService;
 	private final AlertaService alertaService;
+	private final UsuarioAutenticadoService usuarioAutenticadoService;
 
 	public RegistroVeiculoService(RegistroVeiculoRepository registroVeiculoRepository,
 			ItemRegistroRepository itemRegistroRepository,
 			VeiculoRepository veiculoRepository,
-			UsuarioRepository usuarioRepository,
 			EmpresaRepository empresaRepository,
 			PropriedadeVeiculoRepository propriedadeVeiculoRepository,
 			RegistroQuilometragemService registroQuilometragemService,
-			AlertaService alertaService) {
+			AlertaService alertaService,
+			UsuarioAutenticadoService usuarioAutenticadoService) {
 		this.registroVeiculoRepository = registroVeiculoRepository;
 		this.itemRegistroRepository = itemRegistroRepository;
 		this.veiculoRepository = veiculoRepository;
-		this.usuarioRepository = usuarioRepository;
 		this.empresaRepository = empresaRepository;
 		this.propriedadeVeiculoRepository = propriedadeVeiculoRepository;
 		this.registroQuilometragemService = registroQuilometragemService;
 		this.alertaService = alertaService;
+		this.usuarioAutenticadoService = usuarioAutenticadoService;
 	}
 
 	@Transactional
@@ -70,23 +68,22 @@ public class RegistroVeiculoService {
 		Veiculo veiculo = veiculoRepository.findById(request.getVeiculoId())
 				.orElseThrow(() -> new VeiculoNaoEncontradoException(request.getVeiculoId()));
 
-		Usuario usuarioRegistrador = usuarioRepository.findById(request.getUsuarioRegistradorId())
-				.orElseThrow(() -> new UsuarioNaoEncontradoException(request.getUsuarioRegistradorId()));
+		Usuario usuarioRegistrador = usuarioAutenticadoService.getUsuario();
 
-		Empresa empresa = validarOrigem(request.getOrigem(), usuarioRegistrador, veiculo);
+		IdentificacaoRegistro identificacao = identificarUsuarioRegistrador(usuarioRegistrador, veiculo);
 		validarAlertasDuplicados(request.getItens());
 		Double valorTotal = calcularValorTotal(request.getItens());
 
 		RegistroVeiculo registro = new RegistroVeiculo();
 		registro.setVeiculo(veiculo);
 		registro.setUsuarioRegistrador(usuarioRegistrador);
-		registro.setEmpresa(empresa);
+		registro.setEmpresa(identificacao.empresa());
 		registro.setTipo(request.getTipo());
 		registro.setData(request.getData());
 		registro.setQuilometragem(request.getQuilometragem());
 		registro.setValorTotal(valorTotal);
 		registro.setObservacao(request.getObservacao());
-		registro.setOrigem(request.getOrigem());
+		registro.setOrigem(identificacao.origem());
 
 		RegistroVeiculo registroSalvo = registroVeiculoRepository.save(registro);
 
@@ -155,14 +152,17 @@ public class RegistroVeiculoService {
 				.toList();
 	}
 
-	private Empresa validarOrigem(OrigemRegistro origem, Usuario usuarioRegistrador, Veiculo veiculo) {
-		if (origem == OrigemRegistro.PROPRIETARIO) {
+	private IdentificacaoRegistro identificarUsuarioRegistrador(
+			Usuario usuarioRegistrador,
+			Veiculo veiculo) {
+		if (usuarioRegistrador.getTipoUsuario() == TipoUsuario.PROPRIETARIO) {
 			validarRegistroDoProprietario(usuarioRegistrador, veiculo);
-			return null;
+			return new IdentificacaoRegistro(OrigemRegistro.PROPRIETARIO, null);
 		}
 
-		if (origem == OrigemRegistro.EMPRESA) {
-			return validarRegistroDaEmpresa(usuarioRegistrador);
+		if (usuarioRegistrador.getTipoUsuario() == TipoUsuario.EMPRESA) {
+			Empresa empresa = validarRegistroDaEmpresa(usuarioRegistrador);
+			return new IdentificacaoRegistro(OrigemRegistro.EMPRESA, empresa);
 		}
 
 		throw new OrigemRegistroInvalidaException();
@@ -254,5 +254,8 @@ public class RegistroVeiculoService {
 				item.getIntervaloMeses(),
 				item.getQuilometragemLimite(),
 				item.getDataLimite());
+	}
+
+	private record IdentificacaoRegistro(OrigemRegistro origem, Empresa empresa) {
 	}
 }

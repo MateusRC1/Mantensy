@@ -6,6 +6,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -44,5 +45,23 @@ public class RegistroVeiculoController {
 	@PreAuthorize("hasRole('PROPRIETARIO')")
 	public List<RegistroVeiculoResponse> listarPorVeiculo(@PathVariable Long veiculoId) {
 		return registroVeiculoService.listarPorVeiculo(veiculoId);
+	}
+
+	@GetMapping("/pendentes/meus")
+	@PreAuthorize("hasRole('PROPRIETARIO')")
+	public List<RegistroVeiculoResponse> listarPendentesMeus() {
+		return registroVeiculoService.listarPendentesMeus();
+	}
+
+	@PatchMapping("/{id}/aprovar")
+	@PreAuthorize("hasRole('PROPRIETARIO')")
+	public RegistroVeiculoResponse aprovar(@PathVariable Long id) {
+		return registroVeiculoService.aprovar(id);
+	}
+
+	@PatchMapping("/{id}/recusar")
+	@PreAuthorize("hasRole('PROPRIETARIO')")
+	public RegistroVeiculoResponse recusar(@PathVariable Long id) {
+		return registroVeiculoService.recusar(id);
 	}
 }

@@ -30,6 +30,7 @@ import br.com.autocare.autocare.controller.VeiculoController;
 import br.com.autocare.autocare.dto.LoginResponse;
 import br.com.autocare.autocare.dto.UsuarioAutenticadoResponse;
 import br.com.autocare.autocare.enums.TipoUsuario;
+import br.com.autocare.autocare.exception.RegistroDesatualizadoException;
 import br.com.autocare.autocare.service.AlertaService;
 import br.com.autocare.autocare.service.AuthService;
 import br.com.autocare.autocare.service.EmpresaService;
@@ -178,8 +179,39 @@ class ConfiguracaoSegurancaTests {
 		mockMvc.perform(get("/api/alertas/meus").with(jwtProprietario()))
 				.andExpect(status().isOk());
 
+		mockMvc.perform(get("/api/registros/pendentes/meus").with(jwtProprietario()))
+				.andExpect(status().isOk());
+
+		mockMvc.perform(patch("/api/registros/15/aprovar").with(jwtProprietario()))
+				.andExpect(status().isOk());
+
+		mockMvc.perform(patch("/api/registros/15/recusar").with(jwtProprietario()))
+				.andExpect(status().isOk());
+
 		mockMvc.perform(patch("/api/transferencias/15/aceitar").with(jwtProprietario()))
 				.andExpect(status().isOk());
+	}
+
+	@Test
+	void deveRestringirDecisaoDeRegistroEmpresarialAoProprietario() throws Exception {
+		mockMvc.perform(get("/api/registros/pendentes/meus").with(jwtEmpresa()))
+				.andExpect(status().isForbidden());
+
+		mockMvc.perform(patch("/api/registros/15/aprovar").with(jwtEmpresa()))
+				.andExpect(status().isForbidden());
+
+		mockMvc.perform(patch("/api/registros/15/recusar").with(jwtEmpresa()))
+				.andExpect(status().isForbidden());
+	}
+
+	@Test
+	void deveRetornarConflitoQuandoRegistroNaoPodeMaisSerAprovado() throws Exception {
+		when(registroVeiculoService.aprovar(15L)).thenThrow(new RegistroDesatualizadoException());
+
+		mockMvc.perform(patch("/api/registros/15/aprovar").with(jwtProprietario()))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.status").value(409))
+				.andExpect(jsonPath("$.erro").value("Conflito"));
 	}
 
 	@Test

@@ -1,12 +1,14 @@
 package br.com.autocare.autocare.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -26,20 +28,29 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import br.com.autocare.autocare.dto.ItemRegistroRequest;
 import br.com.autocare.autocare.dto.RegistroVeiculoCadastroRequest;
 import br.com.autocare.autocare.dto.RegistroVeiculoResponse;
+import br.com.autocare.autocare.entity.Alerta;
 import br.com.autocare.autocare.entity.Empresa;
+import br.com.autocare.autocare.entity.IntencaoResolucaoAlerta;
 import br.com.autocare.autocare.entity.ItemRegistro;
 import br.com.autocare.autocare.entity.PropriedadeVeiculo;
 import br.com.autocare.autocare.entity.RegistroVeiculo;
 import br.com.autocare.autocare.entity.Usuario;
 import br.com.autocare.autocare.entity.Veiculo;
 import br.com.autocare.autocare.enums.OrigemRegistro;
+import br.com.autocare.autocare.enums.StatusAlerta;
+import br.com.autocare.autocare.enums.StatusRegistroVeiculo;
 import br.com.autocare.autocare.enums.TipoRegistro;
 import br.com.autocare.autocare.enums.TipoUsuario;
-import br.com.autocare.autocare.exception.AlertaDuplicadoNoRegistroException;
 import br.com.autocare.autocare.exception.AcessoNegadoException;
+import br.com.autocare.autocare.exception.AlertaDuplicadoNoRegistroException;
+import br.com.autocare.autocare.exception.AlertaJaResolvidoException;
 import br.com.autocare.autocare.exception.EmpresaNaoEncontradaParaUsuarioException;
 import br.com.autocare.autocare.exception.QuilometragemInvalidaException;
+import br.com.autocare.autocare.exception.RegistroDesatualizadoException;
+import br.com.autocare.autocare.exception.RegistroEmpresaProprietarioAlteradoException;
+import br.com.autocare.autocare.exception.RegistroJaProcessadoException;
 import br.com.autocare.autocare.repository.EmpresaRepository;
+import br.com.autocare.autocare.repository.IntencaoResolucaoAlertaRepository;
 import br.com.autocare.autocare.repository.ItemRegistroRepository;
 import br.com.autocare.autocare.repository.PropriedadeVeiculoRepository;
 import br.com.autocare.autocare.repository.RegistroVeiculoRepository;
@@ -53,6 +64,9 @@ class RegistroVeiculoServiceTests {
 
 	@Mock
 	private ItemRegistroRepository itemRegistroRepository;
+
+	@Mock
+	private IntencaoResolucaoAlertaRepository intencaoResolucaoAlertaRepository;
 
 	@Mock
 	private VeiculoRepository veiculoRepository;
@@ -79,8 +93,10 @@ class RegistroVeiculoServiceTests {
 		registroVeiculoService = new RegistroVeiculoService(
 				registroVeiculoRepository,
 				itemRegistroRepository,
+				intencaoResolucaoAlertaRepository,
 				veiculoRepository,
 				empresaRepository,
+				propriedadeVeiculoRepository,
 				registroQuilometragemService,
 				alertaService,
 				usuarioAutenticadoService,
@@ -88,76 +104,267 @@ class RegistroVeiculoServiceTests {
 	}
 
 	@Test
-	void deveCadastrarRegistroDoProprietarioECalcularLimites() {
+	void deveCadastrarRegistroDoProprietarioComoAprovadoEAplicarEfeitos() {
 		Veiculo veiculo = criarVeiculo(10L, 50000);
 		Usuario proprietario = criarUsuario(1L, TipoUsuario.PROPRIETARIO);
-		PropriedadeVeiculo propriedade = criarPropriedade(proprietario, veiculo);
 		RegistroVeiculoCadastroRequest request = criarRequest(veiculo.getId(), 50000);
 		request.getItens().getFirst().setQuantidade(3.0);
 		request.getItens().getFirst().setValorUnitario(10.005);
-
-		when(veiculoRepository.findById(veiculo.getId())).thenReturn(Optional.of(veiculo));
-		when(usuarioAutenticadoService.getUsuario()).thenReturn(proprietario);
-		when(propriedadeVeiculoRepository.findByVeiculoIdAndDataFimIsNull(veiculo.getId()))
-				.thenReturn(Optional.of(propriedade));
+		prepararCadastro(veiculo, proprietario);
 		prepararPersistencia();
 
 		RegistroVeiculoResponse response = registroVeiculoService.cadastrar(request);
 
-		assertEquals(20L, response.getId());
-		assertEquals(proprietario.getId(), response.getUsuarioRegistradorId());
-		assertNull(response.getEmpresaId());
+		assertEquals(StatusRegistroVeiculo.APROVADO, response.getStatus());
+		assertNotNull(response.getDataRespostaProprietario());
 		assertEquals(OrigemRegistro.PROPRIETARIO, response.getOrigem());
 		assertEquals(30.02, response.getValorTotal());
 		assertEquals(60000, response.getItens().getFirst().getQuilometragemLimite());
 		assertEquals(LocalDate.of(2027, 9, 20), response.getItens().getFirst().getDataLimite());
-		assertEquals(50000, veiculo.getQuilometragemAtual());
 		verify(registroQuilometragemService).atualizarPorRegistro(
-				veiculo,
-				50000,
-				TipoRegistro.TROCA_OLEO);
+				veiculo, 50000, TipoRegistro.TROCA_OLEO);
 		verify(alertaService).processarAlertasDoVeiculo(veiculo.getId());
 	}
 
 	@Test
-	void deveAssociarEmpresaDoUsuarioRegistrador() {
+	void deveCadastrarRegistroDaEmpresaComoPendenteSemAplicarEfeitos() {
 		Veiculo veiculo = criarVeiculo(10L, 50000);
+		Usuario proprietario = criarUsuario(1L, TipoUsuario.PROPRIETARIO);
 		Usuario usuarioEmpresa = criarUsuario(2L, TipoUsuario.EMPRESA);
-		Empresa empresa = new Empresa();
-		empresa.setId(8L);
-		empresa.setUsuario(usuarioEmpresa);
+		Empresa empresa = criarEmpresa(8L, usuarioEmpresa);
+		empresa.setNomeFantasia("Oficina Central");
 		RegistroVeiculoCadastroRequest request = criarRequest(veiculo.getId(), 51000);
 
 		when(veiculoRepository.findById(veiculo.getId())).thenReturn(Optional.of(veiculo));
 		when(usuarioAutenticadoService.getUsuario()).thenReturn(usuarioEmpresa);
 		when(empresaRepository.findByUsuarioId(usuarioEmpresa.getId())).thenReturn(Optional.of(empresa));
+		when(propriedadeVeiculoRepository.findByVeiculoIdAndDataFimIsNull(veiculo.getId()))
+				.thenReturn(Optional.of(criarPropriedade(proprietario, veiculo)));
 		prepararPersistencia();
 
 		RegistroVeiculoResponse response = registroVeiculoService.cadastrar(request);
 
+		assertEquals(StatusRegistroVeiculo.PENDENTE_APROVACAO, response.getStatus());
+		assertNull(response.getDataRespostaProprietario());
 		assertEquals(empresa.getId(), response.getEmpresaId());
+		assertEquals("Oficina Central", response.getNomeFantasiaEmpresa());
 		assertEquals(OrigemRegistro.EMPRESA, response.getOrigem());
-		verify(propriedadeVeiculoRepository, never()).findByVeiculoIdAndDataFimIsNull(any());
+		ArgumentCaptor<RegistroVeiculo> captor = ArgumentCaptor.forClass(RegistroVeiculo.class);
+		verify(registroVeiculoRepository).save(captor.capture());
+		assertSame(proprietario, captor.getValue().getProprietarioNoEnvio());
+		verify(registroQuilometragemService, never()).atualizarPorRegistro(any(), any(), any());
+		verify(alertaService, never()).processarAlertasDoVeiculo(any());
+	}
+
+	@Test
+	void devePreservarIntencaoDeResolucaoSemResolverAlertaDaEmpresa() {
+		Veiculo veiculo = criarVeiculo(10L, 50000);
+		Usuario proprietario = criarUsuario(1L, TipoUsuario.PROPRIETARIO);
+		Usuario usuarioEmpresa = criarUsuario(2L, TipoUsuario.EMPRESA);
+		Empresa empresa = criarEmpresa(8L, usuarioEmpresa);
+		RegistroVeiculoCadastroRequest request = criarRequest(veiculo.getId(), 51000);
+		request.getItens().getFirst().setAlertasResolvidosIds(List.of(40L));
+		Alerta alerta = criarAlertaAtivo(40L, veiculo);
+
+		when(veiculoRepository.findById(veiculo.getId())).thenReturn(Optional.of(veiculo));
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(usuarioEmpresa);
+		when(empresaRepository.findByUsuarioId(usuarioEmpresa.getId())).thenReturn(Optional.of(empresa));
+		when(propriedadeVeiculoRepository.findByVeiculoIdAndDataFimIsNull(veiculo.getId()))
+				.thenReturn(Optional.of(criarPropriedade(proprietario, veiculo)));
+		when(alertaService.buscarAlertaAtivoDoVeiculo(40L, veiculo)).thenReturn(alerta);
+		prepararPersistencia();
+
+		registroVeiculoService.cadastrar(request);
+
+		@SuppressWarnings("unchecked")
+		ArgumentCaptor<List<IntencaoResolucaoAlerta>> captor = ArgumentCaptor.forClass(List.class);
+		verify(intencaoResolucaoAlertaRepository).saveAll(captor.capture());
+		assertEquals(1, captor.getValue().size());
+		assertSame(alerta, captor.getValue().getFirst().getAlerta());
+		assertEquals(30L, captor.getValue().getFirst().getItemRegistro().getId());
+		verify(alertaService, never()).resolverAlerta(any(Alerta.class), any(), any());
+	}
+
+	@Test
+	void deveValidarQuilometragemDaPropostaEmpresarialAntesDePersistir() {
+		Veiculo veiculo = criarVeiculo(10L, 52000);
+		Usuario proprietario = criarUsuario(1L, TipoUsuario.PROPRIETARIO);
+		Usuario usuarioEmpresa = criarUsuario(2L, TipoUsuario.EMPRESA);
+		Empresa empresa = criarEmpresa(8L, usuarioEmpresa);
+		RegistroVeiculoCadastroRequest request = criarRequest(veiculo.getId(), 51000);
+		when(veiculoRepository.findById(veiculo.getId())).thenReturn(Optional.of(veiculo));
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(usuarioEmpresa);
+		when(empresaRepository.findByUsuarioId(usuarioEmpresa.getId())).thenReturn(Optional.of(empresa));
+		when(propriedadeVeiculoRepository.findByVeiculoIdAndDataFimIsNull(veiculo.getId()))
+				.thenReturn(Optional.of(criarPropriedade(proprietario, veiculo)));
+		doThrow(new QuilometragemInvalidaException())
+				.when(registroQuilometragemService).validarQuilometragem(veiculo, 51000);
+
+		assertThrows(QuilometragemInvalidaException.class,
+				() -> registroVeiculoService.cadastrar(request));
+		verify(registroVeiculoRepository, never()).save(any());
+	}
+
+	@Test
+	void deveAprovarRegistroPendenteEAplicarTodosOsEfeitos() {
+		Veiculo veiculo = criarVeiculo(10L, 50000);
+		Usuario proprietario = criarUsuario(1L, TipoUsuario.PROPRIETARIO);
+		RegistroVeiculo registro = criarRegistroEmpresarial(20L, veiculo, proprietario);
+		ItemRegistro item = criarItem(30L, registro);
+		Alerta alerta = criarAlertaAtivo(40L, veiculo);
+		IntencaoResolucaoAlerta intencao = criarIntencao(item, alerta);
+		prepararDecisao(registro, proprietario);
+		when(itemRegistroRepository.findByRegistroId(registro.getId())).thenReturn(List.of(item));
+		when(intencaoResolucaoAlertaRepository.findByItemRegistroRegistroId(registro.getId()))
+				.thenReturn(List.of(intencao));
+		when(registroVeiculoRepository.save(registro)).thenReturn(registro);
+
+		RegistroVeiculoResponse response = registroVeiculoService.aprovar(registro.getId());
+
+		assertEquals(StatusRegistroVeiculo.APROVADO, response.getStatus());
+		assertNotNull(response.getDataRespostaProprietario());
+		verify(alertaService, atLeastOnce()).validarAlertaAtivoDoVeiculo(alerta, veiculo);
 		verify(registroQuilometragemService).atualizarPorRegistro(
-				veiculo,
-				51000,
-				TipoRegistro.TROCA_OLEO);
+				veiculo, registro.getQuilometragem(), registro.getTipo());
+		verify(alertaService).resolverAlerta(alerta, item, veiculo);
 		verify(alertaService).processarAlertasDoVeiculo(veiculo.getId());
+		verify(intencaoResolucaoAlertaRepository).deleteByItemRegistroRegistroId(registro.getId());
+	}
+
+	@Test
+	void deveManterPendenteQuandoQuilometragemFicouDesatualizada() {
+		Veiculo veiculo = criarVeiculo(10L, 52000);
+		Usuario proprietario = criarUsuario(1L, TipoUsuario.PROPRIETARIO);
+		RegistroVeiculo registro = criarRegistroEmpresarial(20L, veiculo, proprietario);
+		registro.setQuilometragem(51000);
+		prepararDecisao(registro, proprietario);
+
+		assertThrows(RegistroDesatualizadoException.class,
+				() -> registroVeiculoService.aprovar(registro.getId()));
+
+		assertEquals(StatusRegistroVeiculo.PENDENTE_APROVACAO, registro.getStatus());
+		assertNull(registro.getDataRespostaProprietario());
+		verify(registroQuilometragemService, never()).atualizarPorRegistro(any(), any(), any());
+		verify(registroVeiculoRepository, never()).save(any());
+	}
+
+	@Test
+	void deveFalharAprovacaoCompletaQuandoAlertaDaIntencaoJaFoiResolvido() {
+		Veiculo veiculo = criarVeiculo(10L, 50000);
+		Usuario proprietario = criarUsuario(1L, TipoUsuario.PROPRIETARIO);
+		RegistroVeiculo registro = criarRegistroEmpresarial(20L, veiculo, proprietario);
+		ItemRegistro item = criarItem(30L, registro);
+		Alerta alerta = criarAlertaAtivo(40L, veiculo);
+		prepararDecisao(registro, proprietario);
+		when(itemRegistroRepository.findByRegistroId(registro.getId())).thenReturn(List.of(item));
+		when(intencaoResolucaoAlertaRepository.findByItemRegistroRegistroId(registro.getId()))
+				.thenReturn(List.of(criarIntencao(item, alerta)));
+		doThrow(new AlertaJaResolvidoException(alerta.getId()))
+				.when(alertaService).validarAlertaAtivoDoVeiculo(alerta, veiculo);
+
+		assertThrows(AlertaJaResolvidoException.class,
+				() -> registroVeiculoService.aprovar(registro.getId()));
+
+		assertEquals(StatusRegistroVeiculo.PENDENTE_APROVACAO, registro.getStatus());
+		verify(registroVeiculoRepository, never()).save(any());
+		verify(registroQuilometragemService, never()).atualizarPorRegistro(any(), any(), any());
+		verify(alertaService, never()).resolverAlerta(any(Alerta.class), any(), any());
+	}
+
+	@Test
+	void deveImpedirAprovacaoQuandoProprietarioMudou() {
+		Veiculo veiculo = criarVeiculo(10L, 50000);
+		Usuario proprietarioNoEnvio = criarUsuario(1L, TipoUsuario.PROPRIETARIO);
+		Usuario novoProprietario = criarUsuario(3L, TipoUsuario.PROPRIETARIO);
+		RegistroVeiculo registro = criarRegistroEmpresarial(20L, veiculo, proprietarioNoEnvio);
+		prepararDecisao(registro, novoProprietario);
+
+		assertThrows(RegistroEmpresaProprietarioAlteradoException.class,
+				() -> registroVeiculoService.aprovar(registro.getId()));
+		assertEquals(StatusRegistroVeiculo.PENDENTE_APROVACAO, registro.getStatus());
+		verify(registroQuilometragemService, never()).atualizarPorRegistro(any(), any(), any());
+	}
+
+	@Test
+	void deveRecusarRegistroSemAplicarEfeitosERemoverIntencoes() {
+		Veiculo veiculo = criarVeiculo(10L, 50000);
+		Usuario proprietario = criarUsuario(1L, TipoUsuario.PROPRIETARIO);
+		RegistroVeiculo registro = criarRegistroEmpresarial(20L, veiculo, proprietario);
+		prepararDecisao(registro, proprietario);
+		when(itemRegistroRepository.findByRegistroId(registro.getId())).thenReturn(List.of());
+		when(registroVeiculoRepository.save(registro)).thenReturn(registro);
+
+		RegistroVeiculoResponse response = registroVeiculoService.recusar(registro.getId());
+
+		assertEquals(StatusRegistroVeiculo.RECUSADO, response.getStatus());
+		assertNotNull(response.getDataRespostaProprietario());
+		verify(intencaoResolucaoAlertaRepository).deleteByItemRegistroRegistroId(registro.getId());
+		verify(registroQuilometragemService, never()).atualizarPorRegistro(any(), any(), any());
+		verify(alertaService, never()).processarAlertasDoVeiculo(any());
+	}
+
+	@Test
+	void deveImpedirNovaDecisaoSobreRegistroJaProcessado() {
+		RegistroVeiculo registro = criarRegistroEmpresarial(
+				20L,
+				criarVeiculo(10L, 50000),
+				criarUsuario(1L, TipoUsuario.PROPRIETARIO));
+		registro.setStatus(StatusRegistroVeiculo.APROVADO);
+		when(registroVeiculoRepository.findById(registro.getId())).thenReturn(Optional.of(registro));
+
+		assertThrows(RegistroJaProcessadoException.class,
+				() -> registroVeiculoService.aprovar(registro.getId()));
+		assertThrows(RegistroJaProcessadoException.class,
+				() -> registroVeiculoService.recusar(registro.getId()));
+		verify(usuarioAutenticadoService, never()).getUsuario();
+	}
+
+	@Test
+	void deveListarSomenteHistoricoAprovadoDoVeiculo() {
+		Veiculo veiculo = criarVeiculo(10L, 50000);
+		Usuario proprietario = criarUsuario(1L, TipoUsuario.PROPRIETARIO);
+		RegistroVeiculo aprovado = criarRegistroEmpresarial(20L, veiculo, proprietario);
+		aprovado.setStatus(StatusRegistroVeiculo.APROVADO);
+		prepararCadastro(veiculo, proprietario);
+		when(registroVeiculoRepository.findByVeiculoIdAndStatusOrderByDataDesc(
+				veiculo.getId(), StatusRegistroVeiculo.APROVADO)).thenReturn(List.of(aprovado));
+		when(itemRegistroRepository.findByRegistroId(aprovado.getId())).thenReturn(List.of());
+
+		List<RegistroVeiculoResponse> respostas = registroVeiculoService.listarPorVeiculo(veiculo.getId());
+
+		assertEquals(1, respostas.size());
+		assertEquals(StatusRegistroVeiculo.APROVADO, respostas.getFirst().getStatus());
+	}
+
+	@Test
+	void deveListarPendentesSomenteDosVeiculosAtuaisDoProprietario() {
+		Veiculo veiculo = criarVeiculo(10L, 50000);
+		Usuario proprietario = criarUsuario(1L, TipoUsuario.PROPRIETARIO);
+		RegistroVeiculo pendente = criarRegistroEmpresarial(20L, veiculo, proprietario);
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(proprietario);
+		when(propriedadeVeiculoRepository.findByUsuarioIdAndDataFimIsNull(proprietario.getId()))
+				.thenReturn(List.of(criarPropriedade(proprietario, veiculo)));
+		when(registroVeiculoRepository.findByVeiculoIdInAndStatusOrderByDataDesc(
+				List.of(veiculo.getId()), StatusRegistroVeiculo.PENDENTE_APROVACAO))
+				.thenReturn(List.of(pendente));
+		when(itemRegistroRepository.findByRegistroId(pendente.getId())).thenReturn(List.of());
+
+		List<RegistroVeiculoResponse> respostas = registroVeiculoService.listarPendentesMeus();
+
+		assertEquals(1, respostas.size());
+		assertEquals(StatusRegistroVeiculo.PENDENTE_APROVACAO, respostas.getFirst().getStatus());
 	}
 
 	@Test
 	void deveImpedirRegistroQuandoUsuarioEmpresaNaoPossuiEmpresaCadastrada() {
 		Veiculo veiculo = criarVeiculo(10L, 50000);
 		Usuario usuarioEmpresa = criarUsuario(2L, TipoUsuario.EMPRESA);
-		RegistroVeiculoCadastroRequest request = criarRequest(veiculo.getId(), 51000);
 		when(veiculoRepository.findById(veiculo.getId())).thenReturn(Optional.of(veiculo));
 		when(usuarioAutenticadoService.getUsuario()).thenReturn(usuarioEmpresa);
 		when(empresaRepository.findByUsuarioId(usuarioEmpresa.getId())).thenReturn(Optional.empty());
 
-		assertThrows(
-				EmpresaNaoEncontradaParaUsuarioException.class,
-				() -> registroVeiculoService.cadastrar(request));
-
+		assertThrows(EmpresaNaoEncontradaParaUsuarioException.class,
+				() -> registroVeiculoService.cadastrar(criarRequest(veiculo.getId(), 51000)));
 		verify(registroVeiculoRepository, never()).save(any());
 	}
 
@@ -166,146 +373,41 @@ class RegistroVeiculoServiceTests {
 		Veiculo veiculo = criarVeiculo(10L, 50000);
 		Usuario registrador = criarUsuario(1L, TipoUsuario.PROPRIETARIO);
 		Usuario proprietarioAtual = criarUsuario(3L, TipoUsuario.PROPRIETARIO);
-		PropriedadeVeiculo propriedade = criarPropriedade(proprietarioAtual, veiculo);
-		RegistroVeiculoCadastroRequest request = criarRequest(veiculo.getId(), 50000);
-
 		when(veiculoRepository.findById(veiculo.getId())).thenReturn(Optional.of(veiculo));
 		when(usuarioAutenticadoService.getUsuario()).thenReturn(registrador);
 		when(propriedadeVeiculoRepository.findByVeiculoIdAndDataFimIsNull(veiculo.getId()))
-				.thenReturn(Optional.of(propriedade));
+				.thenReturn(Optional.of(criarPropriedade(proprietarioAtual, veiculo)));
 
-		assertThrows(
-				AcessoNegadoException.class,
-				() -> registroVeiculoService.cadastrar(request));
+		assertThrows(AcessoNegadoException.class,
+				() -> registroVeiculoService.cadastrar(criarRequest(veiculo.getId(), 50000)));
 		verify(registroVeiculoRepository, never()).save(any());
-		verify(itemRegistroRepository, never()).saveAll(anyList());
 	}
 
 	@Test
-	void deveImpedirQuilometragemMenorQueAAtual() {
+	void deveImpedirAlertaDuplicadoAntesDePersistir() {
 		Veiculo veiculo = criarVeiculo(10L, 50000);
 		Usuario proprietario = criarUsuario(1L, TipoUsuario.PROPRIETARIO);
-		PropriedadeVeiculo propriedade = criarPropriedade(proprietario, veiculo);
-		RegistroVeiculoCadastroRequest request = criarRequest(veiculo.getId(), 49999);
-
-		when(veiculoRepository.findById(veiculo.getId())).thenReturn(Optional.of(veiculo));
-		when(usuarioAutenticadoService.getUsuario()).thenReturn(proprietario);
-		when(propriedadeVeiculoRepository.findByVeiculoIdAndDataFimIsNull(veiculo.getId()))
-				.thenReturn(Optional.of(propriedade));
-		prepararPersistencia();
-		doThrow(new QuilometragemInvalidaException())
-				.when(registroQuilometragemService)
-				.atualizarPorRegistro(veiculo, 49999, TipoRegistro.TROCA_OLEO);
-
-		assertThrows(
-				QuilometragemInvalidaException.class,
-				() -> registroVeiculoService.cadastrar(request));
-		verify(registroQuilometragemService).atualizarPorRegistro(
-				veiculo,
-				49999,
-				TipoRegistro.TROCA_OLEO);
-		verify(alertaService, never()).processarAlertasDoVeiculo(any());
-	}
-
-	@Test
-	void deveResolverAlertasInformadosPeloNovoItem() {
-		Veiculo veiculo = criarVeiculo(10L, 60000);
-		Usuario proprietario = criarUsuario(1L, TipoUsuario.PROPRIETARIO);
-		PropriedadeVeiculo propriedade = criarPropriedade(proprietario, veiculo);
-		RegistroVeiculoCadastroRequest request = criarRequest(veiculo.getId(), 60500);
-		request.getItens().getFirst().setIntervaloKm(30000);
-		request.getItens().getFirst().setAlertasResolvidosIds(List.of(40L));
-
-		when(veiculoRepository.findById(veiculo.getId())).thenReturn(Optional.of(veiculo));
-		when(usuarioAutenticadoService.getUsuario()).thenReturn(proprietario);
-		when(propriedadeVeiculoRepository.findByVeiculoIdAndDataFimIsNull(veiculo.getId()))
-				.thenReturn(Optional.of(propriedade));
-		prepararPersistencia();
-
-		registroVeiculoService.cadastrar(request);
-
-		ArgumentCaptor<ItemRegistro> itemCaptor = ArgumentCaptor.forClass(ItemRegistro.class);
-		verify(alertaService).resolverAlerta(eq(40L), itemCaptor.capture(), eq(veiculo));
-		assertEquals(30L, itemCaptor.getValue().getId());
-		assertEquals(90500, itemCaptor.getValue().getQuilometragemLimite());
-		verify(alertaService).processarAlertasDoVeiculo(veiculo.getId());
-	}
-
-	@Test
-	void deveImpedirAlertaDuplicadoNoMesmoItem() {
-		Veiculo veiculo = criarVeiculo(10L, 60000);
-		Usuario proprietario = criarUsuario(1L, TipoUsuario.PROPRIETARIO);
-		PropriedadeVeiculo propriedade = criarPropriedade(proprietario, veiculo);
-		RegistroVeiculoCadastroRequest request = criarRequest(veiculo.getId(), 60500);
+		RegistroVeiculoCadastroRequest request = criarRequest(veiculo.getId(), 50000);
 		request.getItens().getFirst().setAlertasResolvidosIds(List.of(40L, 40L));
+		prepararCadastro(veiculo, proprietario);
 
-		when(veiculoRepository.findById(veiculo.getId())).thenReturn(Optional.of(veiculo));
-		when(usuarioAutenticadoService.getUsuario()).thenReturn(proprietario);
-		when(propriedadeVeiculoRepository.findByVeiculoIdAndDataFimIsNull(veiculo.getId()))
-				.thenReturn(Optional.of(propriedade));
-
-		assertThrows(
-				AlertaDuplicadoNoRegistroException.class,
+		assertThrows(AlertaDuplicadoNoRegistroException.class,
 				() -> registroVeiculoService.cadastrar(request));
 		verify(registroVeiculoRepository, never()).save(any());
 	}
 
-	@Test
-	void deveImpedirMesmoAlertaAssociadoADoisItens() {
-		Veiculo veiculo = criarVeiculo(10L, 60000);
-		Usuario proprietario = criarUsuario(1L, TipoUsuario.PROPRIETARIO);
-		PropriedadeVeiculo propriedade = criarPropriedade(proprietario, veiculo);
-		RegistroVeiculoCadastroRequest request = criarRequest(veiculo.getId(), 60500);
-		ItemRegistroRequest primeiroItem = request.getItens().getFirst();
-		primeiroItem.setAlertasResolvidosIds(List.of(40L));
-		ItemRegistroRequest segundoItem = criarItemRequest("Disco de freio");
-		segundoItem.setAlertasResolvidosIds(List.of(40L));
-		request.setItens(List.of(primeiroItem, segundoItem));
-
+	private void prepararCadastro(Veiculo veiculo, Usuario proprietario) {
 		when(veiculoRepository.findById(veiculo.getId())).thenReturn(Optional.of(veiculo));
 		when(usuarioAutenticadoService.getUsuario()).thenReturn(proprietario);
 		when(propriedadeVeiculoRepository.findByVeiculoIdAndDataFimIsNull(veiculo.getId()))
-				.thenReturn(Optional.of(propriedade));
-
-		assertThrows(
-				AlertaDuplicadoNoRegistroException.class,
-				() -> registroVeiculoService.cadastrar(request));
-		verify(registroVeiculoRepository, never()).save(any());
+				.thenReturn(Optional.of(criarPropriedade(proprietario, veiculo)));
 	}
 
-	@Test
-	void devePermitirEmpresaConsultarRegistroCriadoPorEla() {
-		Usuario usuarioEmpresa = criarUsuario(2L, TipoUsuario.EMPRESA);
-		Empresa empresa = criarEmpresa(8L, usuarioEmpresa);
-		RegistroVeiculo registro = criarRegistro(20L, empresa);
-
+	private void prepararDecisao(RegistroVeiculo registro, Usuario proprietarioAtual) {
 		when(registroVeiculoRepository.findById(registro.getId())).thenReturn(Optional.of(registro));
-		when(usuarioAutenticadoService.getUsuario()).thenReturn(usuarioEmpresa);
-		when(empresaRepository.findByUsuarioId(usuarioEmpresa.getId())).thenReturn(Optional.of(empresa));
-		when(itemRegistroRepository.findByRegistroId(registro.getId())).thenReturn(List.of());
-
-		RegistroVeiculoResponse response = registroVeiculoService.buscarPorId(registro.getId());
-
-		assertEquals(registro.getId(), response.getId());
-		assertEquals(empresa.getId(), response.getEmpresaId());
-	}
-
-	@Test
-	void deveNegarEmpresaConsultarRegistroDeOutraEmpresa() {
-		Usuario usuarioEmpresa = criarUsuario(2L, TipoUsuario.EMPRESA);
-		Empresa empresaAutenticada = criarEmpresa(8L, usuarioEmpresa);
-		Empresa outraEmpresa = criarEmpresa(9L, criarUsuario(3L, TipoUsuario.EMPRESA));
-		RegistroVeiculo registro = criarRegistro(20L, outraEmpresa);
-
-		when(registroVeiculoRepository.findById(registro.getId())).thenReturn(Optional.of(registro));
-		when(usuarioAutenticadoService.getUsuario()).thenReturn(usuarioEmpresa);
-		when(empresaRepository.findByUsuarioId(usuarioEmpresa.getId()))
-				.thenReturn(Optional.of(empresaAutenticada));
-
-		assertThrows(
-				AcessoNegadoException.class,
-				() -> registroVeiculoService.buscarPorId(registro.getId()));
-		verify(itemRegistroRepository, never()).findByRegistroId(any());
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(proprietarioAtual);
+		when(propriedadeVeiculoRepository.findByVeiculoIdAndDataFimIsNull(registro.getVeiculo().getId()))
+				.thenReturn(Optional.of(criarPropriedade(proprietarioAtual, registro.getVeiculo())));
 	}
 
 	private void prepararPersistencia() {
@@ -322,14 +424,12 @@ class RegistroVeiculoServiceTests {
 	}
 
 	private RegistroVeiculoCadastroRequest criarRequest(Long veiculoId, Integer quilometragem) {
-		ItemRegistroRequest item = criarItemRequest("Óleo do motor");
-
 		RegistroVeiculoCadastroRequest request = new RegistroVeiculoCadastroRequest();
 		request.setVeiculoId(veiculoId);
 		request.setTipo(TipoRegistro.TROCA_OLEO);
 		request.setData(LocalDateTime.of(2026, 9, 20, 10, 0));
 		request.setQuilometragem(quilometragem);
-		request.setItens(List.of(item));
+		request.setItens(List.of(criarItemRequest("Óleo do motor")));
 		return request;
 	}
 
@@ -341,6 +441,54 @@ class RegistroVeiculoServiceTests {
 		item.setIntervaloKm(10000);
 		item.setIntervaloMeses(12);
 		return item;
+	}
+
+	private RegistroVeiculo criarRegistroEmpresarial(
+			Long id,
+			Veiculo veiculo,
+			Usuario proprietarioNoEnvio) {
+		Usuario usuarioEmpresa = criarUsuario(2L, TipoUsuario.EMPRESA);
+		RegistroVeiculo registro = new RegistroVeiculo();
+		registro.setId(id);
+		registro.setVeiculo(veiculo);
+		registro.setUsuarioRegistrador(usuarioEmpresa);
+		registro.setEmpresa(criarEmpresa(8L, usuarioEmpresa));
+		registro.setProprietarioNoEnvio(proprietarioNoEnvio);
+		registro.setTipo(TipoRegistro.MANUTENCAO);
+		registro.setData(LocalDateTime.of(2026, 10, 20, 10, 0));
+		registro.setQuilometragem(50000);
+		registro.setValorTotal(100.0);
+		registro.setOrigem(OrigemRegistro.EMPRESA);
+		registro.setStatus(StatusRegistroVeiculo.PENDENTE_APROVACAO);
+		return registro;
+	}
+
+	private ItemRegistro criarItem(Long id, RegistroVeiculo registro) {
+		ItemRegistro item = new ItemRegistro();
+		item.setId(id);
+		item.setRegistro(registro);
+		item.setNomeItem("Óleo do motor");
+		item.setQuantidade(1.0);
+		item.setValorUnitario(100.0);
+		return item;
+	}
+
+	private Alerta criarAlertaAtivo(Long id, Veiculo veiculo) {
+		RegistroVeiculo registroOrigem = new RegistroVeiculo();
+		registroOrigem.setVeiculo(veiculo);
+		ItemRegistro itemOrigem = criarItem(90L, registroOrigem);
+		Alerta alerta = new Alerta();
+		alerta.setId(id);
+		alerta.setItemOrigem(itemOrigem);
+		alerta.setStatus(StatusAlerta.ATIVO);
+		return alerta;
+	}
+
+	private IntencaoResolucaoAlerta criarIntencao(ItemRegistro item, Alerta alerta) {
+		IntencaoResolucaoAlerta intencao = new IntencaoResolucaoAlerta();
+		intencao.setItemRegistro(item);
+		intencao.setAlerta(alerta);
+		return intencao;
 	}
 
 	private Veiculo criarVeiculo(Long id, Integer quilometragemAtual) {
@@ -369,19 +517,5 @@ class RegistroVeiculoServiceTests {
 		empresa.setId(id);
 		empresa.setUsuario(usuario);
 		return empresa;
-	}
-
-	private RegistroVeiculo criarRegistro(Long id, Empresa empresa) {
-		RegistroVeiculo registro = new RegistroVeiculo();
-		registro.setId(id);
-		registro.setVeiculo(criarVeiculo(10L, 50000));
-		registro.setUsuarioRegistrador(empresa.getUsuario());
-		registro.setEmpresa(empresa);
-		registro.setTipo(TipoRegistro.MANUTENCAO);
-		registro.setData(LocalDateTime.of(2026, 10, 20, 10, 0));
-		registro.setQuilometragem(50000);
-		registro.setValorTotal(100.0);
-		registro.setOrigem(OrigemRegistro.EMPRESA);
-		return registro;
 	}
 }

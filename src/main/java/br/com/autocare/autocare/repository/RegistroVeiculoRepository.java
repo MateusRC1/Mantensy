@@ -5,8 +5,15 @@ import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import br.com.autocare.autocare.entity.RegistroVeiculo;
+import br.com.autocare.autocare.enums.StatusRegistroVeiculo;
 
 public interface RegistroVeiculoRepository extends JpaRepository<RegistroVeiculo, Long> {
 
-	List<RegistroVeiculo> findByVeiculoIdOrderByDataDesc(Long veiculoId);
+	List<RegistroVeiculo> findByVeiculoIdAndStatusOrderByDataDesc(
+			Long veiculoId,
+			StatusRegistroVeiculo status);
+
+	List<RegistroVeiculo> findByVeiculoIdInAndStatusOrderByDataDesc(
+			List<Long> veiculoIds,
+			StatusRegistroVeiculo status);
 }

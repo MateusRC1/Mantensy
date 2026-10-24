@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import br.com.autocare.autocare.enums.OrigemRegistro;
+import br.com.autocare.autocare.enums.StatusRegistroVeiculo;
 import br.com.autocare.autocare.enums.TipoRegistro;
 
 public class RegistroVeiculoResponse {
@@ -12,27 +13,35 @@ public class RegistroVeiculoResponse {
 	private final Long veiculoId;
 	private final Long usuarioRegistradorId;
 	private final Long empresaId;
+	private final String nomeFantasiaEmpresa;
 	private final TipoRegistro tipo;
 	private final LocalDateTime data;
 	private final Integer quilometragem;
 	private final Double valorTotal;
 	private final String observacao;
 	private final OrigemRegistro origem;
+	private final StatusRegistroVeiculo status;
+	private final LocalDateTime dataRespostaProprietario;
 	private final List<ItemRegistroResponse> itens;
 
 	public RegistroVeiculoResponse(Long id, Long veiculoId, Long usuarioRegistradorId, Long empresaId,
+			String nomeFantasiaEmpresa,
 			TipoRegistro tipo, LocalDateTime data, Integer quilometragem, Double valorTotal,
-			String observacao, OrigemRegistro origem, List<ItemRegistroResponse> itens) {
+			String observacao, OrigemRegistro origem, StatusRegistroVeiculo status,
+			LocalDateTime dataRespostaProprietario, List<ItemRegistroResponse> itens) {
 		this.id = id;
 		this.veiculoId = veiculoId;
 		this.usuarioRegistradorId = usuarioRegistradorId;
 		this.empresaId = empresaId;
+		this.nomeFantasiaEmpresa = nomeFantasiaEmpresa;
 		this.tipo = tipo;
 		this.data = data;
 		this.quilometragem = quilometragem;
 		this.valorTotal = valorTotal;
 		this.observacao = observacao;
 		this.origem = origem;
+		this.status = status;
+		this.dataRespostaProprietario = dataRespostaProprietario;
 		this.itens = itens;
 	}
 
@@ -50,6 +59,10 @@ public class RegistroVeiculoResponse {
 
 	public Long getEmpresaId() {
 		return empresaId;
+	}
+
+	public String getNomeFantasiaEmpresa() {
+		return nomeFantasiaEmpresa;
 	}
 
 	public TipoRegistro getTipo() {
@@ -74,6 +87,14 @@ public class RegistroVeiculoResponse {
 
 	public OrigemRegistro getOrigem() {
 		return origem;
+	}
+
+	public StatusRegistroVeiculo getStatus() {
+		return status;
+	}
+
+	public LocalDateTime getDataRespostaProprietario() {
+		return dataRespostaProprietario;
 	}
 
 	public List<ItemRegistroResponse> getItens() {

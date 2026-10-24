@@ -3,6 +3,7 @@ package br.com.autocare.autocare.entity;
 import java.time.LocalDateTime;
 
 import br.com.autocare.autocare.enums.OrigemRegistro;
+import br.com.autocare.autocare.enums.StatusRegistroVeiculo;
 import br.com.autocare.autocare.enums.TipoRegistro;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -35,6 +36,10 @@ public class RegistroVeiculo {
 	@JoinColumn(name = "empresa_id")
 	private Empresa empresa;
 
+	@ManyToOne
+	@JoinColumn(name = "proprietario_no_envio_id")
+	private Usuario proprietarioNoEnvio;
+
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false)
 	private TipoRegistro tipo;
@@ -53,6 +58,13 @@ public class RegistroVeiculo {
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false)
 	private OrigemRegistro origem;
+
+	@Enumerated(EnumType.STRING)
+	@Column(nullable = false, columnDefinition = "varchar(255) default 'APROVADO'")
+	private StatusRegistroVeiculo status;
+
+	@Column(name = "data_resposta_proprietario")
+	private LocalDateTime dataRespostaProprietario;
 
 	public RegistroVeiculo() {
 	}
@@ -87,6 +99,14 @@ public class RegistroVeiculo {
 
 	public void setEmpresa(Empresa empresa) {
 		this.empresa = empresa;
+	}
+
+	public Usuario getProprietarioNoEnvio() {
+		return proprietarioNoEnvio;
+	}
+
+	public void setProprietarioNoEnvio(Usuario proprietarioNoEnvio) {
+		this.proprietarioNoEnvio = proprietarioNoEnvio;
 	}
 
 	public TipoRegistro getTipo() {
@@ -135,5 +155,21 @@ public class RegistroVeiculo {
 
 	public void setOrigem(OrigemRegistro origem) {
 		this.origem = origem;
+	}
+
+	public StatusRegistroVeiculo getStatus() {
+		return status;
+	}
+
+	public void setStatus(StatusRegistroVeiculo status) {
+		this.status = status;
+	}
+
+	public LocalDateTime getDataRespostaProprietario() {
+		return dataRespostaProprietario;
+	}
+
+	public void setDataRespostaProprietario(LocalDateTime dataRespostaProprietario) {
+		this.dataRespostaProprietario = dataRespostaProprietario;
 	}
 }

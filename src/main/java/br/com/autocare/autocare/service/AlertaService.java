@@ -17,6 +17,7 @@ import br.com.autocare.autocare.entity.Usuario;
 import br.com.autocare.autocare.entity.Veiculo;
 import br.com.autocare.autocare.enums.MotivoAlerta;
 import br.com.autocare.autocare.enums.StatusAlerta;
+import br.com.autocare.autocare.enums.StatusRegistroVeiculo;
 import br.com.autocare.autocare.enums.TipoAlerta;
 import br.com.autocare.autocare.enums.TipoUsuario;
 import br.com.autocare.autocare.exception.AlertaJaResolvidoException;
@@ -64,7 +65,9 @@ public class AlertaService {
 		Veiculo veiculo = buscarVeiculo(veiculoId);
 		LocalDate dataAtual = LocalDate.now();
 
-		itemRegistroRepository.findByRegistroVeiculoId(veiculoId)
+		itemRegistroRepository.findByRegistroVeiculoIdAndRegistroStatus(
+				veiculoId,
+				StatusRegistroVeiculo.APROVADO)
 				.forEach(item -> avaliarItem(item, veiculo.getQuilometragemAtual(), dataAtual));
 	}
 
@@ -103,17 +106,32 @@ public class AlertaService {
 
 	@Transactional
 	public void resolverAlerta(Long alertaId, ItemRegistro itemResolucao, Veiculo veiculo) {
+		Alerta alerta = buscarAlertaAtivoDoVeiculo(alertaId, veiculo);
+		resolverAlerta(alerta, itemResolucao, veiculo);
+	}
+
+	public Alerta buscarAlertaAtivoDoVeiculo(Long alertaId, Veiculo veiculo) {
 		Alerta alerta = alertaRepository.findById(alertaId)
 				.orElseThrow(() -> new AlertaNaoEncontradoException(alertaId));
+		validarAlertaAtivoDoVeiculo(alerta, veiculo);
+		return alerta;
+	}
+
+	public void validarAlertaAtivoDoVeiculo(Alerta alerta, Veiculo veiculo) {
 
 		if (alerta.getStatus() != StatusAlerta.ATIVO) {
-			throw new AlertaJaResolvidoException(alertaId);
+			throw new AlertaJaResolvidoException(alerta.getId());
 		}
 
 		Long veiculoDoAlertaId = alerta.getItemOrigem().getRegistro().getVeiculo().getId();
 		if (!veiculoDoAlertaId.equals(veiculo.getId())) {
-			throw new AlertaNaoPertenceAoVeiculoException(alertaId, veiculo.getId());
+			throw new AlertaNaoPertenceAoVeiculoException(alerta.getId(), veiculo.getId());
 		}
+	}
+
+	@Transactional
+	public void resolverAlerta(Alerta alerta, ItemRegistro itemResolucao, Veiculo veiculo) {
+		validarAlertaAtivoDoVeiculo(alerta, veiculo);
 
 		alerta.setStatus(StatusAlerta.RESOLVIDO);
 		alerta.setDataResolucao(LocalDateTime.now());

@@ -22,14 +22,17 @@ public class AutorizacaoVeiculoService {
 			throw new AcessoNegadoException();
 		}
 
-		PropriedadeVeiculo propriedadeAtual = propriedadeVeiculoRepository
-				.findByVeiculoIdAndDataFimIsNull(veiculoId)
-				.orElseThrow(AcessoNegadoException::new);
+		PropriedadeVeiculo propriedadeAtual = buscarPropriedadeAtual(veiculoId);
 
 		if (!propriedadeAtual.getUsuario().getId().equals(usuario.getId())) {
 			throw new AcessoNegadoException();
 		}
 
 		return propriedadeAtual;
+	}
+
+	public PropriedadeVeiculo buscarPropriedadeAtual(Long veiculoId) {
+		return propriedadeVeiculoRepository.findByVeiculoIdAndDataFimIsNull(veiculoId)
+				.orElseThrow(AcessoNegadoException::new);
 	}
 }

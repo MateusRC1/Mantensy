@@ -159,6 +159,22 @@ public class TratadorGlobalExcecoes {
 		return ResponseEntity.status(status).body(resposta);
 	}
 
+	@ExceptionHandler({
+			RegistroJaProcessadoException.class,
+			RegistroEmpresaProprietarioAlteradoException.class,
+			RegistroDesatualizadoException.class
+	})
+	public ResponseEntity<RespostaErro> tratarConflitoRegistro(RuntimeException exception) {
+		HttpStatus status = HttpStatus.CONFLICT;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Conflito",
+				exception.getMessage(),
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
 	@ExceptionHandler(OrigemRegistroInvalidaException.class)
 	public ResponseEntity<RespostaErro> tratarOrigemRegistroInvalida(OrigemRegistroInvalidaException exception) {
 		HttpStatus status = HttpStatus.BAD_REQUEST;

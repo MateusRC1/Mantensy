@@ -91,9 +91,7 @@ public class RegistroQuilometragemService {
 			Veiculo veiculo,
 			Integer novaQuilometragem,
 			OrigemQuilometragem origem) {
-		if (novaQuilometragem < veiculo.getQuilometragemAtual()) {
-			throw new QuilometragemInvalidaException();
-		}
+		validarQuilometragem(veiculo, novaQuilometragem);
 
 		if (novaQuilometragem.equals(veiculo.getQuilometragemAtual())) {
 			return null;
@@ -103,6 +101,12 @@ public class RegistroQuilometragemService {
 		veiculoRepository.save(veiculo);
 
 		return criarRegistro(veiculo, novaQuilometragem, origem);
+	}
+
+	public void validarQuilometragem(Veiculo veiculo, Integer novaQuilometragem) {
+		if (novaQuilometragem < veiculo.getQuilometragemAtual()) {
+			throw new QuilometragemInvalidaException();
+		}
 	}
 
 	private RegistroQuilometragem criarRegistro(

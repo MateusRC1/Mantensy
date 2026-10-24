@@ -29,6 +29,7 @@ import br.com.autocare.autocare.entity.Usuario;
 import br.com.autocare.autocare.entity.Veiculo;
 import br.com.autocare.autocare.enums.MotivoAlerta;
 import br.com.autocare.autocare.enums.StatusAlerta;
+import br.com.autocare.autocare.enums.StatusRegistroVeiculo;
 import br.com.autocare.autocare.enums.TipoAlerta;
 import br.com.autocare.autocare.enums.TipoUsuario;
 import br.com.autocare.autocare.exception.AlertaJaResolvidoException;
@@ -86,7 +87,8 @@ class AlertaServiceTests {
 		when(propriedadeVeiculoRepository.findByUsuarioIdAndDataFimIsNull(proprietario.getId()))
 				.thenReturn(List.of(propriedade));
 		when(veiculoRepository.findById(veiculo.getId())).thenReturn(Optional.of(veiculo));
-		when(itemRegistroRepository.findByRegistroVeiculoId(veiculo.getId())).thenReturn(List.of());
+		when(itemRegistroRepository.findByRegistroVeiculoIdAndRegistroStatus(
+				veiculo.getId(), StatusRegistroVeiculo.APROVADO)).thenReturn(List.of());
 		when(alertaRepository.findByItemOrigemRegistroVeiculoIdAndStatusOrderByDataGeracaoDesc(
 				veiculo.getId(),
 				StatusAlerta.ATIVO)).thenReturn(List.of());
@@ -165,7 +167,8 @@ class AlertaServiceTests {
 		alertaExistente.setDataGeracao(dataGeracao);
 
 		when(veiculoRepository.findById(veiculo.getId())).thenReturn(Optional.of(veiculo));
-		when(itemRegistroRepository.findByRegistroVeiculoId(veiculo.getId())).thenReturn(List.of(item));
+		when(itemRegistroRepository.findByRegistroVeiculoIdAndRegistroStatus(
+				veiculo.getId(), StatusRegistroVeiculo.APROVADO)).thenReturn(List.of(item));
 		when(alertaRepository.findByItemOrigemIdAndStatus(item.getId(), StatusAlerta.ATIVO))
 				.thenReturn(Optional.of(alertaExistente));
 
@@ -184,7 +187,8 @@ class AlertaServiceTests {
 		Veiculo veiculo = criarVeiculo(10L, 60000);
 		ItemRegistro item = criarItem(20L, veiculo, 60000, null);
 		when(veiculoRepository.findById(veiculo.getId())).thenReturn(Optional.of(veiculo));
-		when(itemRegistroRepository.findByRegistroVeiculoId(veiculo.getId())).thenReturn(List.of(item));
+		when(itemRegistroRepository.findByRegistroVeiculoIdAndRegistroStatus(
+				veiculo.getId(), StatusRegistroVeiculo.APROVADO)).thenReturn(List.of(item));
 		when(alertaRepository.existsByItemOrigemIdAndStatus(item.getId(), StatusAlerta.RESOLVIDO))
 				.thenReturn(true);
 
@@ -199,7 +203,8 @@ class AlertaServiceTests {
 		Veiculo veiculo = criarVeiculo(10L, 60000);
 		ItemRegistro item = criarItem(20L, veiculo, null, null);
 		when(veiculoRepository.findById(veiculo.getId())).thenReturn(Optional.of(veiculo));
-		when(itemRegistroRepository.findByRegistroVeiculoId(veiculo.getId())).thenReturn(List.of(item));
+		when(itemRegistroRepository.findByRegistroVeiculoIdAndRegistroStatus(
+				veiculo.getId(), StatusRegistroVeiculo.APROVADO)).thenReturn(List.of(item));
 
 		alertaService.processarAlertasDoVeiculo(veiculo.getId());
 
@@ -267,7 +272,8 @@ class AlertaServiceTests {
 
 	private void prepararProcessamento(Veiculo veiculo, ItemRegistro item) {
 		when(veiculoRepository.findById(veiculo.getId())).thenReturn(Optional.of(veiculo));
-		when(itemRegistroRepository.findByRegistroVeiculoId(veiculo.getId())).thenReturn(List.of(item));
+		when(itemRegistroRepository.findByRegistroVeiculoIdAndRegistroStatus(
+				veiculo.getId(), StatusRegistroVeiculo.APROVADO)).thenReturn(List.of(item));
 		when(alertaRepository.findByItemOrigemIdAndStatus(item.getId(), StatusAlerta.ATIVO))
 				.thenReturn(Optional.empty());
 	}

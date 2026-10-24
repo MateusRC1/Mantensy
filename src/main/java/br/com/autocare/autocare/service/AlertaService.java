@@ -37,6 +37,7 @@ public class AlertaService {
 	private final VeiculoRepository veiculoRepository;
 	private final PropriedadeVeiculoRepository propriedadeVeiculoRepository;
 	private final UsuarioAutenticadoService usuarioAutenticadoService;
+	private final AutorizacaoVeiculoService autorizacaoVeiculoService;
 	private final int antecedenciaKm;
 	private final int antecedenciaDias;
 
@@ -45,6 +46,7 @@ public class AlertaService {
 			VeiculoRepository veiculoRepository,
 			PropriedadeVeiculoRepository propriedadeVeiculoRepository,
 			UsuarioAutenticadoService usuarioAutenticadoService,
+			AutorizacaoVeiculoService autorizacaoVeiculoService,
 			@Value("${autocare.alertas.antecedencia-km}") int antecedenciaKm,
 			@Value("${autocare.alertas.antecedencia-dias}") int antecedenciaDias) {
 		this.alertaRepository = alertaRepository;
@@ -52,6 +54,7 @@ public class AlertaService {
 		this.veiculoRepository = veiculoRepository;
 		this.propriedadeVeiculoRepository = propriedadeVeiculoRepository;
 		this.usuarioAutenticadoService = usuarioAutenticadoService;
+		this.autorizacaoVeiculoService = autorizacaoVeiculoService;
 		this.antecedenciaKm = antecedenciaKm;
 		this.antecedenciaDias = antecedenciaDias;
 	}
@@ -67,6 +70,8 @@ public class AlertaService {
 
 	@Transactional
 	public List<AlertaResponse> listarAtivosPorVeiculo(Long veiculoId) {
+		Usuario proprietario = usuarioAutenticadoService.getUsuario();
+		autorizacaoVeiculoService.validarProprietarioAtual(veiculoId, proprietario);
 		processarAlertasDoVeiculo(veiculoId);
 
 		return buscarAlertasAtivos(veiculoId).stream()

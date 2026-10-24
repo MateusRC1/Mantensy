@@ -8,18 +8,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 import br.com.autocare.autocare.dto.AtualizacaoQuilometragemRequest;
 import br.com.autocare.autocare.dto.RegistroQuilometragemResponse;
-import br.com.autocare.autocare.entity.PropriedadeVeiculo;
 import br.com.autocare.autocare.entity.RegistroQuilometragem;
 import br.com.autocare.autocare.entity.Usuario;
 import br.com.autocare.autocare.entity.Veiculo;
 import br.com.autocare.autocare.enums.OrigemQuilometragem;
 import br.com.autocare.autocare.enums.TipoRegistro;
-import br.com.autocare.autocare.enums.TipoUsuario;
 import br.com.autocare.autocare.exception.QuilometragemInvalidaException;
-import br.com.autocare.autocare.exception.UsuarioNaoEhProprietarioException;
-import br.com.autocare.autocare.exception.UsuarioNaoPodeRegistrarNoVeiculoException;
 import br.com.autocare.autocare.exception.VeiculoNaoEncontradoException;
-import br.com.autocare.autocare.repository.PropriedadeVeiculoRepository;
 import br.com.autocare.autocare.repository.RegistroQuilometragemRepository;
 import br.com.autocare.autocare.repository.VeiculoRepository;
 
@@ -28,20 +23,20 @@ public class RegistroQuilometragemService {
 
 	private final RegistroQuilometragemRepository registroQuilometragemRepository;
 	private final VeiculoRepository veiculoRepository;
-	private final PropriedadeVeiculoRepository propriedadeVeiculoRepository;
 	private final AlertaService alertaService;
 	private final UsuarioAutenticadoService usuarioAutenticadoService;
+	private final AutorizacaoVeiculoService autorizacaoVeiculoService;
 
 	public RegistroQuilometragemService(RegistroQuilometragemRepository registroQuilometragemRepository,
 			VeiculoRepository veiculoRepository,
-			PropriedadeVeiculoRepository propriedadeVeiculoRepository,
 			AlertaService alertaService,
-			UsuarioAutenticadoService usuarioAutenticadoService) {
+			UsuarioAutenticadoService usuarioAutenticadoService,
+			AutorizacaoVeiculoService autorizacaoVeiculoService) {
 		this.registroQuilometragemRepository = registroQuilometragemRepository;
 		this.veiculoRepository = veiculoRepository;
-		this.propriedadeVeiculoRepository = propriedadeVeiculoRepository;
 		this.alertaService = alertaService;
 		this.usuarioAutenticadoService = usuarioAutenticadoService;
+		this.autorizacaoVeiculoService = autorizacaoVeiculoService;
 	}
 
 	@Transactional
@@ -51,7 +46,7 @@ public class RegistroQuilometragemService {
 		Veiculo veiculo = buscarVeiculo(veiculoId);
 		Usuario proprietario = usuarioAutenticadoService.getUsuario();
 
-		validarProprietarioAtual(veiculo, proprietario);
+		autorizacaoVeiculoService.validarProprietarioAtual(veiculoId, proprietario);
 
 		RegistroQuilometragem novoRegistro = atualizarQuilometragem(
 				veiculo,
@@ -71,6 +66,8 @@ public class RegistroQuilometragemService {
 
 	public List<RegistroQuilometragemResponse> listarPorVeiculo(Long veiculoId) {
 		buscarVeiculo(veiculoId);
+		Usuario proprietario = usuarioAutenticadoService.getUsuario();
+		autorizacaoVeiculoService.validarProprietarioAtual(veiculoId, proprietario);
 
 		return registroQuilometragemRepository.findByVeiculoIdOrderByDataRegistroDesc(veiculoId).stream()
 				.map(this::converterParaResponse)
@@ -124,24 +121,6 @@ public class RegistroQuilometragemService {
 	private Veiculo buscarVeiculo(Long veiculoId) {
 		return veiculoRepository.findById(veiculoId)
 				.orElseThrow(() -> new VeiculoNaoEncontradoException(veiculoId));
-	}
-
-	private void validarProprietarioAtual(Veiculo veiculo, Usuario proprietario) {
-		if (proprietario.getTipoUsuario() != TipoUsuario.PROPRIETARIO) {
-			throw new UsuarioNaoEhProprietarioException(proprietario.getId());
-		}
-
-		PropriedadeVeiculo propriedadeAtual = propriedadeVeiculoRepository
-				.findByVeiculoIdAndDataFimIsNull(veiculo.getId())
-				.orElseThrow(() -> new UsuarioNaoPodeRegistrarNoVeiculoException(
-						proprietario.getId(),
-						veiculo.getId()));
-
-		if (!propriedadeAtual.getUsuario().getId().equals(proprietario.getId())) {
-			throw new UsuarioNaoPodeRegistrarNoVeiculoException(
-					proprietario.getId(),
-					veiculo.getId());
-		}
 	}
 
 	private OrigemQuilometragem mapearOrigem(TipoRegistro tipoRegistro) {

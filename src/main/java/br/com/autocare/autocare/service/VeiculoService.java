@@ -26,15 +26,18 @@ public class VeiculoService {
 	private final PropriedadeVeiculoRepository propriedadeVeiculoRepository;
 	private final RegistroQuilometragemService registroQuilometragemService;
 	private final UsuarioAutenticadoService usuarioAutenticadoService;
+	private final AutorizacaoVeiculoService autorizacaoVeiculoService;
 
 	public VeiculoService(VeiculoRepository veiculoRepository,
 			PropriedadeVeiculoRepository propriedadeVeiculoRepository,
 			RegistroQuilometragemService registroQuilometragemService,
-			UsuarioAutenticadoService usuarioAutenticadoService) {
+			UsuarioAutenticadoService usuarioAutenticadoService,
+			AutorizacaoVeiculoService autorizacaoVeiculoService) {
 		this.veiculoRepository = veiculoRepository;
 		this.propriedadeVeiculoRepository = propriedadeVeiculoRepository;
 		this.registroQuilometragemService = registroQuilometragemService;
 		this.usuarioAutenticadoService = usuarioAutenticadoService;
+		this.autorizacaoVeiculoService = autorizacaoVeiculoService;
 	}
 
 	@Transactional
@@ -74,10 +77,9 @@ public class VeiculoService {
 	public VeiculoResponse buscarPorId(Long id) {
 		Veiculo veiculo = veiculoRepository.findById(id)
 				.orElseThrow(() -> new VeiculoNaoEncontradoException(id));
-
-		PropriedadeVeiculo propriedadeAtual = propriedadeVeiculoRepository
-				.findByVeiculoIdAndDataFimIsNull(id)
-				.orElseThrow(() -> new VeiculoNaoEncontradoException(id));
+		Usuario usuario = usuarioAutenticadoService.getUsuario();
+		PropriedadeVeiculo propriedadeAtual = autorizacaoVeiculoService
+				.validarProprietarioAtual(id, usuario);
 
 		return converterParaResponse(veiculo, propriedadeAtual.getUsuario().getId());
 	}

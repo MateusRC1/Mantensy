@@ -3,6 +3,7 @@ package br.com.autocare.autocare.controller;
 import java.util.List;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -28,16 +29,19 @@ public class RegistroVeiculoController {
 
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
+	@PreAuthorize("hasAnyRole('PROPRIETARIO', 'EMPRESA')")
 	public RegistroVeiculoResponse cadastrar(@Valid @RequestBody RegistroVeiculoCadastroRequest request) {
 		return registroVeiculoService.cadastrar(request);
 	}
 
 	@GetMapping("/{id}")
+	@PreAuthorize("hasAnyRole('PROPRIETARIO', 'EMPRESA')")
 	public RegistroVeiculoResponse buscarPorId(@PathVariable Long id) {
 		return registroVeiculoService.buscarPorId(id);
 	}
 
 	@GetMapping("/por-veiculo/{veiculoId}")
+	@PreAuthorize("hasRole('PROPRIETARIO')")
 	public List<RegistroVeiculoResponse> listarPorVeiculo(@PathVariable Long veiculoId) {
 		return registroVeiculoService.listarPorVeiculo(veiculoId);
 	}

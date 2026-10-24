@@ -36,9 +36,9 @@ import br.com.autocare.autocare.enums.OrigemRegistro;
 import br.com.autocare.autocare.enums.TipoRegistro;
 import br.com.autocare.autocare.enums.TipoUsuario;
 import br.com.autocare.autocare.exception.AlertaDuplicadoNoRegistroException;
+import br.com.autocare.autocare.exception.AcessoNegadoException;
 import br.com.autocare.autocare.exception.EmpresaNaoEncontradaParaUsuarioException;
 import br.com.autocare.autocare.exception.QuilometragemInvalidaException;
-import br.com.autocare.autocare.exception.UsuarioNaoPodeRegistrarNoVeiculoException;
 import br.com.autocare.autocare.repository.EmpresaRepository;
 import br.com.autocare.autocare.repository.ItemRegistroRepository;
 import br.com.autocare.autocare.repository.PropriedadeVeiculoRepository;
@@ -81,10 +81,10 @@ class RegistroVeiculoServiceTests {
 				itemRegistroRepository,
 				veiculoRepository,
 				empresaRepository,
-				propriedadeVeiculoRepository,
 				registroQuilometragemService,
 				alertaService,
-				usuarioAutenticadoService);
+				usuarioAutenticadoService,
+				new AutorizacaoVeiculoService(propriedadeVeiculoRepository));
 	}
 
 	@Test
@@ -175,7 +175,7 @@ class RegistroVeiculoServiceTests {
 				.thenReturn(Optional.of(propriedade));
 
 		assertThrows(
-				UsuarioNaoPodeRegistrarNoVeiculoException.class,
+				AcessoNegadoException.class,
 				() -> registroVeiculoService.cadastrar(request));
 		verify(registroVeiculoRepository, never()).save(any());
 		verify(itemRegistroRepository, never()).saveAll(anyList());
@@ -273,6 +273,41 @@ class RegistroVeiculoServiceTests {
 		verify(registroVeiculoRepository, never()).save(any());
 	}
 
+	@Test
+	void devePermitirEmpresaConsultarRegistroCriadoPorEla() {
+		Usuario usuarioEmpresa = criarUsuario(2L, TipoUsuario.EMPRESA);
+		Empresa empresa = criarEmpresa(8L, usuarioEmpresa);
+		RegistroVeiculo registro = criarRegistro(20L, empresa);
+
+		when(registroVeiculoRepository.findById(registro.getId())).thenReturn(Optional.of(registro));
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(usuarioEmpresa);
+		when(empresaRepository.findByUsuarioId(usuarioEmpresa.getId())).thenReturn(Optional.of(empresa));
+		when(itemRegistroRepository.findByRegistroId(registro.getId())).thenReturn(List.of());
+
+		RegistroVeiculoResponse response = registroVeiculoService.buscarPorId(registro.getId());
+
+		assertEquals(registro.getId(), response.getId());
+		assertEquals(empresa.getId(), response.getEmpresaId());
+	}
+
+	@Test
+	void deveNegarEmpresaConsultarRegistroDeOutraEmpresa() {
+		Usuario usuarioEmpresa = criarUsuario(2L, TipoUsuario.EMPRESA);
+		Empresa empresaAutenticada = criarEmpresa(8L, usuarioEmpresa);
+		Empresa outraEmpresa = criarEmpresa(9L, criarUsuario(3L, TipoUsuario.EMPRESA));
+		RegistroVeiculo registro = criarRegistro(20L, outraEmpresa);
+
+		when(registroVeiculoRepository.findById(registro.getId())).thenReturn(Optional.of(registro));
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(usuarioEmpresa);
+		when(empresaRepository.findByUsuarioId(usuarioEmpresa.getId()))
+				.thenReturn(Optional.of(empresaAutenticada));
+
+		assertThrows(
+				AcessoNegadoException.class,
+				() -> registroVeiculoService.buscarPorId(registro.getId()));
+		verify(itemRegistroRepository, never()).findByRegistroId(any());
+	}
+
 	private void prepararPersistencia() {
 		when(registroVeiculoRepository.save(any(RegistroVeiculo.class))).thenAnswer(invocacao -> {
 			RegistroVeiculo registro = invocacao.getArgument(0);
@@ -327,5 +362,26 @@ class RegistroVeiculoServiceTests {
 		propriedade.setUsuario(usuario);
 		propriedade.setVeiculo(veiculo);
 		return propriedade;
+	}
+
+	private Empresa criarEmpresa(Long id, Usuario usuario) {
+		Empresa empresa = new Empresa();
+		empresa.setId(id);
+		empresa.setUsuario(usuario);
+		return empresa;
+	}
+
+	private RegistroVeiculo criarRegistro(Long id, Empresa empresa) {
+		RegistroVeiculo registro = new RegistroVeiculo();
+		registro.setId(id);
+		registro.setVeiculo(criarVeiculo(10L, 50000));
+		registro.setUsuarioRegistrador(empresa.getUsuario());
+		registro.setEmpresa(empresa);
+		registro.setTipo(TipoRegistro.MANUTENCAO);
+		registro.setData(LocalDateTime.of(2026, 10, 20, 10, 0));
+		registro.setQuilometragem(50000);
+		registro.setValorTotal(100.0);
+		registro.setOrigem(OrigemRegistro.EMPRESA);
+		return registro;
 	}
 }

@@ -34,8 +34,7 @@ import br.com.autocare.autocare.enums.TipoUsuario;
 import br.com.autocare.autocare.exception.SenhaInvalidaException;
 import br.com.autocare.autocare.exception.TransferenciaNaoEstaPendenteException;
 import br.com.autocare.autocare.exception.TransferenciaPendenteJaExisteException;
-import br.com.autocare.autocare.exception.UsuarioNaoAutorizadoNaTransferenciaException;
-import br.com.autocare.autocare.exception.UsuarioNaoPodeRegistrarNoVeiculoException;
+import br.com.autocare.autocare.exception.AcessoNegadoException;
 import br.com.autocare.autocare.repository.PropriedadeVeiculoRepository;
 import br.com.autocare.autocare.repository.TransferenciaVeiculoRepository;
 import br.com.autocare.autocare.repository.UsuarioRepository;
@@ -72,7 +71,8 @@ class TransferenciaVeiculoServiceTests {
 				veiculoRepository,
 				usuarioRepository,
 				passwordEncoder,
-				usuarioAutenticadoService);
+				usuarioAutenticadoService,
+				new AutorizacaoVeiculoService(propriedadeVeiculoRepository));
 	}
 
 	@Test
@@ -198,7 +198,7 @@ class TransferenciaVeiculoServiceTests {
 		when(usuarioAutenticadoService.getUsuario()).thenReturn(transferencia.getDestinatario());
 
 		assertThrows(
-				UsuarioNaoAutorizadoNaTransferenciaException.class,
+				AcessoNegadoException.class,
 				() -> transferenciaVeiculoService.aceitar(transferencia.getId()));
 		verify(propriedadeVeiculoRepository, never()).save(any());
 	}
@@ -217,7 +217,7 @@ class TransferenciaVeiculoServiceTests {
 				transferencia.getVeiculo().getId())).thenReturn(Optional.of(propriedadeAtual));
 
 		assertThrows(
-				UsuarioNaoPodeRegistrarNoVeiculoException.class,
+				AcessoNegadoException.class,
 				() -> transferenciaVeiculoService.aceitar(transferencia.getId()));
 		verify(propriedadeVeiculoRepository, never()).save(any());
 		verify(transferenciaVeiculoRepository, never()).save(any());
@@ -262,7 +262,7 @@ class TransferenciaVeiculoServiceTests {
 		when(usuarioAutenticadoService.getUsuario()).thenReturn(outroUsuario);
 
 		assertThrows(
-				UsuarioNaoAutorizadoNaTransferenciaException.class,
+				AcessoNegadoException.class,
 				() -> transferenciaVeiculoService.recusar(transferencia.getId()));
 		verify(transferenciaVeiculoRepository, never()).save(any());
 	}

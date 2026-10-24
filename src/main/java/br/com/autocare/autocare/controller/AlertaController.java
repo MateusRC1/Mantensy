@@ -2,6 +2,7 @@ package br.com.autocare.autocare.controller;
 
 import java.util.List;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -12,6 +13,7 @@ import br.com.autocare.autocare.service.AlertaService;
 
 @RestController
 @RequestMapping("/api/alertas")
+@PreAuthorize("hasRole('PROPRIETARIO')")
 public class AlertaController {
 
 	private final AlertaService alertaService;

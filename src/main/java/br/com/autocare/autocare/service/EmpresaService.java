@@ -9,7 +9,7 @@ import br.com.autocare.autocare.entity.Usuario;
 import br.com.autocare.autocare.enums.TipoUsuario;
 import br.com.autocare.autocare.exception.CnpjJaCadastradoException;
 import br.com.autocare.autocare.exception.EmpresaJaCadastradaParaUsuarioException;
-import br.com.autocare.autocare.exception.EmpresaNaoEncontradaException;
+import br.com.autocare.autocare.exception.EmpresaNaoEncontradaParaUsuarioException;
 import br.com.autocare.autocare.exception.UsuarioNaoEhEmpresaException;
 import br.com.autocare.autocare.repository.EmpresaRepository;
 
@@ -54,9 +54,10 @@ public class EmpresaService {
 		return converterParaResponse(empresaSalva);
 	}
 
-	public EmpresaResponse buscarPorId(Long id) {
-		Empresa empresa = empresaRepository.findById(id)
-				.orElseThrow(() -> new EmpresaNaoEncontradaException(id));
+	public EmpresaResponse buscarMinhaEmpresa() {
+		Usuario usuario = usuarioAutenticadoService.getUsuario();
+		Empresa empresa = empresaRepository.findByUsuarioId(usuario.getId())
+				.orElseThrow(() -> new EmpresaNaoEncontradaParaUsuarioException(usuario.getId()));
 
 		return converterParaResponse(empresa);
 	}

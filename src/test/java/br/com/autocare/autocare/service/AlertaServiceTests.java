@@ -68,6 +68,7 @@ class AlertaServiceTests {
 				veiculoRepository,
 				propriedadeVeiculoRepository,
 				usuarioAutenticadoService,
+				new AutorizacaoVeiculoService(propriedadeVeiculoRepository),
 				1000,
 				30);
 	}

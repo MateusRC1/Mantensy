@@ -12,6 +12,18 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice
 public class TratadorGlobalExcecoes {
 
+	@ExceptionHandler(AcessoNegadoException.class)
+	public ResponseEntity<RespostaErro> tratarAcessoNegado(AcessoNegadoException exception) {
+		HttpStatus status = HttpStatus.FORBIDDEN;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Acesso negado",
+				exception.getMessage(),
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
 	@ExceptionHandler({CredenciaisInvalidasException.class, UsuarioNaoAutenticadoException.class})
 	public ResponseEntity<RespostaErro> tratarNaoAutorizado(RuntimeException exception) {
 		HttpStatus status = HttpStatus.UNAUTHORIZED;
@@ -147,19 +159,6 @@ public class TratadorGlobalExcecoes {
 		return ResponseEntity.status(status).body(resposta);
 	}
 
-	@ExceptionHandler(UsuarioNaoPodeRegistrarNoVeiculoException.class)
-	public ResponseEntity<RespostaErro> tratarUsuarioNaoPodeRegistrarNoVeiculo(
-			UsuarioNaoPodeRegistrarNoVeiculoException exception) {
-		HttpStatus status = HttpStatus.FORBIDDEN;
-		RespostaErro resposta = new RespostaErro(
-				status.value(),
-				"Acesso negado",
-				exception.getMessage(),
-				Map.of());
-
-		return ResponseEntity.status(status).body(resposta);
-	}
-
 	@ExceptionHandler(OrigemRegistroInvalidaException.class)
 	public ResponseEntity<RespostaErro> tratarOrigemRegistroInvalida(OrigemRegistroInvalidaException exception) {
 		HttpStatus status = HttpStatus.BAD_REQUEST;
@@ -264,19 +263,6 @@ public class TratadorGlobalExcecoes {
 		RespostaErro resposta = new RespostaErro(
 				status.value(),
 				"Requisição inválida",
-				exception.getMessage(),
-				Map.of());
-
-		return ResponseEntity.status(status).body(resposta);
-	}
-
-	@ExceptionHandler(UsuarioNaoAutorizadoNaTransferenciaException.class)
-	public ResponseEntity<RespostaErro> tratarUsuarioNaoAutorizadoNaTransferencia(
-			UsuarioNaoAutorizadoNaTransferenciaException exception) {
-		HttpStatus status = HttpStatus.FORBIDDEN;
-		RespostaErro resposta = new RespostaErro(
-				status.value(),
-				"Acesso negado",
 				exception.getMessage(),
 				Map.of());
 

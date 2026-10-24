@@ -1,8 +1,8 @@
 package br.com.autocare.autocare.controller;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -16,6 +16,7 @@ import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api/empresas")
+@PreAuthorize("hasRole('EMPRESA')")
 public class EmpresaController {
 
 	private final EmpresaService empresaService;
@@ -30,8 +31,8 @@ public class EmpresaController {
 		return empresaService.cadastrar(request);
 	}
 
-	@GetMapping("/{id}")
-	public EmpresaResponse buscarPorId(@PathVariable Long id) {
-		return empresaService.buscarPorId(id);
+	@GetMapping("/me")
+	public EmpresaResponse buscarMinhaEmpresa() {
+		return empresaService.buscarMinhaEmpresa();
 	}
 }

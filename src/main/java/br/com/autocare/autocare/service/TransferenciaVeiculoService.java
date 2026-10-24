@@ -15,15 +15,14 @@ import br.com.autocare.autocare.entity.Usuario;
 import br.com.autocare.autocare.entity.Veiculo;
 import br.com.autocare.autocare.enums.StatusTransferencia;
 import br.com.autocare.autocare.enums.TipoUsuario;
+import br.com.autocare.autocare.exception.AcessoNegadoException;
 import br.com.autocare.autocare.exception.SenhaInvalidaException;
 import br.com.autocare.autocare.exception.TransferenciaNaoEncontradaException;
 import br.com.autocare.autocare.exception.TransferenciaNaoEstaPendenteException;
 import br.com.autocare.autocare.exception.TransferenciaParaMesmoUsuarioException;
 import br.com.autocare.autocare.exception.TransferenciaPendenteJaExisteException;
-import br.com.autocare.autocare.exception.UsuarioNaoAutorizadoNaTransferenciaException;
 import br.com.autocare.autocare.exception.UsuarioNaoEhProprietarioException;
 import br.com.autocare.autocare.exception.UsuarioNaoEncontradoException;
-import br.com.autocare.autocare.exception.UsuarioNaoPodeRegistrarNoVeiculoException;
 import br.com.autocare.autocare.exception.VeiculoNaoEncontradoException;
 import br.com.autocare.autocare.repository.PropriedadeVeiculoRepository;
 import br.com.autocare.autocare.repository.TransferenciaVeiculoRepository;
@@ -39,19 +38,22 @@ public class TransferenciaVeiculoService {
 	private final UsuarioRepository usuarioRepository;
 	private final PasswordEncoder passwordEncoder;
 	private final UsuarioAutenticadoService usuarioAutenticadoService;
+	private final AutorizacaoVeiculoService autorizacaoVeiculoService;
 
 	public TransferenciaVeiculoService(TransferenciaVeiculoRepository transferenciaVeiculoRepository,
 			PropriedadeVeiculoRepository propriedadeVeiculoRepository,
 			VeiculoRepository veiculoRepository,
 			UsuarioRepository usuarioRepository,
 			PasswordEncoder passwordEncoder,
-			UsuarioAutenticadoService usuarioAutenticadoService) {
+			UsuarioAutenticadoService usuarioAutenticadoService,
+			AutorizacaoVeiculoService autorizacaoVeiculoService) {
 		this.transferenciaVeiculoRepository = transferenciaVeiculoRepository;
 		this.propriedadeVeiculoRepository = propriedadeVeiculoRepository;
 		this.veiculoRepository = veiculoRepository;
 		this.usuarioRepository = usuarioRepository;
 		this.passwordEncoder = passwordEncoder;
 		this.usuarioAutenticadoService = usuarioAutenticadoService;
+		this.autorizacaoVeiculoService = autorizacaoVeiculoService;
 	}
 
 	@Transactional
@@ -68,7 +70,7 @@ public class TransferenciaVeiculoService {
 
 		validarTipoProprietario(solicitante);
 		validarTipoProprietario(destinatario);
-		buscarPropriedadeAtualDoSolicitante(veiculo, solicitante);
+		autorizacaoVeiculoService.validarProprietarioAtual(veiculo.getId(), solicitante);
 
 		if (solicitante.getId().equals(destinatario.getId())) {
 			throw new TransferenciaParaMesmoUsuarioException();
@@ -97,19 +99,16 @@ public class TransferenciaVeiculoService {
 		Usuario usuarioAutenticado = usuarioAutenticadoService.getUsuario();
 		validarUsuarioExecutor(
 				usuarioAutenticado.getId(),
-				transferencia.getDestinatario().getId(),
-				transferenciaId);
+				transferencia.getDestinatario().getId());
 
 		Usuario destinatario = transferencia.getDestinatario();
 		if (!Boolean.TRUE.equals(destinatario.getAtivo())) {
-			throw new UsuarioNaoAutorizadoNaTransferenciaException(
-					destinatario.getId(),
-					transferenciaId);
+			throw new AcessoNegadoException();
 		}
 		validarTipoProprietario(destinatario);
 
-		PropriedadeVeiculo propriedadeAtual = buscarPropriedadeAtualDoSolicitante(
-				transferencia.getVeiculo(),
+		PropriedadeVeiculo propriedadeAtual = autorizacaoVeiculoService.validarProprietarioAtual(
+				transferencia.getVeiculo().getId(),
 				transferencia.getSolicitante());
 		LocalDateTime momentoTransferencia = LocalDateTime.now();
 
@@ -134,8 +133,7 @@ public class TransferenciaVeiculoService {
 		Usuario usuarioAutenticado = usuarioAutenticadoService.getUsuario();
 		validarUsuarioExecutor(
 				usuarioAutenticado.getId(),
-				transferencia.getDestinatario().getId(),
-				transferenciaId);
+				transferencia.getDestinatario().getId());
 
 		return finalizarTransferencia(transferencia, StatusTransferencia.RECUSADA);
 	}
@@ -146,8 +144,7 @@ public class TransferenciaVeiculoService {
 		Usuario usuarioAutenticado = usuarioAutenticadoService.getUsuario();
 		validarUsuarioExecutor(
 				usuarioAutenticado.getId(),
-				transferencia.getSolicitante().getId(),
-				transferenciaId);
+				transferencia.getSolicitante().getId());
 
 		return finalizarTransferencia(transferencia, StatusTransferencia.CANCELADA);
 	}
@@ -175,33 +172,15 @@ public class TransferenciaVeiculoService {
 		return transferencia;
 	}
 
-	private PropriedadeVeiculo buscarPropriedadeAtualDoSolicitante(
-			Veiculo veiculo,
-			Usuario solicitante) {
-		PropriedadeVeiculo propriedadeAtual = propriedadeVeiculoRepository
-				.findByVeiculoIdAndDataFimIsNull(veiculo.getId())
-				.orElseThrow(() -> new UsuarioNaoPodeRegistrarNoVeiculoException(
-						solicitante.getId(),
-						veiculo.getId()));
-
-		if (!propriedadeAtual.getUsuario().getId().equals(solicitante.getId())) {
-			throw new UsuarioNaoPodeRegistrarNoVeiculoException(
-					solicitante.getId(),
-					veiculo.getId());
-		}
-
-		return propriedadeAtual;
-	}
-
 	private void validarTipoProprietario(Usuario usuario) {
 		if (usuario.getTipoUsuario() != TipoUsuario.PROPRIETARIO) {
 			throw new UsuarioNaoEhProprietarioException(usuario.getId());
 		}
 	}
 
-	private void validarUsuarioExecutor(Long usuarioId, Long usuarioEsperadoId, Long transferenciaId) {
+	private void validarUsuarioExecutor(Long usuarioId, Long usuarioEsperadoId) {
 		if (!usuarioEsperadoId.equals(usuarioId)) {
-			throw new UsuarioNaoAutorizadoNaTransferenciaException(usuarioId, transferenciaId);
+			throw new AcessoNegadoException();
 		}
 	}
 

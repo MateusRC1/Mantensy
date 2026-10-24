@@ -13,23 +13,20 @@ import br.com.autocare.autocare.dto.RegistroVeiculoCadastroRequest;
 import br.com.autocare.autocare.dto.RegistroVeiculoResponse;
 import br.com.autocare.autocare.entity.Empresa;
 import br.com.autocare.autocare.entity.ItemRegistro;
-import br.com.autocare.autocare.entity.PropriedadeVeiculo;
 import br.com.autocare.autocare.entity.RegistroVeiculo;
 import br.com.autocare.autocare.entity.Usuario;
 import br.com.autocare.autocare.entity.Veiculo;
 import br.com.autocare.autocare.enums.OrigemRegistro;
 import br.com.autocare.autocare.enums.TipoUsuario;
 import br.com.autocare.autocare.exception.AlertaDuplicadoNoRegistroException;
+import br.com.autocare.autocare.exception.AcessoNegadoException;
 import br.com.autocare.autocare.exception.EmpresaNaoEncontradaParaUsuarioException;
 import br.com.autocare.autocare.exception.OrigemRegistroInvalidaException;
 import br.com.autocare.autocare.exception.RegistroVeiculoNaoEncontradoException;
 import br.com.autocare.autocare.exception.UsuarioNaoEhEmpresaException;
-import br.com.autocare.autocare.exception.UsuarioNaoEhProprietarioException;
-import br.com.autocare.autocare.exception.UsuarioNaoPodeRegistrarNoVeiculoException;
 import br.com.autocare.autocare.exception.VeiculoNaoEncontradoException;
 import br.com.autocare.autocare.repository.EmpresaRepository;
 import br.com.autocare.autocare.repository.ItemRegistroRepository;
-import br.com.autocare.autocare.repository.PropriedadeVeiculoRepository;
 import br.com.autocare.autocare.repository.RegistroVeiculoRepository;
 import br.com.autocare.autocare.repository.VeiculoRepository;
 
@@ -40,27 +37,27 @@ public class RegistroVeiculoService {
 	private final ItemRegistroRepository itemRegistroRepository;
 	private final VeiculoRepository veiculoRepository;
 	private final EmpresaRepository empresaRepository;
-	private final PropriedadeVeiculoRepository propriedadeVeiculoRepository;
 	private final RegistroQuilometragemService registroQuilometragemService;
 	private final AlertaService alertaService;
 	private final UsuarioAutenticadoService usuarioAutenticadoService;
+	private final AutorizacaoVeiculoService autorizacaoVeiculoService;
 
 	public RegistroVeiculoService(RegistroVeiculoRepository registroVeiculoRepository,
 			ItemRegistroRepository itemRegistroRepository,
 			VeiculoRepository veiculoRepository,
 			EmpresaRepository empresaRepository,
-			PropriedadeVeiculoRepository propriedadeVeiculoRepository,
 			RegistroQuilometragemService registroQuilometragemService,
 			AlertaService alertaService,
-			UsuarioAutenticadoService usuarioAutenticadoService) {
+			UsuarioAutenticadoService usuarioAutenticadoService,
+			AutorizacaoVeiculoService autorizacaoVeiculoService) {
 		this.registroVeiculoRepository = registroVeiculoRepository;
 		this.itemRegistroRepository = itemRegistroRepository;
 		this.veiculoRepository = veiculoRepository;
 		this.empresaRepository = empresaRepository;
-		this.propriedadeVeiculoRepository = propriedadeVeiculoRepository;
 		this.registroQuilometragemService = registroQuilometragemService;
 		this.alertaService = alertaService;
 		this.usuarioAutenticadoService = usuarioAutenticadoService;
+		this.autorizacaoVeiculoService = autorizacaoVeiculoService;
 	}
 
 	@Transactional
@@ -136,6 +133,8 @@ public class RegistroVeiculoService {
 	public RegistroVeiculoResponse buscarPorId(Long id) {
 		RegistroVeiculo registro = registroVeiculoRepository.findById(id)
 				.orElseThrow(() -> new RegistroVeiculoNaoEncontradoException(id));
+		Usuario usuario = usuarioAutenticadoService.getUsuario();
+		validarAcessoAoRegistro(registro, usuario);
 		List<ItemRegistro> itens = itemRegistroRepository.findByRegistroId(id);
 
 		return converterParaResponse(registro, itens);
@@ -144,6 +143,8 @@ public class RegistroVeiculoService {
 	public List<RegistroVeiculoResponse> listarPorVeiculo(Long veiculoId) {
 		veiculoRepository.findById(veiculoId)
 				.orElseThrow(() -> new VeiculoNaoEncontradoException(veiculoId));
+		Usuario proprietario = usuarioAutenticadoService.getUsuario();
+		autorizacaoVeiculoService.validarProprietarioAtual(veiculoId, proprietario);
 
 		return registroVeiculoRepository.findByVeiculoIdOrderByDataDesc(veiculoId).stream()
 				.map(registro -> converterParaResponse(
@@ -169,21 +170,27 @@ public class RegistroVeiculoService {
 	}
 
 	private void validarRegistroDoProprietario(Usuario usuarioRegistrador, Veiculo veiculo) {
-		if (usuarioRegistrador.getTipoUsuario() != TipoUsuario.PROPRIETARIO) {
-			throw new UsuarioNaoEhProprietarioException(usuarioRegistrador.getId());
+		autorizacaoVeiculoService.validarProprietarioAtual(veiculo.getId(), usuarioRegistrador);
+	}
+
+	private void validarAcessoAoRegistro(RegistroVeiculo registro, Usuario usuario) {
+		if (usuario.getTipoUsuario() == TipoUsuario.PROPRIETARIO) {
+			autorizacaoVeiculoService.validarProprietarioAtual(
+					registro.getVeiculo().getId(),
+					usuario);
+			return;
 		}
 
-		PropriedadeVeiculo propriedadeAtual = propriedadeVeiculoRepository
-				.findByVeiculoIdAndDataFimIsNull(veiculo.getId())
-				.orElseThrow(() -> new UsuarioNaoPodeRegistrarNoVeiculoException(
-						usuarioRegistrador.getId(),
-						veiculo.getId()));
-
-		if (!propriedadeAtual.getUsuario().getId().equals(usuarioRegistrador.getId())) {
-			throw new UsuarioNaoPodeRegistrarNoVeiculoException(
-					usuarioRegistrador.getId(),
-					veiculo.getId());
+		if (usuario.getTipoUsuario() == TipoUsuario.EMPRESA) {
+			Empresa empresa = empresaRepository.findByUsuarioId(usuario.getId())
+					.orElseThrow(() -> new EmpresaNaoEncontradaParaUsuarioException(usuario.getId()));
+			if (registro.getEmpresa() == null || !registro.getEmpresa().getId().equals(empresa.getId())) {
+				throw new AcessoNegadoException();
+			}
+			return;
 		}
+
+		throw new AcessoNegadoException();
 	}
 
 	private Empresa validarRegistroDaEmpresa(Usuario usuarioRegistrador) {

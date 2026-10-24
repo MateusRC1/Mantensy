@@ -1,11 +1,13 @@
 package br.com.autocare.autocare.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -19,6 +21,7 @@ import br.com.autocare.autocare.entity.PropriedadeVeiculo;
 import br.com.autocare.autocare.entity.Usuario;
 import br.com.autocare.autocare.entity.Veiculo;
 import br.com.autocare.autocare.enums.TipoUsuario;
+import br.com.autocare.autocare.exception.AcessoNegadoException;
 import br.com.autocare.autocare.repository.PropriedadeVeiculoRepository;
 import br.com.autocare.autocare.repository.VeiculoRepository;
 
@@ -45,7 +48,8 @@ class VeiculoServiceTests {
 				veiculoRepository,
 				propriedadeVeiculoRepository,
 				registroQuilometragemService,
-				usuarioAutenticadoService);
+				usuarioAutenticadoService,
+				new AutorizacaoVeiculoService(propriedadeVeiculoRepository));
 	}
 
 	@Test
@@ -105,6 +109,35 @@ class VeiculoServiceTests {
 		verify(propriedadeVeiculoRepository).findByUsuarioIdAndDataFimIsNull(1L);
 	}
 
+	@Test
+	void devePermitirProprietarioAtualConsultarVeiculo() {
+		Usuario proprietario = criarProprietario(1L);
+		Veiculo veiculo = criarVeiculo(10L);
+		PropriedadeVeiculo propriedadeAtual = criarPropriedade(proprietario, veiculo);
+		when(veiculoRepository.findById(veiculo.getId())).thenReturn(Optional.of(veiculo));
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(proprietario);
+		when(propriedadeVeiculoRepository.findByVeiculoIdAndDataFimIsNull(veiculo.getId()))
+				.thenReturn(Optional.of(propriedadeAtual));
+
+		var response = veiculoService.buscarPorId(veiculo.getId());
+
+		assertEquals(veiculo.getId(), response.getId());
+		assertEquals(proprietario.getId(), response.getProprietarioId());
+	}
+
+	@Test
+	void deveNegarConsultaAoVeiculoDeOutroProprietario() {
+		Usuario usuarioAutenticado = criarProprietario(1L);
+		Usuario proprietarioAtual = criarProprietario(2L);
+		Veiculo veiculo = criarVeiculo(10L);
+		when(veiculoRepository.findById(veiculo.getId())).thenReturn(Optional.of(veiculo));
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(usuarioAutenticado);
+		when(propriedadeVeiculoRepository.findByVeiculoIdAndDataFimIsNull(veiculo.getId()))
+				.thenReturn(Optional.of(criarPropriedade(proprietarioAtual, veiculo)));
+
+		assertThrows(AcessoNegadoException.class, () -> veiculoService.buscarPorId(veiculo.getId()));
+	}
+
 	private VeiculoCadastroRequest criarRequest() {
 		VeiculoCadastroRequest request = new VeiculoCadastroRequest();
 		request.setPlaca("abc-1d23");
@@ -113,5 +146,30 @@ class VeiculoServiceTests {
 		request.setAno(2022);
 		request.setQuilometragemAtual(12345);
 		return request;
+	}
+
+	private Usuario criarProprietario(Long id) {
+		Usuario usuario = new Usuario();
+		usuario.setId(id);
+		usuario.setTipoUsuario(TipoUsuario.PROPRIETARIO);
+		return usuario;
+	}
+
+	private Veiculo criarVeiculo(Long id) {
+		Veiculo veiculo = new Veiculo();
+		veiculo.setId(id);
+		veiculo.setPlaca("ABC1D23");
+		veiculo.setMarca("Honda");
+		veiculo.setModelo("Civic");
+		veiculo.setAno(2022);
+		veiculo.setQuilometragemAtual(12345);
+		return veiculo;
+	}
+
+	private PropriedadeVeiculo criarPropriedade(Usuario usuario, Veiculo veiculo) {
+		PropriedadeVeiculo propriedade = new PropriedadeVeiculo();
+		propriedade.setUsuario(usuario);
+		propriedade.setVeiculo(veiculo);
+		return propriedade;
 	}
 }

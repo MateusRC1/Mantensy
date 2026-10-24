@@ -7,7 +7,6 @@ import br.com.autocare.autocare.dto.UsuarioCadastroRequest;
 import br.com.autocare.autocare.dto.UsuarioResponse;
 import br.com.autocare.autocare.entity.Usuario;
 import br.com.autocare.autocare.exception.EmailJaCadastradoException;
-import br.com.autocare.autocare.exception.UsuarioNaoEncontradoException;
 import br.com.autocare.autocare.repository.UsuarioRepository;
 
 @Service
@@ -35,13 +34,6 @@ public class UsuarioService {
 
 		Usuario usuarioSalvo = usuarioRepository.save(usuario);
 		return converterParaResponse(usuarioSalvo);
-	}
-
-	public UsuarioResponse buscarPorId(Long id) {
-		Usuario usuario = usuarioRepository.findById(id)
-				.orElseThrow(() -> new UsuarioNaoEncontradoException(id));
-
-		return converterParaResponse(usuario);
 	}
 
 	private UsuarioResponse converterParaResponse(Usuario usuario) {

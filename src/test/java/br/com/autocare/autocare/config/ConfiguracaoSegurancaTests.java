@@ -13,6 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.BadJwtException;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -20,7 +21,9 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import br.com.autocare.autocare.controller.AlertaController;
 import br.com.autocare.autocare.controller.AuthController;
+import br.com.autocare.autocare.controller.EmpresaController;
 import br.com.autocare.autocare.controller.HealthController;
+import br.com.autocare.autocare.controller.RegistroVeiculoController;
 import br.com.autocare.autocare.controller.TransferenciaVeiculoController;
 import br.com.autocare.autocare.controller.UsuarioController;
 import br.com.autocare.autocare.controller.VeiculoController;
@@ -29,7 +32,9 @@ import br.com.autocare.autocare.dto.UsuarioAutenticadoResponse;
 import br.com.autocare.autocare.enums.TipoUsuario;
 import br.com.autocare.autocare.service.AlertaService;
 import br.com.autocare.autocare.service.AuthService;
+import br.com.autocare.autocare.service.EmpresaService;
 import br.com.autocare.autocare.service.RegistroQuilometragemService;
+import br.com.autocare.autocare.service.RegistroVeiculoService;
 import br.com.autocare.autocare.service.TransferenciaVeiculoService;
 import br.com.autocare.autocare.service.UsuarioService;
 import br.com.autocare.autocare.service.VeiculoService;
@@ -38,11 +43,17 @@ import br.com.autocare.autocare.service.VeiculoService;
 		AuthController.class,
 		HealthController.class,
 		UsuarioController.class,
+		EmpresaController.class,
 		VeiculoController.class,
+		RegistroVeiculoController.class,
 		TransferenciaVeiculoController.class,
 		AlertaController.class
 })
-@Import({ConfiguracaoSeguranca.class, RespostaAutenticacaoEntryPoint.class})
+@Import({
+		ConfiguracaoSeguranca.class,
+		RespostaAutenticacaoEntryPoint.class,
+		RespostaAcessoNegadoHandler.class
+})
 class ConfiguracaoSegurancaTests {
 
 	@Autowired
@@ -55,10 +66,16 @@ class ConfiguracaoSegurancaTests {
 	private UsuarioService usuarioService;
 
 	@MockitoBean
+	private EmpresaService empresaService;
+
+	@MockitoBean
 	private VeiculoService veiculoService;
 
 	@MockitoBean
 	private RegistroQuilometragemService registroQuilometragemService;
+
+	@MockitoBean
+	private RegistroVeiculoService registroVeiculoService;
 
 	@MockitoBean
 	private TransferenciaVeiculoService transferenciaVeiculoService;
@@ -152,28 +169,90 @@ class ConfiguracaoSegurancaTests {
 
 	@Test
 	void deveDisponibilizarRotasBaseadasNoUsuarioAutenticado() throws Exception {
-		mockMvc.perform(get("/api/veiculos/meus").with(jwt()))
+		mockMvc.perform(get("/api/veiculos/meus").with(jwtProprietario()))
 				.andExpect(status().isOk());
 
-		mockMvc.perform(get("/api/transferencias/pendentes/recebidas").with(jwt()))
+		mockMvc.perform(get("/api/transferencias/pendentes/recebidas").with(jwtProprietario()))
 				.andExpect(status().isOk());
 
-		mockMvc.perform(get("/api/alertas/meus").with(jwt()))
+		mockMvc.perform(get("/api/alertas/meus").with(jwtProprietario()))
 				.andExpect(status().isOk());
 
-		mockMvc.perform(patch("/api/transferencias/15/aceitar").with(jwt()))
+		mockMvc.perform(patch("/api/transferencias/15/aceitar").with(jwtProprietario()))
 				.andExpect(status().isOk());
 	}
 
 	@Test
 	void deveRemoverRotasQueRecebiamIdDoProprioUsuario() throws Exception {
-		mockMvc.perform(get("/api/veiculos/por-usuario/1").with(jwt()))
+		mockMvc.perform(get("/api/veiculos/por-usuario/1").with(jwtProprietario()))
 				.andExpect(status().isNotFound());
 
-		mockMvc.perform(get("/api/transferencias/pendentes/por-destinatario/1").with(jwt()))
+		mockMvc.perform(get("/api/transferencias/pendentes/por-destinatario/1").with(jwtProprietario()))
 				.andExpect(status().isNotFound());
 
-		mockMvc.perform(get("/api/alertas/por-proprietario/1").with(jwt()))
+		mockMvc.perform(get("/api/alertas/por-proprietario/1").with(jwtProprietario()))
 				.andExpect(status().isNotFound());
+	}
+
+	@Test
+	void deveImpedirEmpresaDeCadastrarVeiculo() throws Exception {
+		mockMvc.perform(post("/api/veiculos")
+				.with(jwtEmpresa())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{
+						  "placa": "ABC1D23",
+						  "marca": "Honda",
+						  "modelo": "Civic",
+						  "ano": 2022,
+						  "quilometragemAtual": 10000
+						}
+						"""))
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.mensagem")
+						.value("Você não possui permissão para acessar este recurso."));
+	}
+
+	@Test
+	void deveImpedirProprietarioDeCadastrarEmpresa() throws Exception {
+		mockMvc.perform(post("/api/empresas")
+				.with(jwtProprietario())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{
+						  "razaoSocial": "AutoCare Serviços Ltda",
+						  "nomeFantasia": "AutoCare",
+						  "cnpj": "11.222.333/0001-81"
+						}
+						"""))
+				.andExpect(status().isForbidden());
+	}
+
+	@Test
+	void deveRestringirHistoricoCompletoDoVeiculoAoProprietario() throws Exception {
+		mockMvc.perform(get("/api/registros/por-veiculo/10").with(jwtEmpresa()))
+				.andExpect(status().isForbidden());
+	}
+
+	@Test
+	void deveRemoverConsultasArbitrariasDeUsuarioEEmpresa() throws Exception {
+		mockMvc.perform(get("/api/usuarios/1").with(jwtProprietario()))
+				.andExpect(status().isNotFound());
+
+		mockMvc.perform(get("/api/empresas/1").with(jwtEmpresa()))
+				.andExpect(status().isNotFound());
+
+		mockMvc.perform(get("/api/empresas/me").with(jwtEmpresa()))
+				.andExpect(status().isOk());
+	}
+
+	private org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor
+			jwtProprietario() {
+		return jwt().authorities(new SimpleGrantedAuthority("ROLE_PROPRIETARIO"));
+	}
+
+	private org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor
+			jwtEmpresa() {
+		return jwt().authorities(new SimpleGrantedAuthority("ROLE_EMPRESA"));
 	}
 }

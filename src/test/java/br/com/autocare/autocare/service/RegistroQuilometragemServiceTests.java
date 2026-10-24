@@ -29,7 +29,7 @@ import br.com.autocare.autocare.enums.OrigemQuilometragem;
 import br.com.autocare.autocare.enums.TipoRegistro;
 import br.com.autocare.autocare.enums.TipoUsuario;
 import br.com.autocare.autocare.exception.QuilometragemInvalidaException;
-import br.com.autocare.autocare.exception.UsuarioNaoPodeRegistrarNoVeiculoException;
+import br.com.autocare.autocare.exception.AcessoNegadoException;
 import br.com.autocare.autocare.repository.PropriedadeVeiculoRepository;
 import br.com.autocare.autocare.repository.RegistroQuilometragemRepository;
 import br.com.autocare.autocare.repository.VeiculoRepository;
@@ -59,9 +59,9 @@ class RegistroQuilometragemServiceTests {
 		registroQuilometragemService = new RegistroQuilometragemService(
 				registroQuilometragemRepository,
 				veiculoRepository,
-				propriedadeVeiculoRepository,
 				alertaService,
-				usuarioAutenticadoService);
+				usuarioAutenticadoService,
+				new AutorizacaoVeiculoService(propriedadeVeiculoRepository));
 	}
 
 	@Test
@@ -133,7 +133,7 @@ class RegistroQuilometragemServiceTests {
 				.thenReturn(Optional.of(propriedade));
 
 		assertThrows(
-				UsuarioNaoPodeRegistrarNoVeiculoException.class,
+				AcessoNegadoException.class,
 				() -> registroQuilometragemService.atualizarManualmente(veiculo.getId(), request));
 
 		verify(veiculoRepository, never()).save(any());

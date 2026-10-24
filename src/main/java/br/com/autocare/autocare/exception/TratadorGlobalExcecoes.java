@@ -8,6 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 @RestControllerAdvice
 public class TratadorGlobalExcecoes {
@@ -297,6 +298,19 @@ public class TratadorGlobalExcecoes {
 				"Requisição inválida",
 				"Um ou mais campos estão inválidos",
 				campos);
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
+	@ExceptionHandler(MethodArgumentTypeMismatchException.class)
+	public ResponseEntity<RespostaErro> tratarParametroInvalido(
+			MethodArgumentTypeMismatchException exception) {
+		HttpStatus status = HttpStatus.BAD_REQUEST;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Requisição inválida",
+				"O parâmetro '" + exception.getName() + "' possui um valor inválido.",
+				Map.of());
 
 		return ResponseEntity.status(status).body(resposta);
 	}

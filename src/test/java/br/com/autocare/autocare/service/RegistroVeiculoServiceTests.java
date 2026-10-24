@@ -356,6 +356,67 @@ class RegistroVeiculoServiceTests {
 	}
 
 	@Test
+	void deveListarTodosOsRegistrosEnviadosPelaEmpresaAutenticada() {
+		Usuario usuarioEmpresa = criarUsuario(2L, TipoUsuario.EMPRESA);
+		Empresa empresa = criarEmpresa(8L, usuarioEmpresa);
+		Usuario proprietario = criarUsuario(1L, TipoUsuario.PROPRIETARIO);
+		Veiculo veiculo = criarVeiculo(10L, 50000);
+		veiculo.setPlaca("ABC1D23");
+		RegistroVeiculo pendente = criarRegistroEmpresarial(20L, veiculo, proprietario);
+		RegistroVeiculo aprovado = criarRegistroEmpresarial(21L, veiculo, proprietario);
+		aprovado.setStatus(StatusRegistroVeiculo.APROVADO);
+		RegistroVeiculo recusado = criarRegistroEmpresarial(22L, veiculo, proprietario);
+		recusado.setStatus(StatusRegistroVeiculo.RECUSADO);
+
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(usuarioEmpresa);
+		when(empresaRepository.findByUsuarioId(usuarioEmpresa.getId())).thenReturn(Optional.of(empresa));
+		when(registroVeiculoRepository.findByEmpresaIdOrderByDataDesc(empresa.getId()))
+				.thenReturn(List.of(pendente, aprovado, recusado));
+		when(itemRegistroRepository.findByRegistroId(any())).thenReturn(List.of());
+
+		List<RegistroVeiculoResponse> respostas =
+				registroVeiculoService.listarEnviadosPelaMinhaEmpresa(null);
+
+		assertEquals(List.of(
+				StatusRegistroVeiculo.PENDENTE_APROVACAO,
+				StatusRegistroVeiculo.APROVADO,
+				StatusRegistroVeiculo.RECUSADO),
+				respostas.stream().map(RegistroVeiculoResponse::getStatus).toList());
+		assertEquals("ABC1D23", respostas.getFirst().getPlacaVeiculo());
+		verify(registroVeiculoRepository).findByEmpresaIdOrderByDataDesc(empresa.getId());
+		verify(registroVeiculoRepository, never())
+				.findByEmpresaIdAndStatusOrderByDataDesc(any(), any());
+	}
+
+	@Test
+	void deveFiltrarRegistrosPeloStatusEDaEmpresaAutenticada() {
+		Usuario usuarioEmpresa = criarUsuario(2L, TipoUsuario.EMPRESA);
+		Empresa empresaAutenticada = criarEmpresa(8L, usuarioEmpresa);
+		RegistroVeiculo aprovado = criarRegistroEmpresarial(
+				21L,
+				criarVeiculo(10L, 50000),
+				criarUsuario(1L, TipoUsuario.PROPRIETARIO));
+		aprovado.setStatus(StatusRegistroVeiculo.APROVADO);
+
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(usuarioEmpresa);
+		when(empresaRepository.findByUsuarioId(usuarioEmpresa.getId()))
+				.thenReturn(Optional.of(empresaAutenticada));
+		when(registroVeiculoRepository.findByEmpresaIdAndStatusOrderByDataDesc(
+				empresaAutenticada.getId(), StatusRegistroVeiculo.APROVADO))
+				.thenReturn(List.of(aprovado));
+		when(itemRegistroRepository.findByRegistroId(aprovado.getId())).thenReturn(List.of());
+
+		List<RegistroVeiculoResponse> respostas =
+				registroVeiculoService.listarEnviadosPelaMinhaEmpresa(StatusRegistroVeiculo.APROVADO);
+
+		assertEquals(1, respostas.size());
+		assertEquals(StatusRegistroVeiculo.APROVADO, respostas.getFirst().getStatus());
+		verify(registroVeiculoRepository).findByEmpresaIdAndStatusOrderByDataDesc(
+				empresaAutenticada.getId(), StatusRegistroVeiculo.APROVADO);
+		verify(registroVeiculoRepository, never()).findByEmpresaIdOrderByDataDesc(any());
+	}
+
+	@Test
 	void deveImpedirRegistroQuandoUsuarioEmpresaNaoPossuiEmpresaCadastrada() {
 		Veiculo veiculo = criarVeiculo(10L, 50000);
 		Usuario usuarioEmpresa = criarUsuario(2L, TipoUsuario.EMPRESA);
@@ -494,6 +555,7 @@ class RegistroVeiculoServiceTests {
 	private Veiculo criarVeiculo(Long id, Integer quilometragemAtual) {
 		Veiculo veiculo = new Veiculo();
 		veiculo.setId(id);
+		veiculo.setPlaca("ABC1D23");
 		veiculo.setQuilometragemAtual(quilometragemAtual);
 		return veiculo;
 	}

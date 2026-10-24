@@ -16,4 +16,10 @@ public interface RegistroVeiculoRepository extends JpaRepository<RegistroVeiculo
 	List<RegistroVeiculo> findByVeiculoIdInAndStatusOrderByDataDesc(
 			List<Long> veiculoIds,
 			StatusRegistroVeiculo status);
+
+	List<RegistroVeiculo> findByEmpresaIdOrderByDataDesc(Long empresaId);
+
+	List<RegistroVeiculo> findByEmpresaIdAndStatusOrderByDataDesc(
+			Long empresaId,
+			StatusRegistroVeiculo status);
 }

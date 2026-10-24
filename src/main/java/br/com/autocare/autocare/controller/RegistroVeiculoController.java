@@ -10,11 +10,13 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import br.com.autocare.autocare.dto.RegistroVeiculoCadastroRequest;
 import br.com.autocare.autocare.dto.RegistroVeiculoResponse;
+import br.com.autocare.autocare.enums.StatusRegistroVeiculo;
 import br.com.autocare.autocare.service.RegistroVeiculoService;
 import jakarta.validation.Valid;
 
@@ -51,6 +53,13 @@ public class RegistroVeiculoController {
 	@PreAuthorize("hasRole('PROPRIETARIO')")
 	public List<RegistroVeiculoResponse> listarPendentesMeus() {
 		return registroVeiculoService.listarPendentesMeus();
+	}
+
+	@GetMapping("/enviados/minha-empresa")
+	@PreAuthorize("hasRole('EMPRESA')")
+	public List<RegistroVeiculoResponse> listarEnviadosPelaMinhaEmpresa(
+			@RequestParam(required = false) StatusRegistroVeiculo status) {
+		return registroVeiculoService.listarEnviadosPelaMinhaEmpresa(status);
 	}
 
 	@PatchMapping("/{id}/aprovar")

@@ -194,6 +194,23 @@ public class RegistroVeiculoService {
 				.toList();
 	}
 
+	public List<RegistroVeiculoResponse> listarEnviadosPelaMinhaEmpresa(StatusRegistroVeiculo status) {
+		Usuario usuarioEmpresa = usuarioAutenticadoService.getUsuario();
+		Empresa empresa = validarRegistroDaEmpresa(usuarioEmpresa);
+
+		List<RegistroVeiculo> registros = status == null
+				? registroVeiculoRepository.findByEmpresaIdOrderByDataDesc(empresa.getId())
+				: registroVeiculoRepository.findByEmpresaIdAndStatusOrderByDataDesc(
+						empresa.getId(),
+						status);
+
+		return registros.stream()
+				.map(registro -> converterParaResponse(
+						registro,
+						itemRegistroRepository.findByRegistroId(registro.getId())))
+				.toList();
+	}
+
 	private RegistroVeiculo criarRegistro(
 			RegistroVeiculoCadastroRequest request,
 			Veiculo veiculo,
@@ -397,6 +414,7 @@ public class RegistroVeiculoService {
 		return new RegistroVeiculoResponse(
 				registro.getId(),
 				registro.getVeiculo().getId(),
+				registro.getVeiculo().getPlaca(),
 				registro.getUsuarioRegistrador().getId(),
 				empresaId,
 				nomeFantasiaEmpresa,

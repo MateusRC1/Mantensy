@@ -267,6 +267,31 @@ class ConfiguracaoSegurancaTests {
 	}
 
 	@Test
+	void devePermitirEmpresaConsultarSomenteSeusRegistrosEnviados() throws Exception {
+		mockMvc.perform(get("/api/registros/enviados/minha-empresa").with(jwtEmpresa()))
+				.andExpect(status().isOk());
+
+		mockMvc.perform(get("/api/registros/enviados/minha-empresa")
+				.param("status", "APROVADO")
+				.with(jwtEmpresa()))
+				.andExpect(status().isOk());
+
+		mockMvc.perform(get("/api/registros/enviados/minha-empresa").with(jwtProprietario()))
+				.andExpect(status().isForbidden());
+	}
+
+	@Test
+	void deveRejeitarStatusDeRegistroInvalido() throws Exception {
+		mockMvc.perform(get("/api/registros/enviados/minha-empresa")
+				.param("status", "DESCONHECIDO")
+				.with(jwtEmpresa()))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.status").value(400))
+				.andExpect(jsonPath("$.mensagem")
+						.value("O parâmetro 'status' possui um valor inválido."));
+	}
+
+	@Test
 	void deveRemoverConsultasArbitrariasDeUsuarioEEmpresa() throws Exception {
 		mockMvc.perform(get("/api/usuarios/1").with(jwtProprietario()))
 				.andExpect(status().isNotFound());

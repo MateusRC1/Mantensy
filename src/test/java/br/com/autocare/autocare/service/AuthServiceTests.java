@@ -70,6 +70,21 @@ class AuthServiceTests {
 	}
 
 	@Test
+	void deveNormalizarEmailAntesDoLogin() {
+		LoginRequest request = new LoginRequest();
+		request.setEmail(" Usuario@Email.COM ");
+		request.setSenha("senha-segura");
+		Usuario usuario = criarUsuario(true);
+		when(usuarioRepository.findByEmail("usuario@email.com")).thenReturn(Optional.of(usuario));
+		when(passwordEncoder.matches(request.getSenha(), usuario.getSenhaHash())).thenReturn(true);
+		when(jwtService.gerarToken(usuario)).thenReturn("token-assinado");
+
+		authService.autenticar(request);
+
+		verify(usuarioRepository).findByEmail("usuario@email.com");
+	}
+
+	@Test
 	void deveRetornarMesmoErroParaEmailInexistente() {
 		LoginRequest request = criarRequest();
 		when(usuarioRepository.findByEmail(request.getEmail())).thenReturn(Optional.empty());

@@ -34,7 +34,8 @@ public class AuthService {
 
 	@Transactional(readOnly = true)
 	public LoginResponse autenticar(LoginRequest request) {
-		Usuario usuario = usuarioRepository.findByEmail(request.getEmail())
+		String emailNormalizado = NormalizadorEmail.normalizar(request.getEmail());
+		Usuario usuario = usuarioRepository.findByEmail(emailNormalizado)
 				.orElseThrow(CredenciaisInvalidasException::new);
 
 		if (!Boolean.TRUE.equals(usuario.getAtivo())

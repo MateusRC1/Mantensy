@@ -15,6 +15,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import br.com.autocare.autocare.dto.EmpresaCadastroRequest;
+import br.com.autocare.autocare.dto.EmpresaAtualizacaoRequest;
 import br.com.autocare.autocare.dto.EmpresaResponse;
 import br.com.autocare.autocare.entity.Empresa;
 import br.com.autocare.autocare.entity.Usuario;
@@ -82,6 +83,43 @@ class EmpresaServiceTests {
 		verify(empresaRepository, never()).save(any());
 	}
 
+	@Test
+	void deveConsultarEmpresaDoUsuarioAutenticado() {
+		Usuario usuario = criarUsuario(1L, TipoUsuario.EMPRESA);
+		Empresa empresa = criarEmpresa(usuario);
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(usuario);
+		when(empresaRepository.findByUsuarioId(usuario.getId())).thenReturn(java.util.Optional.of(empresa));
+
+		EmpresaResponse response = empresaService.buscarMinhaEmpresa();
+
+		assertEquals(empresa.getId(), response.getId());
+		assertEquals(usuario.getId(), response.getUsuarioId());
+		verify(empresaRepository).findByUsuarioId(usuario.getId());
+	}
+
+	@Test
+	void deveAtualizarDadosEditaveisDaPropriaEmpresaSemAlterarCnpj() {
+		Usuario usuario = criarUsuario(1L, TipoUsuario.EMPRESA);
+		Empresa empresa = criarEmpresa(usuario);
+		String cnpjOriginal = empresa.getCnpj();
+		EmpresaAtualizacaoRequest request = new EmpresaAtualizacaoRequest();
+		request.setRazaoSocial("Nova Razão Social Ltda");
+		request.setNomeFantasia("Novo Nome");
+		request.setTelefone("54111112222");
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(usuario);
+		when(empresaRepository.findByUsuarioId(usuario.getId())).thenReturn(java.util.Optional.of(empresa));
+		when(empresaRepository.save(empresa)).thenReturn(empresa);
+
+		EmpresaResponse response = empresaService.atualizarMinhaEmpresa(request);
+
+		assertEquals("Nova Razão Social Ltda", response.getRazaoSocial());
+		assertEquals("Novo Nome", response.getNomeFantasia());
+		assertEquals("54111112222", response.getTelefone());
+		assertEquals(cnpjOriginal, response.getCnpj());
+		verify(empresaRepository).findByUsuarioId(usuario.getId());
+		verify(empresaRepository).save(empresa);
+	}
+
 	private EmpresaCadastroRequest criarRequest() {
 		EmpresaCadastroRequest request = new EmpresaCadastroRequest();
 		request.setRazaoSocial("AutoCare Serviços Ltda");
@@ -96,5 +134,16 @@ class EmpresaServiceTests {
 		usuario.setId(id);
 		usuario.setTipoUsuario(tipoUsuario);
 		return usuario;
+	}
+
+	private Empresa criarEmpresa(Usuario usuario) {
+		Empresa empresa = new Empresa();
+		empresa.setId(10L);
+		empresa.setUsuario(usuario);
+		empresa.setRazaoSocial("AutoCare Serviços Ltda");
+		empresa.setNomeFantasia("AutoCare");
+		empresa.setCnpj("11222333000181");
+		empresa.setTelefone("54999999999");
+		return empresa;
 	}
 }

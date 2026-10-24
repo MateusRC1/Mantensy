@@ -1,7 +1,9 @@
 package br.com.autocare.autocare.service;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import br.com.autocare.autocare.dto.EmpresaAtualizacaoRequest;
 import br.com.autocare.autocare.dto.EmpresaCadastroRequest;
 import br.com.autocare.autocare.dto.EmpresaResponse;
 import br.com.autocare.autocare.entity.Empresa;
@@ -54,12 +56,29 @@ public class EmpresaService {
 		return converterParaResponse(empresaSalva);
 	}
 
+	@Transactional(readOnly = true)
 	public EmpresaResponse buscarMinhaEmpresa() {
-		Usuario usuario = usuarioAutenticadoService.getUsuario();
-		Empresa empresa = empresaRepository.findByUsuarioId(usuario.getId())
-				.orElseThrow(() -> new EmpresaNaoEncontradaParaUsuarioException(usuario.getId()));
+		return converterParaResponse(buscarEmpresaDoUsuarioAutenticado());
+	}
 
-		return converterParaResponse(empresa);
+	@Transactional
+	public EmpresaResponse atualizarMinhaEmpresa(EmpresaAtualizacaoRequest request) {
+		Empresa empresa = buscarEmpresaDoUsuarioAutenticado();
+		empresa.setRazaoSocial(request.getRazaoSocial());
+		empresa.setNomeFantasia(request.getNomeFantasia());
+		empresa.setTelefone(request.getTelefone());
+
+		return converterParaResponse(empresaRepository.save(empresa));
+	}
+
+	private Empresa buscarEmpresaDoUsuarioAutenticado() {
+		Usuario usuario = usuarioAutenticadoService.getUsuario();
+		if (usuario.getTipoUsuario() != TipoUsuario.EMPRESA) {
+			throw new UsuarioNaoEhEmpresaException(usuario.getId());
+		}
+
+		return empresaRepository.findByUsuarioId(usuario.getId())
+				.orElseThrow(() -> new EmpresaNaoEncontradaParaUsuarioException(usuario.getId()));
 	}
 
 	private EmpresaResponse converterParaResponse(Empresa empresa) {

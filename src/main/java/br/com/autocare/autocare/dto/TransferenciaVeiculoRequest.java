@@ -1,5 +1,6 @@
 package br.com.autocare.autocare.dto;
 
+import br.com.autocare.autocare.service.NormalizadorEmail;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -32,7 +33,7 @@ public class TransferenciaVeiculoRequest {
 	}
 
 	public void setEmailDestinatario(String emailDestinatario) {
-		this.emailDestinatario = emailDestinatario;
+		this.emailDestinatario = NormalizadorEmail.normalizar(emailDestinatario);
 	}
 
 	public String getSenhaSolicitante() {

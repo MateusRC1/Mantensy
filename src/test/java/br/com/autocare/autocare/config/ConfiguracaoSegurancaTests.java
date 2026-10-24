@@ -31,6 +31,7 @@ import br.com.autocare.autocare.dto.LoginResponse;
 import br.com.autocare.autocare.dto.UsuarioAutenticadoResponse;
 import br.com.autocare.autocare.enums.TipoUsuario;
 import br.com.autocare.autocare.exception.RegistroDesatualizadoException;
+import br.com.autocare.autocare.exception.SenhaAtualInvalidaException;
 import br.com.autocare.autocare.service.AlertaService;
 import br.com.autocare.autocare.service.AuthService;
 import br.com.autocare.autocare.service.EmpresaService;
@@ -101,7 +102,7 @@ class ConfiguracaoSegurancaTests {
 				.content("""
 						{
 						  "nome": "Usuário Teste",
-						  "email": "usuario@email.com",
+						  "email": " Usuario@Email.COM ",
 						  "senha": "senha-segura",
 						  "tipoUsuario": "PROPRIETARIO"
 						}
@@ -123,7 +124,7 @@ class ConfiguracaoSegurancaTests {
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
 						{
-						  "email": "usuario@email.com",
+						  "email": " Usuario@Email.COM ",
 						  "senha": "senha-segura"
 						}
 						"""))
@@ -166,6 +167,96 @@ class ConfiguracaoSegurancaTests {
 				.andExpect(jsonPath("$.id").value(1))
 				.andExpect(jsonPath("$.email").value("usuario@email.com"))
 				.andExpect(jsonPath("$.tipoUsuario").value("PROPRIETARIO"));
+	}
+
+	@Test
+	void devePermitirGestaoDaPropriaContaComJwt() throws Exception {
+		mockMvc.perform(patch("/api/usuarios/me")
+				.with(jwtProprietario())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{
+						  "nome": "Novo Nome"
+						}
+						"""))
+				.andExpect(status().isOk());
+
+		mockMvc.perform(patch("/api/usuarios/me/email")
+				.with(jwtProprietario())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{
+						  "novoEmail": " Novo@Email.COM ",
+						  "senhaAtual": "senha-atual"
+						}
+						"""))
+				.andExpect(status().isOk());
+
+		mockMvc.perform(patch("/api/usuarios/me/senha")
+				.with(jwtProprietario())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{
+						  "senhaAtual": "senha-atual",
+						  "novaSenha": "nova-senha",
+						  "confirmacaoNovaSenha": "nova-senha"
+						}
+						"""))
+				.andExpect(status().isNoContent());
+	}
+
+	@Test
+	void deveValidarNovaSenhaETratarSenhaAtualInvalida() throws Exception {
+		mockMvc.perform(patch("/api/usuarios/me/senha")
+				.with(jwtProprietario())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{
+						  "senhaAtual": "senha-atual",
+						  "novaSenha": "12345",
+						  "confirmacaoNovaSenha": "12345"
+						}
+						"""))
+				.andExpect(status().isBadRequest());
+
+		when(usuarioService.alterarEmail(org.mockito.ArgumentMatchers.any()))
+				.thenThrow(new SenhaAtualInvalidaException());
+		mockMvc.perform(patch("/api/usuarios/me/email")
+				.with(jwtProprietario())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{
+						  "novoEmail": "novo@email.com",
+						  "senhaAtual": "incorreta"
+						}
+						"""))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.mensagem").value("Senha atual inválida."));
+	}
+
+	@Test
+	void devePermitirEmpresaAtualizarSomenteSuaPropriaEmpresa() throws Exception {
+		mockMvc.perform(patch("/api/empresas/me")
+				.with(jwtEmpresa())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{
+						  "razaoSocial": "Nova Razão Social Ltda",
+						  "nomeFantasia": "Novo Nome",
+						  "telefone": "54999999999"
+						}
+						"""))
+				.andExpect(status().isOk());
+
+		mockMvc.perform(patch("/api/empresas/me")
+				.with(jwtProprietario())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{
+						  "razaoSocial": "Outra Empresa"
+						}
+						"""))
+				.andExpect(status().isForbidden());
 	}
 
 	@Test

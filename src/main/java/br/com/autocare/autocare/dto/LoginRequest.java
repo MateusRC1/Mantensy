@@ -1,5 +1,6 @@
 package br.com.autocare.autocare.dto;
 
+import br.com.autocare.autocare.service.NormalizadorEmail;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 
@@ -20,7 +21,7 @@ public class LoginRequest {
 	}
 
 	public void setEmail(String email) {
-		this.email = email;
+		this.email = NormalizadorEmail.normalizar(email);
 	}
 
 	public String getSenha() {

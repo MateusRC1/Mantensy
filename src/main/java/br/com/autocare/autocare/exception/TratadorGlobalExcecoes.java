@@ -286,6 +286,18 @@ public class TratadorGlobalExcecoes {
 		return ResponseEntity.status(status).body(resposta);
 	}
 
+	@ExceptionHandler({SenhaAtualInvalidaException.class, ConfirmacaoSenhaInvalidaException.class})
+	public ResponseEntity<RespostaErro> tratarAlteracaoSenhaInvalida(RuntimeException exception) {
+		HttpStatus status = HttpStatus.BAD_REQUEST;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Requisição inválida",
+				exception.getMessage(),
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
 	@ExceptionHandler(MethodArgumentNotValidException.class)
 	public ResponseEntity<RespostaErro> tratarValidacao(MethodArgumentNotValidException exception) {
 		Map<String, String> campos = new LinkedHashMap<>();

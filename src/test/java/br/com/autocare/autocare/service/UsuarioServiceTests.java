@@ -1,0 +1,210 @@
+package br.com.autocare.autocare.service;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.crypto.password.PasswordEncoder;
+
+import br.com.autocare.autocare.dto.AlteracaoEmailRequest;
+import br.com.autocare.autocare.dto.AlteracaoSenhaRequest;
+import br.com.autocare.autocare.dto.UsuarioCadastroRequest;
+import br.com.autocare.autocare.dto.UsuarioPerfilAtualizacaoRequest;
+import br.com.autocare.autocare.entity.Usuario;
+import br.com.autocare.autocare.enums.TipoUsuario;
+import br.com.autocare.autocare.exception.ConfirmacaoSenhaInvalidaException;
+import br.com.autocare.autocare.exception.EmailJaCadastradoException;
+import br.com.autocare.autocare.exception.SenhaAtualInvalidaException;
+import br.com.autocare.autocare.repository.UsuarioRepository;
+
+@ExtendWith(MockitoExtension.class)
+class UsuarioServiceTests {
+
+	@Mock
+	private UsuarioRepository usuarioRepository;
+
+	@Mock
+	private PasswordEncoder passwordEncoder;
+
+	@Mock
+	private UsuarioAutenticadoService usuarioAutenticadoService;
+
+	private UsuarioService usuarioService;
+
+	@BeforeEach
+	void configurar() {
+		usuarioService = new UsuarioService(
+				usuarioRepository,
+				passwordEncoder,
+				usuarioAutenticadoService);
+	}
+
+	@Test
+	void deveNormalizarEmailAoCadastrarUsuario() {
+		UsuarioCadastroRequest request = new UsuarioCadastroRequest();
+		request.setNome("Mateus");
+		request.setEmail(" Mateus@Email.COM ");
+		request.setSenha("senha-segura");
+		request.setTipoUsuario(TipoUsuario.PROPRIETARIO);
+		when(passwordEncoder.encode(request.getSenha())).thenReturn("hash");
+		when(usuarioRepository.save(any(Usuario.class))).thenAnswer(invocacao -> {
+			Usuario usuario = invocacao.getArgument(0);
+			usuario.setId(1L);
+			return usuario;
+		});
+
+		var response = usuarioService.cadastrar(request);
+
+		verify(usuarioRepository).existsByEmail("mateus@email.com");
+		assertEquals("mateus@email.com", response.getEmail());
+	}
+
+	@Test
+	void deveAtualizarSomenteNomeDoUsuarioAutenticado() {
+		Usuario usuario = criarUsuario();
+		UsuarioPerfilAtualizacaoRequest request = new UsuarioPerfilAtualizacaoRequest();
+		request.setNome("Novo Nome");
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(usuario);
+		when(usuarioRepository.save(usuario)).thenReturn(usuario);
+
+		var response = usuarioService.atualizarPerfil(request);
+
+		assertEquals("Novo Nome", response.getNome());
+		assertEquals("usuario@email.com", response.getEmail());
+		assertSame(TipoUsuario.PROPRIETARIO, response.getTipoUsuario());
+		assertEquals(true, usuario.getAtivo());
+	}
+
+	@Test
+	void deveAlterarEmailComSenhaAtualValidaENormalizacao() {
+		Usuario usuario = criarUsuario();
+		AlteracaoEmailRequest request = criarAlteracaoEmail(" Novo@Email.COM ", "senha-atual");
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(usuario);
+		when(passwordEncoder.matches("senha-atual", usuario.getSenhaHash())).thenReturn(true);
+		when(usuarioRepository.save(usuario)).thenReturn(usuario);
+
+		var response = usuarioService.alterarEmail(request);
+
+		verify(usuarioRepository).existsByEmail("novo@email.com");
+		assertEquals("novo@email.com", usuario.getEmail());
+		assertEquals("novo@email.com", response.getEmail());
+	}
+
+	@Test
+	void naoDeveFalharNemSalvarQuandoNovoEmailEhIgualAoAtual() {
+		Usuario usuario = criarUsuario();
+		AlteracaoEmailRequest request = criarAlteracaoEmail(" USUARIO@EMAIL.COM ", "senha-atual");
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(usuario);
+		when(passwordEncoder.matches("senha-atual", usuario.getSenhaHash())).thenReturn(true);
+
+		var response = usuarioService.alterarEmail(request);
+
+		assertEquals(usuario.getEmail(), response.getEmail());
+		verify(usuarioRepository, never()).existsByEmail(any());
+		verify(usuarioRepository, never()).save(any());
+	}
+
+	@Test
+	void deveImpedirAlteracaoParaEmailJaCadastrado() {
+		Usuario usuario = criarUsuario();
+		AlteracaoEmailRequest request = criarAlteracaoEmail("outro@email.com", "senha-atual");
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(usuario);
+		when(passwordEncoder.matches("senha-atual", usuario.getSenhaHash())).thenReturn(true);
+		when(usuarioRepository.existsByEmail("outro@email.com")).thenReturn(true);
+
+		assertThrows(EmailJaCadastradoException.class, () -> usuarioService.alterarEmail(request));
+		verify(usuarioRepository, never()).save(any());
+	}
+
+	@Test
+	void deveImpedirAlteracaoDeEmailComSenhaAtualInvalida() {
+		Usuario usuario = criarUsuario();
+		AlteracaoEmailRequest request = criarAlteracaoEmail("novo@email.com", "senha-incorreta");
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(usuario);
+		when(passwordEncoder.matches("senha-incorreta", usuario.getSenhaHash())).thenReturn(false);
+
+		assertThrows(SenhaAtualInvalidaException.class, () -> usuarioService.alterarEmail(request));
+		verify(usuarioRepository, never()).existsByEmail(any());
+		verify(usuarioRepository, never()).save(any());
+	}
+
+	@Test
+	void deveAlterarSenhaArmazenandoSomenteONovoHash() {
+		Usuario usuario = criarUsuario();
+		AlteracaoSenhaRequest request = criarAlteracaoSenha("senha-atual", "nova-senha", "nova-senha");
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(usuario);
+		when(passwordEncoder.matches("senha-atual", usuario.getSenhaHash())).thenReturn(true);
+		when(passwordEncoder.encode("nova-senha")).thenReturn("novo-hash");
+		when(usuarioRepository.save(usuario)).thenReturn(usuario);
+
+		usuarioService.alterarSenha(request);
+
+		assertEquals("novo-hash", usuario.getSenhaHash());
+		verify(passwordEncoder).encode("nova-senha");
+		verify(usuarioRepository).save(usuario);
+	}
+
+	@Test
+	void deveImpedirAlteracaoQuandoConfirmacaoDaNovaSenhaDivergir() {
+		Usuario usuario = criarUsuario();
+		AlteracaoSenhaRequest request = criarAlteracaoSenha("senha-atual", "nova-senha", "outra-senha");
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(usuario);
+		when(passwordEncoder.matches("senha-atual", usuario.getSenhaHash())).thenReturn(true);
+
+		assertThrows(ConfirmacaoSenhaInvalidaException.class, () -> usuarioService.alterarSenha(request));
+		assertEquals("hash-atual", usuario.getSenhaHash());
+		verify(passwordEncoder, never()).encode(any());
+		verify(usuarioRepository, never()).save(any());
+	}
+
+	@Test
+	void deveImpedirAlteracaoDeSenhaComSenhaAtualInvalida() {
+		Usuario usuario = criarUsuario();
+		AlteracaoSenhaRequest request = criarAlteracaoSenha("incorreta", "nova-senha", "nova-senha");
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(usuario);
+		when(passwordEncoder.matches("incorreta", usuario.getSenhaHash())).thenReturn(false);
+
+		assertThrows(SenhaAtualInvalidaException.class, () -> usuarioService.alterarSenha(request));
+		verify(passwordEncoder, never()).encode(any());
+		verify(usuarioRepository, never()).save(any());
+	}
+
+	private Usuario criarUsuario() {
+		Usuario usuario = new Usuario();
+		usuario.setId(1L);
+		usuario.setNome("Usuário");
+		usuario.setEmail("usuario@email.com");
+		usuario.setSenhaHash("hash-atual");
+		usuario.setTipoUsuario(TipoUsuario.PROPRIETARIO);
+		usuario.setAtivo(true);
+		return usuario;
+	}
+
+	private AlteracaoEmailRequest criarAlteracaoEmail(String novoEmail, String senhaAtual) {
+		AlteracaoEmailRequest request = new AlteracaoEmailRequest();
+		request.setNovoEmail(novoEmail);
+		request.setSenhaAtual(senhaAtual);
+		return request;
+	}
+
+	private AlteracaoSenhaRequest criarAlteracaoSenha(
+			String senhaAtual,
+			String novaSenha,
+			String confirmacao) {
+		AlteracaoSenhaRequest request = new AlteracaoSenhaRequest();
+		request.setSenhaAtual(senhaAtual);
+		request.setNovaSenha(novaSenha);
+		request.setConfirmacaoNovaSenha(confirmacao);
+		return request;
+	}
+}

@@ -61,8 +61,9 @@ public class TransferenciaVeiculoService {
 		Veiculo veiculo = veiculoRepository.findById(request.getVeiculoId())
 				.orElseThrow(() -> new VeiculoNaoEncontradoException(request.getVeiculoId()));
 		Usuario solicitante = usuarioAutenticadoService.getUsuario();
-		Usuario destinatario = usuarioRepository.findByEmail(request.getEmailDestinatario())
-				.orElseThrow(() -> new UsuarioNaoEncontradoException(request.getEmailDestinatario()));
+		String emailDestinatario = NormalizadorEmail.normalizar(request.getEmailDestinatario());
+		Usuario destinatario = usuarioRepository.findByEmail(emailDestinatario)
+				.orElseThrow(() -> new UsuarioNaoEncontradoException(emailDestinatario));
 
 		if (!passwordEncoder.matches(request.getSenhaSolicitante(), solicitante.getSenhaHash())) {
 			throw new SenhaInvalidaException();

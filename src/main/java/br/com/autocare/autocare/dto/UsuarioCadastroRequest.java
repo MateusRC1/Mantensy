@@ -1,9 +1,11 @@
 package br.com.autocare.autocare.dto;
 
 import br.com.autocare.autocare.enums.TipoUsuario;
+import br.com.autocare.autocare.service.NormalizadorEmail;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 public class UsuarioCadastroRequest {
 
@@ -15,6 +17,7 @@ public class UsuarioCadastroRequest {
 	private String email;
 
 	@NotBlank(message = "A senha é obrigatória")
+	@Size(min = 6, message = "A senha deve possuir pelo menos 6 caracteres")
 	private String senha;
 
 	@NotNull(message = "O tipo de usuário é obrigatório")
@@ -36,7 +39,7 @@ public class UsuarioCadastroRequest {
 	}
 
 	public void setEmail(String email) {
-		this.email = email;
+		this.email = NormalizadorEmail.normalizar(email);
 	}
 
 	public String getSenha() {

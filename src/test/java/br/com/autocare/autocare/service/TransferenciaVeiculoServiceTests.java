@@ -81,6 +81,7 @@ class TransferenciaVeiculoServiceTests {
 		Usuario solicitante = criarUsuario(1L, "Solicitante", "solicitante@email.com", true);
 		Usuario destinatario = criarUsuario(2L, "Destinatário", "destinatario@email.com", true);
 		TransferenciaVeiculoRequest request = criarSolicitacao(veiculo, destinatario);
+		request.setEmailDestinatario(" Destinatario@Email.COM ");
 		prepararSolicitacaoValida(veiculo, solicitante, destinatario, request);
 		when(transferenciaVeiculoRepository.save(any(TransferenciaVeiculo.class)))
 				.thenAnswer(invocacao -> {
@@ -96,6 +97,7 @@ class TransferenciaVeiculoServiceTests {
 		assertNull(response.getDataResposta());
 		assertEquals(destinatario.getId(), response.getDestinatarioId());
 		verify(passwordEncoder).matches("senha-confirmacao", solicitante.getSenhaHash());
+		verify(usuarioRepository).findByEmail("destinatario@email.com");
 		verify(propriedadeVeiculoRepository, never()).save(any());
 	}
 
@@ -107,7 +109,7 @@ class TransferenciaVeiculoServiceTests {
 		TransferenciaVeiculoRequest request = criarSolicitacao(veiculo, destinatario);
 		when(veiculoRepository.findById(veiculo.getId())).thenReturn(Optional.of(veiculo));
 		when(usuarioAutenticadoService.getUsuario()).thenReturn(solicitante);
-		when(usuarioRepository.findByEmail(destinatario.getEmail())).thenReturn(Optional.of(destinatario));
+		when(usuarioRepository.findByEmail(request.getEmailDestinatario())).thenReturn(Optional.of(destinatario));
 		when(passwordEncoder.matches(request.getSenhaSolicitante(), solicitante.getSenhaHash()))
 				.thenReturn(false);
 

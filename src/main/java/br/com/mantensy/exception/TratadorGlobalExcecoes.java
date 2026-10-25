@@ -1,0 +1,329 @@
+package br.com.mantensy.exception;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+
+@RestControllerAdvice
+public class TratadorGlobalExcecoes {
+
+	@ExceptionHandler(AcessoNegadoException.class)
+	public ResponseEntity<RespostaErro> tratarAcessoNegado(AcessoNegadoException exception) {
+		HttpStatus status = HttpStatus.FORBIDDEN;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Acesso negado",
+				exception.getMessage(),
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
+	@ExceptionHandler({CredenciaisInvalidasException.class, UsuarioNaoAutenticadoException.class})
+	public ResponseEntity<RespostaErro> tratarNaoAutorizado(RuntimeException exception) {
+		HttpStatus status = HttpStatus.UNAUTHORIZED;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Não autorizado",
+				exception.getMessage(),
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
+	@ExceptionHandler(EmailJaCadastradoException.class)
+	public ResponseEntity<RespostaErro> tratarEmailJaCadastrado(EmailJaCadastradoException exception) {
+		HttpStatus status = HttpStatus.CONFLICT;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Conflito",
+				exception.getMessage(),
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
+	@ExceptionHandler(UsuarioNaoEncontradoException.class)
+	public ResponseEntity<RespostaErro> tratarUsuarioNaoEncontrado(UsuarioNaoEncontradoException exception) {
+		HttpStatus status = HttpStatus.NOT_FOUND;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Não encontrado",
+				exception.getMessage(),
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
+	@ExceptionHandler(CnpjJaCadastradoException.class)
+	public ResponseEntity<RespostaErro> tratarCnpjJaCadastrado(CnpjJaCadastradoException exception) {
+		HttpStatus status = HttpStatus.CONFLICT;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Conflito",
+				exception.getMessage(),
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
+	@ExceptionHandler(EmpresaJaCadastradaParaUsuarioException.class)
+	public ResponseEntity<RespostaErro> tratarEmpresaJaCadastradaParaUsuario(
+			EmpresaJaCadastradaParaUsuarioException exception) {
+		HttpStatus status = HttpStatus.CONFLICT;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Conflito",
+				exception.getMessage(),
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
+	@ExceptionHandler(UsuarioNaoEhEmpresaException.class)
+	public ResponseEntity<RespostaErro> tratarUsuarioNaoEhEmpresa(UsuarioNaoEhEmpresaException exception) {
+		HttpStatus status = HttpStatus.BAD_REQUEST;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Requisição inválida",
+				exception.getMessage(),
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
+	@ExceptionHandler(EmpresaNaoEncontradaException.class)
+	public ResponseEntity<RespostaErro> tratarEmpresaNaoEncontrada(EmpresaNaoEncontradaException exception) {
+		HttpStatus status = HttpStatus.NOT_FOUND;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Não encontrado",
+				exception.getMessage(),
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
+	@ExceptionHandler(PlacaJaCadastradaException.class)
+	public ResponseEntity<RespostaErro> tratarPlacaJaCadastrada(PlacaJaCadastradaException exception) {
+		HttpStatus status = HttpStatus.CONFLICT;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Conflito",
+				exception.getMessage(),
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
+	@ExceptionHandler(UsuarioNaoEhProprietarioException.class)
+	public ResponseEntity<RespostaErro> tratarUsuarioNaoEhProprietario(
+			UsuarioNaoEhProprietarioException exception) {
+		HttpStatus status = HttpStatus.BAD_REQUEST;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Requisição inválida",
+				exception.getMessage(),
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
+	@ExceptionHandler(VeiculoNaoEncontradoException.class)
+	public ResponseEntity<RespostaErro> tratarVeiculoNaoEncontrado(VeiculoNaoEncontradoException exception) {
+		HttpStatus status = HttpStatus.NOT_FOUND;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Não encontrado",
+				exception.getMessage(),
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
+	@ExceptionHandler(RegistroVeiculoNaoEncontradoException.class)
+	public ResponseEntity<RespostaErro> tratarRegistroVeiculoNaoEncontrado(
+			RegistroVeiculoNaoEncontradoException exception) {
+		HttpStatus status = HttpStatus.NOT_FOUND;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Não encontrado",
+				exception.getMessage(),
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
+	@ExceptionHandler({
+			RegistroJaProcessadoException.class,
+			RegistroEmpresaProprietarioAlteradoException.class,
+			RegistroDesatualizadoException.class
+	})
+	public ResponseEntity<RespostaErro> tratarConflitoRegistro(RuntimeException exception) {
+		HttpStatus status = HttpStatus.CONFLICT;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Conflito",
+				exception.getMessage(),
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
+	@ExceptionHandler(OrigemRegistroInvalidaException.class)
+	public ResponseEntity<RespostaErro> tratarOrigemRegistroInvalida(OrigemRegistroInvalidaException exception) {
+		HttpStatus status = HttpStatus.BAD_REQUEST;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Requisição inválida",
+				exception.getMessage(),
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
+	@ExceptionHandler(EmpresaNaoEncontradaParaUsuarioException.class)
+	public ResponseEntity<RespostaErro> tratarEmpresaNaoEncontradaParaUsuario(
+			EmpresaNaoEncontradaParaUsuarioException exception) {
+		HttpStatus status = HttpStatus.NOT_FOUND;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Não encontrado",
+				exception.getMessage(),
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
+	@ExceptionHandler(QuilometragemInvalidaException.class)
+	public ResponseEntity<RespostaErro> tratarQuilometragemInvalida(QuilometragemInvalidaException exception) {
+		HttpStatus status = HttpStatus.BAD_REQUEST;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Requisição inválida",
+				exception.getMessage(),
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
+	@ExceptionHandler(AlertaNaoEncontradoException.class)
+	public ResponseEntity<RespostaErro> tratarAlertaNaoEncontrado(AlertaNaoEncontradoException exception) {
+		HttpStatus status = HttpStatus.NOT_FOUND;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Não encontrado",
+				exception.getMessage(),
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
+	@ExceptionHandler(AlertaJaResolvidoException.class)
+	public ResponseEntity<RespostaErro> tratarAlertaJaResolvido(AlertaJaResolvidoException exception) {
+		HttpStatus status = HttpStatus.CONFLICT;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Conflito",
+				exception.getMessage(),
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
+	@ExceptionHandler({AlertaNaoPertenceAoVeiculoException.class, AlertaDuplicadoNoRegistroException.class})
+	public ResponseEntity<RespostaErro> tratarAlertaInvalido(RuntimeException exception) {
+		HttpStatus status = HttpStatus.BAD_REQUEST;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Requisição inválida",
+				exception.getMessage(),
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
+	@ExceptionHandler(TransferenciaNaoEncontradaException.class)
+	public ResponseEntity<RespostaErro> tratarTransferenciaNaoEncontrada(
+			TransferenciaNaoEncontradaException exception) {
+		HttpStatus status = HttpStatus.NOT_FOUND;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Não encontrado",
+				exception.getMessage(),
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
+	@ExceptionHandler({TransferenciaPendenteJaExisteException.class, TransferenciaNaoEstaPendenteException.class})
+	public ResponseEntity<RespostaErro> tratarConflitoTransferencia(RuntimeException exception) {
+		HttpStatus status = HttpStatus.CONFLICT;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Conflito",
+				exception.getMessage(),
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
+	@ExceptionHandler({TransferenciaParaMesmoUsuarioException.class, SenhaInvalidaException.class})
+	public ResponseEntity<RespostaErro> tratarTransferenciaInvalida(RuntimeException exception) {
+		HttpStatus status = HttpStatus.BAD_REQUEST;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Requisição inválida",
+				exception.getMessage(),
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
+	@ExceptionHandler({SenhaAtualInvalidaException.class, ConfirmacaoSenhaInvalidaException.class})
+	public ResponseEntity<RespostaErro> tratarAlteracaoSenhaInvalida(RuntimeException exception) {
+		HttpStatus status = HttpStatus.BAD_REQUEST;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Requisição inválida",
+				exception.getMessage(),
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
+	@ExceptionHandler(MethodArgumentNotValidException.class)
+	public ResponseEntity<RespostaErro> tratarValidacao(MethodArgumentNotValidException exception) {
+		Map<String, String> campos = new LinkedHashMap<>();
+		exception.getBindingResult().getFieldErrors().forEach(erro ->
+				campos.putIfAbsent(erro.getField(), erro.getDefaultMessage()));
+
+		HttpStatus status = HttpStatus.BAD_REQUEST;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Requisição inválida",
+				"Um ou mais campos estão inválidos",
+				campos);
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
+	@ExceptionHandler(MethodArgumentTypeMismatchException.class)
+	public ResponseEntity<RespostaErro> tratarParametroInvalido(
+			MethodArgumentTypeMismatchException exception) {
+		HttpStatus status = HttpStatus.BAD_REQUEST;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Requisição inválida",
+				"O parâmetro '" + exception.getName() + "' possui um valor inválido.",
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+}

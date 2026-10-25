@@ -1,0 +1,53 @@
+package br.com.mantensy.dto;
+
+import jakarta.validation.constraints.NotBlank;
+import org.hibernate.validator.constraints.br.CNPJ;
+
+public class EmpresaCadastroRequest {
+
+	@NotBlank(message = "A razão social é obrigatória")
+	private String razaoSocial;
+
+	private String nomeFantasia;
+
+	@NotBlank(message = "O CNPJ é obrigatório")
+	@CNPJ(message = "CNPJ inválido")
+	private String cnpj;
+
+	private String telefone;
+
+	public EmpresaCadastroRequest() {
+	}
+
+	public String getRazaoSocial() {
+		return razaoSocial;
+	}
+
+	public void setRazaoSocial(String razaoSocial) {
+		this.razaoSocial = razaoSocial;
+	}
+
+	public String getNomeFantasia() {
+		return nomeFantasia;
+	}
+
+	public void setNomeFantasia(String nomeFantasia) {
+		this.nomeFantasia = nomeFantasia;
+	}
+
+	public String getCnpj() {
+		return cnpj;
+	}
+
+	public void setCnpj(String cnpj) {
+		this.cnpj = cnpj;
+	}
+
+	public String getTelefone() {
+		return telefone;
+	}
+
+	public void setTelefone(String telefone) {
+		this.telefone = telefone;
+	}
+}

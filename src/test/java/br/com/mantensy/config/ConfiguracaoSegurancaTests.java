@@ -1,0 +1,406 @@
+package br.com.mantensy.config;
+
+import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.oauth2.jwt.BadJwtException;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import br.com.mantensy.controller.AlertaController;
+import br.com.mantensy.controller.AuthController;
+import br.com.mantensy.controller.EmpresaController;
+import br.com.mantensy.controller.HealthController;
+import br.com.mantensy.controller.RegistroVeiculoController;
+import br.com.mantensy.controller.TransferenciaVeiculoController;
+import br.com.mantensy.controller.UsuarioController;
+import br.com.mantensy.controller.VeiculoController;
+import br.com.mantensy.dto.LoginResponse;
+import br.com.mantensy.dto.UsuarioAutenticadoResponse;
+import br.com.mantensy.enums.TipoUsuario;
+import br.com.mantensy.exception.RegistroDesatualizadoException;
+import br.com.mantensy.exception.SenhaAtualInvalidaException;
+import br.com.mantensy.service.AlertaService;
+import br.com.mantensy.service.AuthService;
+import br.com.mantensy.service.EmpresaService;
+import br.com.mantensy.service.RegistroQuilometragemService;
+import br.com.mantensy.service.RegistroVeiculoService;
+import br.com.mantensy.service.TransferenciaVeiculoService;
+import br.com.mantensy.service.UsuarioService;
+import br.com.mantensy.service.VeiculoService;
+
+@WebMvcTest(controllers = {
+		AuthController.class,
+		HealthController.class,
+		UsuarioController.class,
+		EmpresaController.class,
+		VeiculoController.class,
+		RegistroVeiculoController.class,
+		TransferenciaVeiculoController.class,
+		AlertaController.class
+})
+@Import({
+		ConfiguracaoSeguranca.class,
+		RespostaAutenticacaoEntryPoint.class,
+		RespostaAcessoNegadoHandler.class
+})
+class ConfiguracaoSegurancaTests {
+
+	@Autowired
+	private MockMvc mockMvc;
+
+	@MockitoBean
+	private AuthService authService;
+
+	@MockitoBean
+	private UsuarioService usuarioService;
+
+	@MockitoBean
+	private EmpresaService empresaService;
+
+	@MockitoBean
+	private VeiculoService veiculoService;
+
+	@MockitoBean
+	private RegistroQuilometragemService registroQuilometragemService;
+
+	@MockitoBean
+	private RegistroVeiculoService registroVeiculoService;
+
+	@MockitoBean
+	private TransferenciaVeiculoService transferenciaVeiculoService;
+
+	@MockitoBean
+	private AlertaService alertaService;
+
+	@MockitoBean
+	private JwtDecoder jwtDecoder;
+
+	@Test
+	void deveManterHealthPublico() throws Exception {
+		mockMvc.perform(get("/api/health"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("OK"));
+	}
+
+	@Test
+	void devePermitirCadastroDeUsuarioSemToken() throws Exception {
+		mockMvc.perform(post("/api/usuarios")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{
+						  "nome": "Usuário Teste",
+						  "email": " Usuario@Email.COM ",
+						  "senha": "senha-segura",
+						  "tipoUsuario": "PROPRIETARIO"
+						}
+						"""))
+				.andExpect(status().isCreated());
+	}
+
+	@Test
+	void devePermitirLoginSemToken() throws Exception {
+		UsuarioAutenticadoResponse usuario = new UsuarioAutenticadoResponse(
+				1L,
+				"Usuário Teste",
+				"usuario@email.com",
+				TipoUsuario.PROPRIETARIO);
+		when(authService.autenticar(org.mockito.ArgumentMatchers.any()))
+				.thenReturn(new LoginResponse("token", "Bearer", 28800L, usuario));
+
+		mockMvc.perform(post("/api/auth/login")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{
+						  "email": " Usuario@Email.COM ",
+						  "senha": "senha-segura"
+						}
+						"""))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.tipoToken").value("Bearer"));
+	}
+
+	@Test
+	void deveExigirTokenNasDemaisRotasDaApiERetornarJson() throws Exception {
+		mockMvc.perform(get("/api/usuarios/1"))
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.status").value(401))
+				.andExpect(jsonPath("$.erro").value("Não autorizado"))
+				.andExpect(jsonPath("$.mensagem").value("Token ausente, inválido ou expirado."));
+	}
+
+	@Test
+	void deveRetornarJsonParaBearerTokenInvalido() throws Exception {
+		when(jwtDecoder.decode("token-invalido"))
+				.thenThrow(new BadJwtException("Token inválido"));
+
+		mockMvc.perform(get("/api/auth/me")
+				.header("Authorization", "Bearer token-invalido"))
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.status").value(401))
+				.andExpect(jsonPath("$.mensagem").value("Token ausente, inválido ou expirado."));
+	}
+
+	@Test
+	void devePermitirMeComJwtAutenticado() throws Exception {
+		UsuarioAutenticadoResponse usuario = new UsuarioAutenticadoResponse(
+				1L,
+				"Usuário Teste",
+				"usuario@email.com",
+				TipoUsuario.PROPRIETARIO);
+		when(authService.buscarUsuarioAutenticado()).thenReturn(usuario);
+
+		mockMvc.perform(get("/api/auth/me").with(jwt().jwt(token -> token.subject("1"))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value(1))
+				.andExpect(jsonPath("$.email").value("usuario@email.com"))
+				.andExpect(jsonPath("$.tipoUsuario").value("PROPRIETARIO"));
+	}
+
+	@Test
+	void devePermitirGestaoDaPropriaContaComJwt() throws Exception {
+		mockMvc.perform(patch("/api/usuarios/me")
+				.with(jwtProprietario())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{
+						  "nome": "Novo Nome"
+						}
+						"""))
+				.andExpect(status().isOk());
+
+		mockMvc.perform(patch("/api/usuarios/me/email")
+				.with(jwtProprietario())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{
+						  "novoEmail": " Novo@Email.COM ",
+						  "senhaAtual": "senha-atual"
+						}
+						"""))
+				.andExpect(status().isOk());
+
+		mockMvc.perform(patch("/api/usuarios/me/senha")
+				.with(jwtProprietario())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{
+						  "senhaAtual": "senha-atual",
+						  "novaSenha": "nova-senha",
+						  "confirmacaoNovaSenha": "nova-senha"
+						}
+						"""))
+				.andExpect(status().isNoContent());
+	}
+
+	@Test
+	void deveValidarNovaSenhaETratarSenhaAtualInvalida() throws Exception {
+		mockMvc.perform(patch("/api/usuarios/me/senha")
+				.with(jwtProprietario())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{
+						  "senhaAtual": "senha-atual",
+						  "novaSenha": "12345",
+						  "confirmacaoNovaSenha": "12345"
+						}
+						"""))
+				.andExpect(status().isBadRequest());
+
+		when(usuarioService.alterarEmail(org.mockito.ArgumentMatchers.any()))
+				.thenThrow(new SenhaAtualInvalidaException());
+		mockMvc.perform(patch("/api/usuarios/me/email")
+				.with(jwtProprietario())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{
+						  "novoEmail": "novo@email.com",
+						  "senhaAtual": "incorreta"
+						}
+						"""))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.mensagem").value("Senha atual inválida."));
+	}
+
+	@Test
+	void devePermitirEmpresaAtualizarSomenteSuaPropriaEmpresa() throws Exception {
+		mockMvc.perform(patch("/api/empresas/me")
+				.with(jwtEmpresa())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{
+						  "razaoSocial": "Nova Razão Social Ltda",
+						  "nomeFantasia": "Novo Nome",
+						  "telefone": "54999999999"
+						}
+						"""))
+				.andExpect(status().isOk());
+
+		mockMvc.perform(patch("/api/empresas/me")
+				.with(jwtProprietario())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{
+						  "razaoSocial": "Outra Empresa"
+						}
+						"""))
+				.andExpect(status().isForbidden());
+	}
+
+	@Test
+	void deveDisponibilizarRotasBaseadasNoUsuarioAutenticado() throws Exception {
+		mockMvc.perform(get("/api/veiculos/meus").with(jwtProprietario()))
+				.andExpect(status().isOk());
+
+		mockMvc.perform(get("/api/transferencias/pendentes/recebidas").with(jwtProprietario()))
+				.andExpect(status().isOk());
+
+		mockMvc.perform(get("/api/alertas/meus").with(jwtProprietario()))
+				.andExpect(status().isOk());
+
+		mockMvc.perform(get("/api/registros/pendentes/meus").with(jwtProprietario()))
+				.andExpect(status().isOk());
+
+		mockMvc.perform(patch("/api/registros/15/aprovar").with(jwtProprietario()))
+				.andExpect(status().isOk());
+
+		mockMvc.perform(patch("/api/registros/15/recusar").with(jwtProprietario()))
+				.andExpect(status().isOk());
+
+		mockMvc.perform(patch("/api/transferencias/15/aceitar").with(jwtProprietario()))
+				.andExpect(status().isOk());
+	}
+
+	@Test
+	void deveRestringirDecisaoDeRegistroEmpresarialAoProprietario() throws Exception {
+		mockMvc.perform(get("/api/registros/pendentes/meus").with(jwtEmpresa()))
+				.andExpect(status().isForbidden());
+
+		mockMvc.perform(patch("/api/registros/15/aprovar").with(jwtEmpresa()))
+				.andExpect(status().isForbidden());
+
+		mockMvc.perform(patch("/api/registros/15/recusar").with(jwtEmpresa()))
+				.andExpect(status().isForbidden());
+	}
+
+	@Test
+	void deveRetornarConflitoQuandoRegistroNaoPodeMaisSerAprovado() throws Exception {
+		when(registroVeiculoService.aprovar(15L)).thenThrow(new RegistroDesatualizadoException());
+
+		mockMvc.perform(patch("/api/registros/15/aprovar").with(jwtProprietario()))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.status").value(409))
+				.andExpect(jsonPath("$.erro").value("Conflito"));
+	}
+
+	@Test
+	void deveRemoverRotasQueRecebiamIdDoProprioUsuario() throws Exception {
+		mockMvc.perform(get("/api/veiculos/por-usuario/1").with(jwtProprietario()))
+				.andExpect(status().isNotFound());
+
+		mockMvc.perform(get("/api/transferencias/pendentes/por-destinatario/1").with(jwtProprietario()))
+				.andExpect(status().isNotFound());
+
+		mockMvc.perform(get("/api/alertas/por-proprietario/1").with(jwtProprietario()))
+				.andExpect(status().isNotFound());
+	}
+
+	@Test
+	void deveImpedirEmpresaDeCadastrarVeiculo() throws Exception {
+		mockMvc.perform(post("/api/veiculos")
+				.with(jwtEmpresa())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{
+						  "placa": "ABC1D23",
+						  "marca": "Honda",
+						  "modelo": "Civic",
+						  "ano": 2022,
+						  "quilometragemAtual": 10000
+						}
+						"""))
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.mensagem")
+						.value("Você não possui permissão para acessar este recurso."));
+	}
+
+	@Test
+	void deveImpedirProprietarioDeCadastrarEmpresa() throws Exception {
+		mockMvc.perform(post("/api/empresas")
+				.with(jwtProprietario())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{
+						  "razaoSocial": "Mantensy Serviços Ltda",
+						  "nomeFantasia": "Mantensy",
+						  "cnpj": "11.222.333/0001-81"
+						}
+						"""))
+				.andExpect(status().isForbidden());
+	}
+
+	@Test
+	void deveRestringirHistoricoCompletoDoVeiculoAoProprietario() throws Exception {
+		mockMvc.perform(get("/api/registros/por-veiculo/10").with(jwtEmpresa()))
+				.andExpect(status().isForbidden());
+	}
+
+	@Test
+	void devePermitirEmpresaConsultarSomenteSeusRegistrosEnviados() throws Exception {
+		mockMvc.perform(get("/api/registros/enviados/minha-empresa").with(jwtEmpresa()))
+				.andExpect(status().isOk());
+
+		mockMvc.perform(get("/api/registros/enviados/minha-empresa")
+				.param("status", "APROVADO")
+				.with(jwtEmpresa()))
+				.andExpect(status().isOk());
+
+		mockMvc.perform(get("/api/registros/enviados/minha-empresa").with(jwtProprietario()))
+				.andExpect(status().isForbidden());
+	}
+
+	@Test
+	void deveRejeitarStatusDeRegistroInvalido() throws Exception {
+		mockMvc.perform(get("/api/registros/enviados/minha-empresa")
+				.param("status", "DESCONHECIDO")
+				.with(jwtEmpresa()))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.status").value(400))
+				.andExpect(jsonPath("$.mensagem")
+						.value("O parâmetro 'status' possui um valor inválido."));
+	}
+
+	@Test
+	void deveRemoverConsultasArbitrariasDeUsuarioEEmpresa() throws Exception {
+		mockMvc.perform(get("/api/usuarios/1").with(jwtProprietario()))
+				.andExpect(status().isNotFound());
+
+		mockMvc.perform(get("/api/empresas/1").with(jwtEmpresa()))
+				.andExpect(status().isNotFound());
+
+		mockMvc.perform(get("/api/empresas/me").with(jwtEmpresa()))
+				.andExpect(status().isOk());
+	}
+
+	private org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor
+			jwtProprietario() {
+		return jwt().authorities(new SimpleGrantedAuthority("ROLE_PROPRIETARIO"));
+	}
+
+	private org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor
+			jwtEmpresa() {
+		return jwt().authorities(new SimpleGrantedAuthority("ROLE_EMPRESA"));
+	}
+}

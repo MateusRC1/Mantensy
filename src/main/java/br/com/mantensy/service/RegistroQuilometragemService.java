@@ -43,7 +43,7 @@ public class RegistroQuilometragemService {
 	public RegistroQuilometragemResponse atualizarManualmente(
 			Long veiculoId,
 			AtualizacaoQuilometragemRequest request) {
-		Veiculo veiculo = buscarVeiculo(veiculoId);
+		Veiculo veiculo = buscarVeiculoParaAtualizacao(veiculoId);
 		Usuario proprietario = usuarioAutenticadoService.getUsuario();
 
 		autorizacaoVeiculoService.validarProprietarioAtual(veiculoId, proprietario);
@@ -124,6 +124,11 @@ public class RegistroQuilometragemService {
 
 	private Veiculo buscarVeiculo(Long veiculoId) {
 		return veiculoRepository.findById(veiculoId)
+				.orElseThrow(() -> new VeiculoNaoEncontradoException(veiculoId));
+	}
+
+	private Veiculo buscarVeiculoParaAtualizacao(Long veiculoId) {
+		return veiculoRepository.findByIdParaAtualizacao(veiculoId)
 				.orElseThrow(() -> new VeiculoNaoEncontradoException(veiculoId));
 	}
 

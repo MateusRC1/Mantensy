@@ -26,9 +26,10 @@ public class ItemRegistro {
 	@Column(name = "nome_item", nullable = false)
 	private String nomeItem;
 
+	@Column(nullable = false)
 	private Double quantidade;
 
-	@Column(name = "valor_unitario")
+	@Column(name = "valor_unitario", nullable = false)
 	private Double valorUnitario;
 
 	@Column(name = "intervalo_km")

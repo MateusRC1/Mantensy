@@ -1,8 +1,11 @@
 package br.com.mantensy.repository;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import br.com.mantensy.entity.TransferenciaVeiculo;
 import br.com.mantensy.enums.StatusTransferencia;
@@ -10,6 +13,9 @@ import br.com.mantensy.enums.StatusTransferencia;
 public interface TransferenciaVeiculoRepository extends JpaRepository<TransferenciaVeiculo, Long> {
 
 	boolean existsByVeiculoIdAndStatus(Long veiculoId, StatusTransferencia status);
+
+	@Query("select t.veiculo.id from TransferenciaVeiculo t where t.id = :id")
+	Optional<Long> findVeiculoIdById(@Param("id") Long id);
 
 	List<TransferenciaVeiculo> findByDestinatarioIdAndStatusOrderByDataSolicitacaoDesc(
 			Long destinatarioId,

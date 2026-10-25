@@ -58,20 +58,20 @@ public class TransferenciaVeiculoService {
 
 	@Transactional
 	public TransferenciaVeiculoResponse solicitar(TransferenciaVeiculoRequest request) {
-		Veiculo veiculo = veiculoRepository.findById(request.getVeiculoId())
-				.orElseThrow(() -> new VeiculoNaoEncontradoException(request.getVeiculoId()));
+		Veiculo veiculo = buscarVeiculoParaAtualizacao(request.getVeiculoId());
 		Usuario solicitante = usuarioAutenticadoService.getUsuario();
-		String emailDestinatario = NormalizadorEmail.normalizar(request.getEmailDestinatario());
-		Usuario destinatario = usuarioRepository.findByEmail(emailDestinatario)
-				.orElseThrow(() -> new UsuarioNaoEncontradoException(emailDestinatario));
 
 		if (!passwordEncoder.matches(request.getSenhaSolicitante(), solicitante.getSenhaHash())) {
 			throw new SenhaInvalidaException();
 		}
 
 		validarTipoProprietario(solicitante);
-		validarTipoProprietario(destinatario);
 		autorizacaoVeiculoService.validarProprietarioAtual(veiculo.getId(), solicitante);
+
+		String emailDestinatario = NormalizadorEmail.normalizar(request.getEmailDestinatario());
+		Usuario destinatario = usuarioRepository.findByEmail(emailDestinatario)
+				.orElseThrow(() -> new UsuarioNaoEncontradoException(emailDestinatario));
+		validarTipoProprietario(destinatario);
 
 		if (solicitante.getId().equals(destinatario.getId())) {
 			throw new TransferenciaParaMesmoUsuarioException();
@@ -96,7 +96,7 @@ public class TransferenciaVeiculoService {
 
 	@Transactional
 	public TransferenciaVeiculoResponse aceitar(Long transferenciaId) {
-		TransferenciaVeiculo transferencia = buscarTransferenciaPendente(transferenciaId);
+		TransferenciaVeiculo transferencia = buscarTransferenciaPendenteAposBloquearVeiculo(transferenciaId);
 		Usuario usuarioAutenticado = usuarioAutenticadoService.getUsuario();
 		validarUsuarioExecutor(
 				usuarioAutenticado.getId(),
@@ -130,7 +130,7 @@ public class TransferenciaVeiculoService {
 
 	@Transactional
 	public TransferenciaVeiculoResponse recusar(Long transferenciaId) {
-		TransferenciaVeiculo transferencia = buscarTransferenciaPendente(transferenciaId);
+		TransferenciaVeiculo transferencia = buscarTransferenciaPendenteAposBloquearVeiculo(transferenciaId);
 		Usuario usuarioAutenticado = usuarioAutenticadoService.getUsuario();
 		validarUsuarioExecutor(
 				usuarioAutenticado.getId(),
@@ -141,7 +141,7 @@ public class TransferenciaVeiculoService {
 
 	@Transactional
 	public TransferenciaVeiculoResponse cancelar(Long transferenciaId) {
-		TransferenciaVeiculo transferencia = buscarTransferenciaPendente(transferenciaId);
+		TransferenciaVeiculo transferencia = buscarTransferenciaPendenteAposBloquearVeiculo(transferenciaId);
 		Usuario usuarioAutenticado = usuarioAutenticadoService.getUsuario();
 		validarUsuarioExecutor(
 				usuarioAutenticado.getId(),
@@ -171,6 +171,18 @@ public class TransferenciaVeiculoService {
 		}
 
 		return transferencia;
+	}
+
+	private TransferenciaVeiculo buscarTransferenciaPendenteAposBloquearVeiculo(Long transferenciaId) {
+		Long veiculoId = transferenciaVeiculoRepository.findVeiculoIdById(transferenciaId)
+				.orElseThrow(() -> new TransferenciaNaoEncontradaException(transferenciaId));
+		buscarVeiculoParaAtualizacao(veiculoId);
+		return buscarTransferenciaPendente(transferenciaId);
+	}
+
+	private Veiculo buscarVeiculoParaAtualizacao(Long veiculoId) {
+		return veiculoRepository.findByIdParaAtualizacao(veiculoId)
+				.orElseThrow(() -> new VeiculoNaoEncontradoException(veiculoId));
 	}
 
 	private void validarTipoProprietario(Usuario usuario) {

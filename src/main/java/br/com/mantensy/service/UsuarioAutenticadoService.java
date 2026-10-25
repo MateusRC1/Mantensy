@@ -39,7 +39,11 @@ public class UsuarioAutenticadoService {
 
 	public Usuario getUsuario() {
 		Long usuarioId = getUsuarioId();
-		return usuarioRepository.findById(usuarioId)
+		Usuario usuario = usuarioRepository.findById(usuarioId)
 				.orElseThrow(() -> new UsuarioNaoEncontradoException(usuarioId));
+		if (!Boolean.TRUE.equals(usuario.getAtivo())) {
+			throw new UsuarioNaoAutenticadoException();
+		}
+		return usuario;
 	}
 }

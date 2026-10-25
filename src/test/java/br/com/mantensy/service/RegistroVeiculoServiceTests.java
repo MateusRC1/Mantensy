@@ -22,6 +22,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -223,6 +224,10 @@ class RegistroVeiculoServiceTests {
 
 		assertEquals(StatusRegistroVeiculo.APROVADO, response.getStatus());
 		assertNotNull(response.getDataRespostaProprietario());
+		InOrder ordem = org.mockito.Mockito.inOrder(registroVeiculoRepository, veiculoRepository);
+		ordem.verify(registroVeiculoRepository).findVeiculoIdById(registro.getId());
+		ordem.verify(veiculoRepository).findByIdParaAtualizacao(veiculo.getId());
+		ordem.verify(registroVeiculoRepository).findById(registro.getId());
 		verify(alertaService, atLeastOnce()).validarAlertaAtivoDoVeiculo(alerta, veiculo);
 		verify(registroQuilometragemService).atualizarPorRegistro(
 				veiculo, registro.getQuilometragem(), registro.getTipo());
@@ -308,8 +313,12 @@ class RegistroVeiculoServiceTests {
 		RegistroVeiculo registro = criarRegistroEmpresarial(
 				20L,
 				criarVeiculo(10L, 50000),
-				criarUsuario(1L, TipoUsuario.PROPRIETARIO));
+					criarUsuario(1L, TipoUsuario.PROPRIETARIO));
 		registro.setStatus(StatusRegistroVeiculo.APROVADO);
+		when(registroVeiculoRepository.findVeiculoIdById(registro.getId()))
+				.thenReturn(Optional.of(registro.getVeiculo().getId()));
+		when(veiculoRepository.findByIdParaAtualizacao(registro.getVeiculo().getId()))
+				.thenReturn(Optional.of(registro.getVeiculo()));
 		when(registroVeiculoRepository.findById(registro.getId())).thenReturn(Optional.of(registro));
 
 		assertThrows(RegistroJaProcessadoException.class,
@@ -325,7 +334,10 @@ class RegistroVeiculoServiceTests {
 		Usuario proprietario = criarUsuario(1L, TipoUsuario.PROPRIETARIO);
 		RegistroVeiculo aprovado = criarRegistroEmpresarial(20L, veiculo, proprietario);
 		aprovado.setStatus(StatusRegistroVeiculo.APROVADO);
-		prepararCadastro(veiculo, proprietario);
+		when(veiculoRepository.findById(veiculo.getId())).thenReturn(Optional.of(veiculo));
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(proprietario);
+		when(propriedadeVeiculoRepository.findByVeiculoIdAndDataFimIsNull(veiculo.getId()))
+				.thenReturn(Optional.of(criarPropriedade(proprietario, veiculo)));
 		when(registroVeiculoRepository.findByVeiculoIdAndStatusOrderByDataDesc(
 				veiculo.getId(), StatusRegistroVeiculo.APROVADO)).thenReturn(List.of(aprovado));
 		when(itemRegistroRepository.findByRegistroId(aprovado.getId())).thenReturn(List.of());
@@ -434,7 +446,7 @@ class RegistroVeiculoServiceTests {
 		Veiculo veiculo = criarVeiculo(10L, 50000);
 		Usuario registrador = criarUsuario(1L, TipoUsuario.PROPRIETARIO);
 		Usuario proprietarioAtual = criarUsuario(3L, TipoUsuario.PROPRIETARIO);
-		when(veiculoRepository.findById(veiculo.getId())).thenReturn(Optional.of(veiculo));
+		when(veiculoRepository.findByIdParaAtualizacao(veiculo.getId())).thenReturn(Optional.of(veiculo));
 		when(usuarioAutenticadoService.getUsuario()).thenReturn(registrador);
 		when(propriedadeVeiculoRepository.findByVeiculoIdAndDataFimIsNull(veiculo.getId()))
 				.thenReturn(Optional.of(criarPropriedade(proprietarioAtual, veiculo)));
@@ -458,13 +470,17 @@ class RegistroVeiculoServiceTests {
 	}
 
 	private void prepararCadastro(Veiculo veiculo, Usuario proprietario) {
-		when(veiculoRepository.findById(veiculo.getId())).thenReturn(Optional.of(veiculo));
+		when(veiculoRepository.findByIdParaAtualizacao(veiculo.getId())).thenReturn(Optional.of(veiculo));
 		when(usuarioAutenticadoService.getUsuario()).thenReturn(proprietario);
 		when(propriedadeVeiculoRepository.findByVeiculoIdAndDataFimIsNull(veiculo.getId()))
 				.thenReturn(Optional.of(criarPropriedade(proprietario, veiculo)));
 	}
 
 	private void prepararDecisao(RegistroVeiculo registro, Usuario proprietarioAtual) {
+		when(registroVeiculoRepository.findVeiculoIdById(registro.getId()))
+				.thenReturn(Optional.of(registro.getVeiculo().getId()));
+		when(veiculoRepository.findByIdParaAtualizacao(registro.getVeiculo().getId()))
+				.thenReturn(Optional.of(registro.getVeiculo()));
 		when(registroVeiculoRepository.findById(registro.getId())).thenReturn(Optional.of(registro));
 		when(usuarioAutenticadoService.getUsuario()).thenReturn(proprietarioAtual);
 		when(propriedadeVeiculoRepository.findByVeiculoIdAndDataFimIsNull(registro.getVeiculo().getId()))

@@ -79,8 +79,10 @@ public class RegistroVeiculoService {
 
 	@Transactional
 	public RegistroVeiculoResponse cadastrar(RegistroVeiculoCadastroRequest request) {
-		Veiculo veiculo = buscarVeiculo(request.getVeiculoId());
 		Usuario usuarioRegistrador = usuarioAutenticadoService.getUsuario();
+		Veiculo veiculo = usuarioRegistrador.getTipoUsuario() == TipoUsuario.PROPRIETARIO
+				? buscarVeiculoParaAtualizacao(request.getVeiculoId())
+				: buscarVeiculo(request.getVeiculoId());
 		IdentificacaoRegistro identificacao = identificarUsuarioRegistrador(usuarioRegistrador, veiculo);
 
 		registroQuilometragemService.validarQuilometragem(veiculo, request.getQuilometragem());
@@ -102,8 +104,10 @@ public class RegistroVeiculoService {
 
 	@Transactional
 	public RegistroVeiculoResponse aprovar(Long id) {
+		Veiculo veiculo = bloquearVeiculoDoRegistro(id);
 		RegistroVeiculo registro = buscarRegistro(id);
 		validarRegistroEmpresarialPendente(registro);
+		registro.setVeiculo(veiculo);
 
 		Usuario proprietario = usuarioAutenticadoService.getUsuario();
 		autorizacaoVeiculoService.validarProprietarioAtual(registro.getVeiculo().getId(), proprietario);
@@ -134,8 +138,10 @@ public class RegistroVeiculoService {
 
 	@Transactional
 	public RegistroVeiculoResponse recusar(Long id) {
+		Veiculo veiculo = bloquearVeiculoDoRegistro(id);
 		RegistroVeiculo registro = buscarRegistro(id);
 		validarRegistroEmpresarialPendente(registro);
+		registro.setVeiculo(veiculo);
 
 		Usuario proprietario = usuarioAutenticadoService.getUsuario();
 		autorizacaoVeiculoService.validarProprietarioAtual(registro.getVeiculo().getId(), proprietario);
@@ -370,6 +376,17 @@ public class RegistroVeiculoService {
 	private Veiculo buscarVeiculo(Long veiculoId) {
 		return veiculoRepository.findById(veiculoId)
 				.orElseThrow(() -> new VeiculoNaoEncontradoException(veiculoId));
+	}
+
+	private Veiculo buscarVeiculoParaAtualizacao(Long veiculoId) {
+		return veiculoRepository.findByIdParaAtualizacao(veiculoId)
+				.orElseThrow(() -> new VeiculoNaoEncontradoException(veiculoId));
+	}
+
+	private Veiculo bloquearVeiculoDoRegistro(Long registroId) {
+		Long veiculoId = registroVeiculoRepository.findVeiculoIdById(registroId)
+				.orElseThrow(() -> new RegistroVeiculoNaoEncontradoException(registroId));
+		return buscarVeiculoParaAtualizacao(veiculoId);
 	}
 
 	private RegistroVeiculo buscarRegistro(Long id) {

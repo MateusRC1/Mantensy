@@ -3,8 +3,10 @@ package br.com.mantensy.exception;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -12,6 +14,30 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 
 @RestControllerAdvice
 public class TratadorGlobalExcecoes {
+
+	@ExceptionHandler(HttpMessageNotReadableException.class)
+	public ResponseEntity<RespostaErro> tratarCorpoInvalido(HttpMessageNotReadableException exception) {
+		HttpStatus status = HttpStatus.BAD_REQUEST;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Requisição inválida",
+				"Corpo da requisição inválido.",
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
+	@ExceptionHandler(DataIntegrityViolationException.class)
+	public ResponseEntity<RespostaErro> tratarConflitoDeIntegridade(DataIntegrityViolationException exception) {
+		HttpStatus status = HttpStatus.CONFLICT;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Conflito",
+				"Não foi possível concluir a operação devido a um conflito nos dados.",
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
 
 	@ExceptionHandler(AcessoNegadoException.class)
 	public ResponseEntity<RespostaErro> tratarAcessoNegado(AcessoNegadoException exception) {
@@ -92,18 +118,6 @@ public class TratadorGlobalExcecoes {
 		RespostaErro resposta = new RespostaErro(
 				status.value(),
 				"Requisição inválida",
-				exception.getMessage(),
-				Map.of());
-
-		return ResponseEntity.status(status).body(resposta);
-	}
-
-	@ExceptionHandler(EmpresaNaoEncontradaException.class)
-	public ResponseEntity<RespostaErro> tratarEmpresaNaoEncontrada(EmpresaNaoEncontradaException exception) {
-		HttpStatus status = HttpStatus.NOT_FOUND;
-		RespostaErro resposta = new RespostaErro(
-				status.value(),
-				"Não encontrado",
 				exception.getMessage(),
 				Map.of());
 

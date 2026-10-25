@@ -37,6 +37,7 @@ class UsuarioAutenticadoServiceTests {
 	void deveObterUsuarioPeloSubjectDoJwt() {
 		Usuario usuario = new Usuario();
 		usuario.setId(15L);
+		usuario.setAtivo(true);
 		when(usuarioRepository.findById(15L)).thenReturn(Optional.of(usuario));
 		SecurityContextHolder.getContext().setAuthentication(criarAutenticacao("15"));
 		UsuarioAutenticadoService service = new UsuarioAutenticadoService(usuarioRepository);
@@ -53,6 +54,18 @@ class UsuarioAutenticadoServiceTests {
 
 		SecurityContextHolder.getContext().setAuthentication(criarAutenticacao("id-invalido"));
 		assertThrows(UsuarioNaoAutenticadoException.class, service::getUsuarioId);
+	}
+
+	@Test
+	void deveRejeitarUsuarioInativoMesmoComJwtValido() {
+		Usuario usuario = new Usuario();
+		usuario.setId(15L);
+		usuario.setAtivo(false);
+		when(usuarioRepository.findById(15L)).thenReturn(Optional.of(usuario));
+		SecurityContextHolder.getContext().setAuthentication(criarAutenticacao("15"));
+		UsuarioAutenticadoService service = new UsuarioAutenticadoService(usuarioRepository);
+
+		assertThrows(UsuarioNaoAutenticadoException.class, service::getUsuario);
 	}
 
 	private JwtAuthenticationToken criarAutenticacao(String subject) {

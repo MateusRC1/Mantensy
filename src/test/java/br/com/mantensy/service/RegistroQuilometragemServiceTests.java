@@ -79,6 +79,7 @@ class RegistroQuilometragemServiceTests {
 		assertEquals(51000, response.getQuilometragem());
 		assertEquals(OrigemQuilometragem.ATUALIZACAO_MANUAL, response.getOrigem());
 		assertNotNull(response.getDataRegistro());
+		verify(veiculoRepository).findByIdParaAtualizacao(veiculo.getId());
 		verify(veiculoRepository).save(veiculo);
 		verify(alertaService).processarAlertasDoVeiculo(veiculo.getId());
 	}
@@ -127,7 +128,7 @@ class RegistroQuilometragemServiceTests {
 		propriedade.setVeiculo(veiculo);
 		propriedade.setUsuario(proprietarioAtual);
 		AtualizacaoQuilometragemRequest request = criarRequest(51000);
-		when(veiculoRepository.findById(veiculo.getId())).thenReturn(Optional.of(veiculo));
+		when(veiculoRepository.findByIdParaAtualizacao(veiculo.getId())).thenReturn(Optional.of(veiculo));
 		when(usuarioAutenticadoService.getUsuario()).thenReturn(usuarioAutenticado);
 		when(propriedadeVeiculoRepository.findByVeiculoIdAndDataFimIsNull(veiculo.getId()))
 				.thenReturn(Optional.of(propriedade));
@@ -178,7 +179,7 @@ class RegistroQuilometragemServiceTests {
 		propriedade.setVeiculo(veiculo);
 		propriedade.setUsuario(proprietario);
 
-		when(veiculoRepository.findById(veiculo.getId())).thenReturn(Optional.of(veiculo));
+		when(veiculoRepository.findByIdParaAtualizacao(veiculo.getId())).thenReturn(Optional.of(veiculo));
 		when(usuarioAutenticadoService.getUsuario()).thenReturn(proprietario);
 		when(propriedadeVeiculoRepository.findByVeiculoIdAndDataFimIsNull(veiculo.getId()))
 				.thenReturn(Optional.of(propriedade));

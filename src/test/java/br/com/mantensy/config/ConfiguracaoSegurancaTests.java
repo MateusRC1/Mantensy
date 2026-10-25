@@ -3,6 +3,7 @@ package br.com.mantensy.config;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -12,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.BadJwtException;
@@ -130,6 +132,55 @@ class ConfiguracaoSegurancaTests {
 						"""))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.tipoToken").value("Bearer"));
+	}
+
+	@Test
+	void deveRetornarRespostaPadraoParaJsonInvalido() throws Exception {
+		mockMvc.perform(post("/api/auth/login")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"email\": \"usuario@email.com\", \"senha\":"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.status").value(400))
+				.andExpect(jsonPath("$.mensagem").value("Corpo da requisição inválido."));
+	}
+
+	@Test
+	void deveRetornarConflitoGenericoParaViolacaoDeIntegridade() throws Exception {
+		when(veiculoService.cadastrar(org.mockito.ArgumentMatchers.any()))
+				.thenThrow(new DataIntegrityViolationException("detalhe interno"));
+
+		mockMvc.perform(post("/api/veiculos")
+				.with(jwtProprietario())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{
+						  "placa": "ABC1D23",
+						  "marca": "Honda",
+						  "modelo": "Civic",
+						  "ano": 2022,
+						  "quilometragemAtual": 10000
+						}
+						"""))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.status").value(409))
+				.andExpect(jsonPath("$.mensagem")
+						.value("Não foi possível concluir a operação devido a um conflito nos dados."));
+	}
+
+	@Test
+	void devePermitirCorsSomenteParaOrigemConfigurada() throws Exception {
+		mockMvc.perform(options("/api/auth/me")
+				.header("Origin", "http://localhost:5173")
+				.header("Access-Control-Request-Method", "GET")
+				.header("Access-Control-Request-Headers", "Authorization,Content-Type"))
+				.andExpect(status().isOk())
+				.andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+						.header().string("Access-Control-Allow-Origin", "http://localhost:5173"));
+
+		mockMvc.perform(options("/api/auth/me")
+				.header("Origin", "https://origem-nao-configurada.example")
+				.header("Access-Control-Request-Method", "GET"))
+				.andExpect(status().isForbidden());
 	}
 
 	@Test

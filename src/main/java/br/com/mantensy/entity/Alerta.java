@@ -25,7 +25,7 @@ public class Alerta {
 	private Long id;
 
 	@ManyToOne(optional = false)
-	@JoinColumn(name = "item_origem_id", nullable = false)
+	@JoinColumn(name = "item_origem_id", nullable = false, unique = true)
 	private ItemRegistro itemOrigem;
 
 	@ManyToOne

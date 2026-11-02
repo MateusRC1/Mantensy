@@ -14,3 +14,18 @@ export async function cadastrarRegistro(dados) {
   const resposta = await api.post('/api/registros', dados)
   return resposta.data
 }
+
+export async function listarRegistrosPendentes() {
+  const resposta = await api.get('/api/registros/pendentes/meus')
+  return resposta.data
+}
+
+export async function aprovarRegistro(id) {
+  const resposta = await api.patch(`/api/registros/${id}/aprovar`)
+  return resposta.data
+}
+
+export async function recusarRegistro(id) {
+  const resposta = await api.patch(`/api/registros/${id}/recusar`)
+  return resposta.data
+}

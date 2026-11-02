@@ -10,6 +10,7 @@ const EmpresaHomePage = lazy(() => import('../pages/EmpresaHomePage'))
 const LoginPage = lazy(() => import('../pages/LoginPage'))
 const MeusVeiculosPage = lazy(() => import('../pages/MeusVeiculosPage'))
 const ProprietarioHomePage = lazy(() => import('../pages/ProprietarioHomePage'))
+const SolicitacoesManutencaoPage = lazy(() => import('../pages/SolicitacoesManutencaoPage'))
 const VeiculoDetalhesPage = lazy(() => import('../pages/VeiculoDetalhesPage'))
 
 function RotaLogin() {
@@ -47,6 +48,7 @@ export default function AppRoutes() {
             <Route index element={<ProprietarioHomePage />} />
             <Route path="veiculos" element={<MeusVeiculosPage />} />
             <Route path="veiculos/:id" element={<VeiculoDetalhesPage />} />
+            <Route path="solicitacoes" element={<SolicitacoesManutencaoPage />} />
           </Route>
         </Route>
 

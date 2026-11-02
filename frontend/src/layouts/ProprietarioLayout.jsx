@@ -46,6 +46,14 @@ function IconeVeiculo() {
   )
 }
 
+function IconeSolicitacoes() {
+  return (
+    <SvgIcon>
+      <path d="M19 3h-4.2A3 3 0 0 0 9.2 3H5a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2Zm-7-1a1 1 0 1 1 0 2 1 1 0 0 1 0-2Zm-2 15-4-4 1.4-1.4 2.6 2.6 6.6-6.6L18 9l-8 8Z" />
+    </SvgIcon>
+  )
+}
+
 function IconeSair() {
   return (
     <SvgIcon>
@@ -102,6 +110,18 @@ export default function ProprietarioLayout() {
             <IconeVeiculo />
           </ListItemIcon>
           <ListItemText primary="Meus Veículos" />
+        </ListItemButton>
+
+        <ListItemButton
+          component={NavLink}
+          to="/proprietario/solicitacoes"
+          onClick={fecharMenu}
+          sx={{ mt: 0.5, '&.active': { bgcolor: 'primary.main', color: 'primary.contrastText' } }}
+        >
+          <ListItemIcon sx={{ minWidth: 40, color: 'inherit' }}>
+            <IconeSolicitacoes />
+          </ListItemIcon>
+          <ListItemText primary="Solicitações" />
         </ListItemButton>
       </List>
 

@@ -1,5 +1,7 @@
 import axios from 'axios'
-import { obterToken } from './token'
+import { obterToken, removerToken } from './token'
+
+export const EVENTO_SESSAO_EXPIRADA = 'mantensy:sessao-expirada'
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || 'http://localhost:8080',
@@ -17,5 +19,19 @@ api.interceptors.request.use((configuracao) => {
 
   return configuracao
 })
+
+api.interceptors.response.use(
+  (resposta) => resposta,
+  (erro) => {
+    const requisicaoDeLogin = erro.config?.url === '/api/auth/login'
+
+    if (erro.response?.status === 401 && !requisicaoDeLogin && obterToken()) {
+      removerToken()
+      window.dispatchEvent(new Event(EVENTO_SESSAO_EXPIRADA))
+    }
+
+    return Promise.reject(erro)
+  },
+)
 
 export default api

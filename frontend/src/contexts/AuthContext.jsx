@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import api from '../api/api'
+import api, { EVENTO_SESSAO_EXPIRADA } from '../api/api'
 import { obterToken, removerToken, salvarToken } from '../api/token'
 
 const AuthContext = createContext(null)
@@ -9,6 +9,20 @@ export function AuthProvider({ children }) {
   const [usuario, setUsuario] = useState(null)
   const [loading, setLoading] = useState(true)
   const navigate = useNavigate()
+
+  useEffect(() => {
+    function encerrarSessaoExpirada() {
+      setUsuario(null)
+      setLoading(false)
+      navigate('/login', { replace: true })
+    }
+
+    window.addEventListener(EVENTO_SESSAO_EXPIRADA, encerrarSessaoExpirada)
+
+    return () => {
+      window.removeEventListener(EVENTO_SESSAO_EXPIRADA, encerrarSessaoExpirada)
+    }
+  }, [navigate])
 
   useEffect(() => {
     let ativo = true

@@ -1,12 +1,181 @@
-import { Box } from '@mui/material'
-import { Outlet } from 'react-router-dom'
-import CabecalhoAplicacao from '../components/CabecalhoAplicacao'
+import { useState } from 'react'
+import {
+  AppBar,
+  Avatar,
+  Box,
+  Button,
+  Divider,
+  Drawer,
+  IconButton,
+  List,
+  ListItemButton,
+  ListItemIcon,
+  ListItemText,
+  Stack,
+  SvgIcon,
+  Toolbar,
+  Typography,
+} from '@mui/material'
+import { NavLink, Outlet } from 'react-router-dom'
+import iconeMantensy from '../assets/brand/icone.png'
+import { useAuth } from '../contexts/AuthContext'
+
+const LARGURA_MENU = 264
+
+function IconeMenu() {
+  return (
+    <SvgIcon>
+      <path d="M3 6h18v2H3V6Zm0 5h18v2H3v-2Zm0 5h18v2H3v-2Z" />
+    </SvgIcon>
+  )
+}
+
+function IconeInicio() {
+  return (
+    <SvgIcon>
+      <path d="m12 3-9 8h3v9h5v-6h2v6h5v-9h3l-9-8Z" />
+    </SvgIcon>
+  )
+}
+
+function IconeVeiculo() {
+  return (
+    <SvgIcon>
+      <path d="M18.92 6.01A1.5 1.5 0 0 0 17.5 5h-11a1.5 1.5 0 0 0-1.42 1.01L3 12v8h2v-2h14v2h2v-8l-2.08-5.99ZM6.5 7h11l1.38 4H5.12L6.5 7ZM6.5 16A1.5 1.5 0 1 1 6.5 13a1.5 1.5 0 0 1 0 3Zm11 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Z" />
+    </SvgIcon>
+  )
+}
+
+function IconeSair() {
+  return (
+    <SvgIcon>
+      <path d="M10 17v-2h4V9h-4V7h6v10h-6Zm-1-1-5-4 5-4v3h4v2H9v3Z" />
+    </SvgIcon>
+  )
+}
 
 export default function ProprietarioLayout() {
+  const [menuAberto, setMenuAberto] = useState(false)
+  const { usuario, logout } = useAuth()
+
+  function fecharMenu() {
+    setMenuAberto(false)
+  }
+
+  const conteudoMenu = (
+    <Stack sx={{ height: '100%' }}>
+      <Stack direction="row" alignItems="center" spacing={1.25} sx={{ minHeight: 73, px: 2.5 }}>
+        <Avatar src={iconeMantensy} alt="Ícone Mantensy" variant="rounded" sx={{ width: 42, height: 42 }} />
+        <Box sx={{ minWidth: 0 }}>
+          <Typography variant="h6" fontWeight={800} lineHeight={1.1}>
+            Mantensy
+          </Typography>
+          <Typography variant="caption" color="text.secondary">
+            Área do proprietário
+          </Typography>
+        </Box>
+      </Stack>
+
+      <Divider />
+
+      <List component="nav" aria-label="Navegação do proprietário" sx={{ px: 1.5, py: 2 }}>
+        <ListItemButton
+          component={NavLink}
+          to="/proprietario"
+          end
+          onClick={fecharMenu}
+          sx={{ mb: 0.5, '&.active': { bgcolor: 'primary.main', color: 'primary.contrastText' } }}
+        >
+          <ListItemIcon sx={{ minWidth: 40, color: 'inherit' }}>
+            <IconeInicio />
+          </ListItemIcon>
+          <ListItemText primary="Início" />
+        </ListItemButton>
+
+        <ListItemButton
+          component={NavLink}
+          to="/proprietario/veiculos"
+          onClick={fecharMenu}
+          sx={{ '&.active': { bgcolor: 'primary.main', color: 'primary.contrastText' } }}
+        >
+          <ListItemIcon sx={{ minWidth: 40, color: 'inherit' }}>
+            <IconeVeiculo />
+          </ListItemIcon>
+          <ListItemText primary="Meus Veículos" />
+        </ListItemButton>
+      </List>
+
+      <Box sx={{ mt: 'auto', p: 2 }}>
+        <Box sx={{ px: 1, pb: 1.5 }}>
+          <Typography variant="body2" fontWeight={700} noWrap>
+            {usuario.nome}
+          </Typography>
+          <Typography variant="caption" color="text.secondary" noWrap display="block">
+            {usuario.email}
+          </Typography>
+        </Box>
+        <Button fullWidth variant="outlined" color="inherit" startIcon={<IconeSair />} onClick={logout}>
+          Sair
+        </Button>
+      </Box>
+    </Stack>
+  )
+
   return (
-    <Box sx={{ minHeight: '100vh', bgcolor: 'background.default' }}>
-      <CabecalhoAplicacao perfil="Área do proprietário" />
-      <Outlet />
+    <Box sx={{ display: 'flex', minHeight: '100vh', bgcolor: 'background.default' }}>
+      <AppBar
+        position="fixed"
+        color="inherit"
+        elevation={0}
+        sx={{ display: { md: 'none' }, borderBottom: 1, borderColor: 'divider' }}
+      >
+        <Toolbar>
+          <IconButton
+            edge="start"
+            color="inherit"
+            aria-label="Abrir menu"
+            onClick={() => setMenuAberto(true)}
+            sx={{ mr: 1 }}
+          >
+            <IconeMenu />
+          </IconButton>
+          <Avatar src={iconeMantensy} alt="" variant="rounded" sx={{ width: 34, height: 34, mr: 1 }} />
+          <Typography variant="h6" fontWeight={800}>
+            Mantensy
+          </Typography>
+        </Toolbar>
+      </AppBar>
+
+      <Drawer
+        variant="temporary"
+        open={menuAberto}
+        onClose={fecharMenu}
+        ModalProps={{ keepMounted: true }}
+        sx={{
+          display: { xs: 'block', md: 'none' },
+          '& .MuiDrawer-paper': { width: LARGURA_MENU, boxSizing: 'border-box' },
+        }}
+      >
+        {conteudoMenu}
+      </Drawer>
+
+      <Drawer
+        variant="permanent"
+        sx={{
+          display: { xs: 'none', md: 'block' },
+          width: LARGURA_MENU,
+          flexShrink: 0,
+          '& .MuiDrawer-paper': { width: LARGURA_MENU, boxSizing: 'border-box' },
+        }}
+        open
+      >
+        {conteudoMenu}
+      </Drawer>
+
+      <Box component="main" sx={{ flexGrow: 1, minWidth: 0 }}>
+        <Toolbar sx={{ display: { md: 'none' } }} />
+        <Outlet />
+      </Box>
     </Box>
   )
 }

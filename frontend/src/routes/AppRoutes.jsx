@@ -8,7 +8,9 @@ const EmpresaLayout = lazy(() => import('../layouts/EmpresaLayout'))
 const ProprietarioLayout = lazy(() => import('../layouts/ProprietarioLayout'))
 const EmpresaHomePage = lazy(() => import('../pages/EmpresaHomePage'))
 const LoginPage = lazy(() => import('../pages/LoginPage'))
+const MeusVeiculosPage = lazy(() => import('../pages/MeusVeiculosPage'))
 const ProprietarioHomePage = lazy(() => import('../pages/ProprietarioHomePage'))
+const VeiculoDetalhesPage = lazy(() => import('../pages/VeiculoDetalhesPage'))
 
 function RotaLogin() {
   const { usuario, autenticado, loading } = useAuth()
@@ -43,6 +45,8 @@ export default function AppRoutes() {
         <Route element={<RotaProtegida tipoPermitido="PROPRIETARIO" />}>
           <Route path="/proprietario" element={<ProprietarioLayout />}>
             <Route index element={<ProprietarioHomePage />} />
+            <Route path="veiculos" element={<MeusVeiculosPage />} />
+            <Route path="veiculos/:id" element={<VeiculoDetalhesPage />} />
           </Route>
         </Route>
 

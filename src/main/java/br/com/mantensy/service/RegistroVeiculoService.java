@@ -23,6 +23,7 @@ import br.com.mantensy.entity.Usuario;
 import br.com.mantensy.entity.Veiculo;
 import br.com.mantensy.enums.OrigemRegistro;
 import br.com.mantensy.enums.StatusRegistroVeiculo;
+import br.com.mantensy.enums.TipoRegistro;
 import br.com.mantensy.enums.TipoUsuario;
 import br.com.mantensy.exception.AcessoNegadoException;
 import br.com.mantensy.exception.AlertaDuplicadoNoRegistroException;
@@ -32,6 +33,7 @@ import br.com.mantensy.exception.RegistroDesatualizadoException;
 import br.com.mantensy.exception.RegistroEmpresaProprietarioAlteradoException;
 import br.com.mantensy.exception.RegistroJaProcessadoException;
 import br.com.mantensy.exception.RegistroVeiculoNaoEncontradoException;
+import br.com.mantensy.exception.ResolucaoAlertaNaoPermitidaException;
 import br.com.mantensy.exception.UsuarioNaoEhEmpresaException;
 import br.com.mantensy.exception.VeiculoNaoEncontradoException;
 import br.com.mantensy.repository.EmpresaRepository;
@@ -86,6 +88,7 @@ public class RegistroVeiculoService {
 		IdentificacaoRegistro identificacao = identificarUsuarioRegistrador(usuarioRegistrador, veiculo);
 
 		registroQuilometragemService.validarQuilometragem(veiculo, request.getQuilometragem());
+		validarTipoParaResolucaoAlertas(request.getTipo(), request.getItens());
 		validarAlertasDuplicados(request.getItens());
 
 		RegistroVeiculo registro = criarRegistro(request, veiculo, usuarioRegistrador, identificacao);
@@ -313,6 +316,22 @@ public class RegistroVeiculoService {
 					throw new AlertaDuplicadoNoRegistroException(alertaId);
 				}
 			}
+		}
+	}
+
+	private void validarTipoParaResolucaoAlertas(
+			TipoRegistro tipo,
+			List<ItemRegistroRequest> itens) {
+		if (tipo != TipoRegistro.ABASTECIMENTO) {
+			return;
+		}
+
+		boolean possuiAlertasParaResolver = itens.stream()
+				.map(ItemRegistroRequest::getAlertasResolvidosIds)
+				.anyMatch(alertasIds -> alertasIds != null && !alertasIds.isEmpty());
+
+		if (possuiAlertasParaResolver) {
+			throw new ResolucaoAlertaNaoPermitidaException();
 		}
 	}
 

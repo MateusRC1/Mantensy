@@ -25,6 +25,10 @@ const TIPOS_REGISTRO = [
   { valor: 'ABASTECIMENTO', rotulo: 'Abastecimento' },
 ]
 
+function permiteResolverAlertas(tipo) {
+  return tipo === 'MANUTENCAO' || tipo === 'TROCA_OLEO'
+}
+
 let proximaChaveItem = 0
 
 function criarItem(alertaInicial = null) {
@@ -143,7 +147,7 @@ export default function RegistroVeiculoCadastroDialog({
 
   function alterarCampo(campo, valor) {
     setFormulario((atual) => {
-      if (campo === 'tipo' && valor !== 'MANUTENCAO') {
+      if (campo === 'tipo' && !permiteResolverAlertas(valor)) {
         return {
           ...atual,
           tipo: valor,
@@ -284,7 +288,7 @@ export default function RegistroVeiculoCadastroDialog({
     if (!enviandoRef.current) aoFechar()
   }
 
-  const alertasDisponiveis = formulario.tipo === 'MANUTENCAO' ? alertas : []
+  const alertasDisponiveis = permiteResolverAlertas(formulario.tipo) ? alertas : []
 
   return (
     <Dialog

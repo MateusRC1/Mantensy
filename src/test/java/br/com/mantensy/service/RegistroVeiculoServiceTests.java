@@ -50,6 +50,7 @@ import br.com.mantensy.exception.QuilometragemInvalidaException;
 import br.com.mantensy.exception.RegistroDesatualizadoException;
 import br.com.mantensy.exception.RegistroEmpresaProprietarioAlteradoException;
 import br.com.mantensy.exception.RegistroJaProcessadoException;
+import br.com.mantensy.exception.ResolucaoAlertaNaoPermitidaException;
 import br.com.mantensy.repository.EmpresaRepository;
 import br.com.mantensy.repository.IntencaoResolucaoAlertaRepository;
 import br.com.mantensy.repository.ItemRegistroRepository;
@@ -467,6 +468,55 @@ class RegistroVeiculoServiceTests {
 		assertThrows(AlertaDuplicadoNoRegistroException.class,
 				() -> registroVeiculoService.cadastrar(request));
 		verify(registroVeiculoRepository, never()).save(any());
+	}
+
+	@Test
+	void devePermitirManutencaoResolverAlerta() {
+		Veiculo veiculo = criarVeiculo(10L, 50000);
+		Usuario proprietario = criarUsuario(1L, TipoUsuario.PROPRIETARIO);
+		RegistroVeiculoCadastroRequest request = criarRequest(veiculo.getId(), 50000);
+		request.setTipo(TipoRegistro.MANUTENCAO);
+		request.getItens().getFirst().setAlertasResolvidosIds(List.of(40L));
+		Alerta alerta = criarAlertaAtivo(40L, veiculo);
+		prepararCadastro(veiculo, proprietario);
+		prepararPersistencia();
+		when(alertaService.buscarAlertaAtivoDoVeiculo(40L, veiculo)).thenReturn(alerta);
+
+		registroVeiculoService.cadastrar(request);
+
+		verify(alertaService).resolverAlerta(any(Alerta.class), any(ItemRegistro.class), any(Veiculo.class));
+	}
+
+	@Test
+	void devePermitirTrocaOleoResolverAlerta() {
+		Veiculo veiculo = criarVeiculo(10L, 50000);
+		Usuario proprietario = criarUsuario(1L, TipoUsuario.PROPRIETARIO);
+		RegistroVeiculoCadastroRequest request = criarRequest(veiculo.getId(), 50000);
+		request.setTipo(TipoRegistro.TROCA_OLEO);
+		request.getItens().getFirst().setAlertasResolvidosIds(List.of(40L));
+		Alerta alerta = criarAlertaAtivo(40L, veiculo);
+		prepararCadastro(veiculo, proprietario);
+		prepararPersistencia();
+		when(alertaService.buscarAlertaAtivoDoVeiculo(40L, veiculo)).thenReturn(alerta);
+
+		registroVeiculoService.cadastrar(request);
+
+		verify(alertaService).resolverAlerta(any(Alerta.class), any(ItemRegistro.class), any(Veiculo.class));
+	}
+
+	@Test
+	void deveImpedirAbastecimentoDeResolverAlertaAntesDePersistir() {
+		Veiculo veiculo = criarVeiculo(10L, 50000);
+		Usuario proprietario = criarUsuario(1L, TipoUsuario.PROPRIETARIO);
+		RegistroVeiculoCadastroRequest request = criarRequest(veiculo.getId(), 50000);
+		request.setTipo(TipoRegistro.ABASTECIMENTO);
+		request.getItens().getFirst().setAlertasResolvidosIds(List.of(40L));
+		prepararCadastro(veiculo, proprietario);
+
+		assertThrows(ResolucaoAlertaNaoPermitidaException.class,
+				() -> registroVeiculoService.cadastrar(request));
+		verify(registroVeiculoRepository, never()).save(any());
+		verify(alertaService, never()).buscarAlertaAtivoDoVeiculo(any(), any());
 	}
 
 	private void prepararCadastro(Veiculo veiculo, Usuario proprietario) {

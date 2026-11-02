@@ -1,22 +1,59 @@
-import { useEffect, useState } from 'react'
-import { Alert, Box, Button, Container, Divider, Paper, Skeleton, Stack, Typography } from '@mui/material'
+import { useCallback, useEffect, useState } from 'react'
+import {
+  Alert,
+  Box,
+  Button,
+  Container,
+  Divider,
+  Paper,
+  Skeleton,
+  Snackbar,
+  Stack,
+  Typography,
+} from '@mui/material'
 import { Link, useParams } from 'react-router-dom'
-import { buscarVeiculoPorId } from '../api/veiculos'
+import { buscarVeiculoPorId, listarHistoricoQuilometragem } from '../api/veiculos'
+import AtualizarQuilometragemDialog from '../components/veiculos/AtualizarQuilometragemDialog'
+import HistoricoQuilometragem from '../components/veiculos/HistoricoQuilometragem'
 import { formatarQuilometragem } from '../utils/formatadores'
 
 function DetalhesCarregando() {
   return (
-    <Paper variant="outlined" sx={{ p: { xs: 3, sm: 4 } }} aria-label="Carregando veículo">
-      <Skeleton variant="text" width="55%" height={48} />
-      <Skeleton variant="text" width={110} height={28} />
-      <Divider sx={{ my: 3 }} />
-      <Stack spacing={1.5}>
-        <Skeleton variant="text" width="35%" />
-        <Skeleton variant="text" width="40%" />
-        <Skeleton variant="text" width="30%" />
-      </Stack>
-    </Paper>
+    <Stack spacing={3} aria-label="Carregando veículo">
+      <Paper variant="outlined" sx={{ p: { xs: 3, sm: 4 } }}>
+        <Skeleton variant="text" width="55%" height={48} />
+        <Skeleton variant="text" width={110} height={28} />
+        <Skeleton variant="text" width="35%" sx={{ mt: 2 }} />
+      </Paper>
+      <Paper variant="outlined" sx={{ p: { xs: 3, sm: 4 } }}>
+        <Skeleton variant="text" width={170} />
+        <Skeleton variant="text" width={210} height={55} />
+        <Skeleton variant="rounded" width={210} height={42} sx={{ mt: 1 }} />
+      </Paper>
+    </Stack>
   )
+}
+
+function mensagemErroHistorico(falha) {
+  const status = falha.response?.status
+
+  if (!falha.response) {
+    return 'Não foi possível conectar ao servidor para carregar o histórico.'
+  }
+
+  if (status === 403) {
+    return 'Você não possui permissão para acessar o histórico deste veículo.'
+  }
+
+  if (status === 404) {
+    return 'Veículo não encontrado.'
+  }
+
+  if (status !== 401) {
+    return 'Não foi possível carregar o histórico de quilometragem. Tente novamente.'
+  }
+
+  return ''
 }
 
 export default function VeiculoDetalhesPage() {
@@ -24,6 +61,25 @@ export default function VeiculoDetalhesPage() {
   const [veiculo, setVeiculo] = useState(null)
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState('')
+  const [historico, setHistorico] = useState([])
+  const [carregandoHistorico, setCarregandoHistorico] = useState(false)
+  const [erroHistorico, setErroHistorico] = useState('')
+  const [dialogAberto, setDialogAberto] = useState(false)
+  const [sucessoAberto, setSucessoAberto] = useState(false)
+
+  const carregarHistorico = useCallback(async () => {
+    setCarregandoHistorico(true)
+    setErroHistorico('')
+
+    try {
+      const resposta = await listarHistoricoQuilometragem(id)
+      setHistorico(Array.isArray(resposta) ? resposta : [])
+    } catch (falha) {
+      setErroHistorico(mensagemErroHistorico(falha))
+    } finally {
+      setCarregandoHistorico(false)
+    }
+  }, [id])
 
   useEffect(() => {
     let ativo = true
@@ -31,10 +87,17 @@ export default function VeiculoDetalhesPage() {
     async function carregarVeiculo() {
       setCarregando(true)
       setErro('')
+      setVeiculo(null)
+      setHistorico([])
+      setErroHistorico('')
 
       try {
         const resposta = await buscarVeiculoPorId(id)
-        if (ativo) setVeiculo(resposta)
+
+        if (ativo) {
+          setVeiculo(resposta)
+          carregarHistorico()
+        }
       } catch (falha) {
         if (!ativo) return
 
@@ -58,7 +121,14 @@ export default function VeiculoDetalhesPage() {
     return () => {
       ativo = false
     }
-  }, [id])
+  }, [id, carregarHistorico])
+
+  function concluirAtualizacao(novaQuilometragem) {
+    setVeiculo((atual) => ({ ...atual, quilometragemAtual: novaQuilometragem }))
+    setDialogAberto(false)
+    setSucessoAberto(true)
+    carregarHistorico()
+  }
 
   return (
     <Container maxWidth="md" sx={{ py: { xs: 3, sm: 5 } }}>
@@ -77,55 +147,80 @@ export default function VeiculoDetalhesPage() {
         {!carregando && erro && <Alert severity="error">{erro}</Alert>}
 
         {!carregando && !erro && veiculo && (
-          <Paper variant="outlined" sx={{ p: { xs: 3, sm: 4 } }}>
-            <Typography component="h2" variant="h4" fontWeight={800}>
-              {veiculo.marca} {veiculo.modelo}
-            </Typography>
-            <Typography color="primary.main" fontWeight={800} sx={{ mt: 0.5 }}>
-              {veiculo.placa}
-            </Typography>
+          <>
+            <Paper component="section" variant="outlined" sx={{ p: { xs: 3, sm: 4 } }}>
+              <Typography component="h2" variant="h4" fontWeight={800}>
+                {veiculo.marca} {veiculo.modelo}
+              </Typography>
+              <Typography color="primary.main" fontWeight={800} sx={{ mt: 0.5 }}>
+                {veiculo.placa}
+              </Typography>
 
-            <Divider sx={{ my: 3 }} />
-
-            <Stack spacing={2}>
-              <Box>
-                <Typography variant="caption" color="text.secondary">
-                  Marca
-                </Typography>
-                <Typography fontWeight={700}>{veiculo.marca}</Typography>
-              </Box>
-              <Box>
-                <Typography variant="caption" color="text.secondary">
-                  Modelo
-                </Typography>
-                <Typography fontWeight={700}>{veiculo.modelo}</Typography>
-              </Box>
-              <Box>
-                <Typography variant="caption" color="text.secondary">
-                  Placa
-                </Typography>
-                <Typography fontWeight={700}>{veiculo.placa}</Typography>
-              </Box>
               {veiculo.ano != null && (
-                <Box>
-                  <Typography variant="caption" color="text.secondary">
+                <>
+                  <Divider sx={{ my: 2.5 }} />
+                  <Typography variant="body2" color="text.secondary">
                     Ano
                   </Typography>
                   <Typography fontWeight={700}>{veiculo.ano}</Typography>
-                </Box>
+                </>
               )}
-              <Box>
-                <Typography variant="caption" color="text.secondary">
-                  Quilometragem atual
-                </Typography>
-                <Typography variant="h6" fontWeight={800}>
-                  {formatarQuilometragem(veiculo.quilometragemAtual)}
-                </Typography>
-              </Box>
-            </Stack>
-          </Paper>
+            </Paper>
+
+            <Paper
+              component="section"
+              variant="outlined"
+              sx={{
+                p: { xs: 3, sm: 4 },
+                borderColor: 'primary.main',
+                bgcolor: 'rgba(11, 95, 255, 0.04)',
+              }}
+            >
+              <Stack
+                direction={{ xs: 'column', sm: 'row' }}
+                justifyContent="space-between"
+                alignItems={{ xs: 'stretch', sm: 'center' }}
+                spacing={2.5}
+              >
+                <Box>
+                  <Typography color="text.secondary" fontWeight={600}>
+                    Quilometragem atual
+                  </Typography>
+                  <Typography variant="h3" color="secondary.main" fontWeight={800} sx={{ mt: 0.5 }}>
+                    {formatarQuilometragem(veiculo.quilometragemAtual)}
+                  </Typography>
+                </Box>
+                <Button variant="contained" onClick={() => setDialogAberto(true)}>
+                  Atualizar quilometragem
+                </Button>
+              </Stack>
+            </Paper>
+
+            <HistoricoQuilometragem
+              registros={historico}
+              carregando={carregandoHistorico}
+              erro={erroHistorico}
+              aoTentarNovamente={carregarHistorico}
+            />
+
+            <AtualizarQuilometragemDialog
+              aberto={dialogAberto}
+              veiculoId={veiculo.id}
+              quilometragemAtual={veiculo.quilometragemAtual}
+              aoFechar={() => setDialogAberto(false)}
+              aoAtualizar={concluirAtualizacao}
+            />
+          </>
         )}
       </Stack>
+
+      <Snackbar
+        open={sucessoAberto}
+        autoHideDuration={5000}
+        onClose={() => setSucessoAberto(false)}
+        message="Quilometragem atualizada com sucesso."
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+      />
     </Container>
   )
 }

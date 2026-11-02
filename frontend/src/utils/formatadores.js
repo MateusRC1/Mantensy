@@ -1,4 +1,11 @@
 const formatadorNumero = new Intl.NumberFormat('pt-BR')
+const formatadorQuantidade = new Intl.NumberFormat('pt-BR', {
+  maximumFractionDigits: 3,
+})
+const formatadorMoeda = new Intl.NumberFormat('pt-BR', {
+  style: 'currency',
+  currency: 'BRL',
+})
 const formatadorData = new Intl.DateTimeFormat('pt-BR', {
   day: '2-digit',
   month: '2-digit',
@@ -14,6 +21,17 @@ const ORIGENS_QUILOMETRAGEM = {
   ABASTECIMENTO: 'Abastecimento',
   TROCA_OLEO: 'Troca de óleo',
   MANUTENCAO: 'Manutenção',
+}
+
+const TIPOS_REGISTRO = {
+  ABASTECIMENTO: 'Abastecimento',
+  TROCA_OLEO: 'Troca de óleo',
+  MANUTENCAO: 'Manutenção',
+}
+
+const ORIGENS_REGISTRO = {
+  PROPRIETARIO: 'Registrado pelo proprietário',
+  EMPRESA: 'Registrado pela empresa',
 }
 
 export function formatarQuilometragem(valor) {
@@ -38,4 +56,48 @@ export function formatarDataHora(valor) {
 
 export function apresentarOrigemQuilometragem(origem) {
   return ORIGENS_QUILOMETRAGEM[origem] || 'Origem não informada'
+}
+
+export function formatarMoeda(valor) {
+  if (valor == null || !Number.isFinite(Number(valor))) {
+    return 'Valor não informado'
+  }
+
+  return formatadorMoeda.format(Number(valor))
+}
+
+export function formatarQuantidade(valor) {
+  if (valor == null || !Number.isFinite(Number(valor))) {
+    return 'Quantidade não informada'
+  }
+
+  return formatadorQuantidade.format(Number(valor))
+}
+
+export function formatarData(valor) {
+  if (!valor) return 'Data não informada'
+
+  const dataSomente = /^(\d{4})-(\d{2})-(\d{2})$/.exec(valor)
+  const data = dataSomente
+    ? new Date(Number(dataSomente[1]), Number(dataSomente[2]) - 1, Number(dataSomente[3]))
+    : new Date(valor)
+
+  if (Number.isNaN(data.getTime())) {
+    return 'Data não informada'
+  }
+
+  return formatadorData.format(data)
+}
+
+export function apresentarTipoRegistro(tipo) {
+  return TIPOS_REGISTRO[tipo] || 'Tipo não informado'
+}
+
+export function apresentarOrigemRegistro(origem) {
+  return ORIGENS_REGISTRO[origem] || 'Origem não informada'
+}
+
+export function apresentarEmpresaRegistro(registro) {
+  if (registro.origem !== 'EMPRESA') return ''
+  return registro.nomeFantasiaEmpresa?.trim() || 'Registrado por uma empresa'
 }

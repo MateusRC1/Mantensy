@@ -12,7 +12,9 @@ import {
   Typography,
 } from '@mui/material'
 import { Link, useParams } from 'react-router-dom'
+import { listarRegistrosPorVeiculo } from '../api/registros'
 import { buscarVeiculoPorId, listarHistoricoQuilometragem } from '../api/veiculos'
+import HistoricoManutencoes from '../components/registros/HistoricoManutencoes'
 import AtualizarQuilometragemDialog from '../components/veiculos/AtualizarQuilometragemDialog'
 import HistoricoQuilometragem from '../components/veiculos/HistoricoQuilometragem'
 import { formatarQuilometragem } from '../utils/formatadores'
@@ -56,6 +58,24 @@ function mensagemErroHistorico(falha) {
   return ''
 }
 
+function mensagemErroRegistros(falha) {
+  const status = falha.response?.status
+
+  if (status === 403) {
+    return 'Você não possui permissão para visualizar o histórico deste veículo.'
+  }
+
+  if (status === 404) {
+    return 'Veículo não encontrado.'
+  }
+
+  if (status !== 401) {
+    return 'Não foi possível carregar o histórico de manutenções.'
+  }
+
+  return ''
+}
+
 export default function VeiculoDetalhesPage() {
   const { id } = useParams()
   const [veiculo, setVeiculo] = useState(null)
@@ -64,6 +84,9 @@ export default function VeiculoDetalhesPage() {
   const [historico, setHistorico] = useState([])
   const [carregandoHistorico, setCarregandoHistorico] = useState(false)
   const [erroHistorico, setErroHistorico] = useState('')
+  const [registros, setRegistros] = useState([])
+  const [carregandoRegistros, setCarregandoRegistros] = useState(false)
+  const [erroRegistros, setErroRegistros] = useState('')
   const [dialogAberto, setDialogAberto] = useState(false)
   const [sucessoAberto, setSucessoAberto] = useState(false)
 
@@ -81,6 +104,20 @@ export default function VeiculoDetalhesPage() {
     }
   }, [id])
 
+  const carregarRegistros = useCallback(async () => {
+    setCarregandoRegistros(true)
+    setErroRegistros('')
+
+    try {
+      const resposta = await listarRegistrosPorVeiculo(id)
+      setRegistros(Array.isArray(resposta) ? resposta : [])
+    } catch (falha) {
+      setErroRegistros(mensagemErroRegistros(falha))
+    } finally {
+      setCarregandoRegistros(false)
+    }
+  }, [id])
+
   useEffect(() => {
     let ativo = true
 
@@ -90,6 +127,8 @@ export default function VeiculoDetalhesPage() {
       setVeiculo(null)
       setHistorico([])
       setErroHistorico('')
+      setRegistros([])
+      setErroRegistros('')
 
       try {
         const resposta = await buscarVeiculoPorId(id)
@@ -97,6 +136,7 @@ export default function VeiculoDetalhesPage() {
         if (ativo) {
           setVeiculo(resposta)
           carregarHistorico()
+          carregarRegistros()
         }
       } catch (falha) {
         if (!ativo) return
@@ -121,7 +161,7 @@ export default function VeiculoDetalhesPage() {
     return () => {
       ativo = false
     }
-  }, [id, carregarHistorico])
+  }, [id, carregarHistorico, carregarRegistros])
 
   function concluirAtualizacao(novaQuilometragem) {
     setVeiculo((atual) => ({ ...atual, quilometragemAtual: novaQuilometragem }))
@@ -195,6 +235,13 @@ export default function VeiculoDetalhesPage() {
                 </Button>
               </Stack>
             </Paper>
+
+            <HistoricoManutencoes
+              registros={registros}
+              carregando={carregandoRegistros}
+              erro={erroRegistros}
+              aoTentarNovamente={carregarRegistros}
+            />
 
             <HistoricoQuilometragem
               registros={historico}

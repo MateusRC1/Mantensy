@@ -34,6 +34,17 @@ const ORIGENS_REGISTRO = {
   EMPRESA: 'Registrado pela empresa',
 }
 
+const TIPOS_ALERTA = {
+  MANUTENCAO_PROXIMA: 'Manutenção próxima',
+  MANUTENCAO_VENCIDA: 'Manutenção vencida',
+}
+
+const MOTIVOS_ALERTA = {
+  QUILOMETRAGEM: 'Quilometragem',
+  TEMPO: 'Tempo',
+  AMBOS: 'Quilometragem e tempo',
+}
+
 export function formatarQuilometragem(valor) {
   const quilometragem = Number(valor)
 
@@ -100,4 +111,12 @@ export function apresentarOrigemRegistro(origem) {
 export function apresentarEmpresaRegistro(registro) {
   if (registro.origem !== 'EMPRESA') return ''
   return registro.nomeFantasiaEmpresa?.trim() || 'Registrado por uma empresa'
+}
+
+export function apresentarTipoAlerta(tipo) {
+  return TIPOS_ALERTA[tipo] || 'Alerta de manutenção'
+}
+
+export function apresentarMotivoAlerta(motivo) {
+  return MOTIVOS_ALERTA[motivo] || 'Critério não informado'
 }

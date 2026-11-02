@@ -12,8 +12,10 @@ import {
   Typography,
 } from '@mui/material'
 import { Link, useParams } from 'react-router-dom'
+import { listarAlertasPorVeiculo } from '../api/alertas'
 import { listarRegistrosPorVeiculo } from '../api/registros'
 import { buscarVeiculoPorId, listarHistoricoQuilometragem } from '../api/veiculos'
+import AlertasVeiculo from '../components/alertas/AlertasVeiculo'
 import HistoricoManutencoes from '../components/registros/HistoricoManutencoes'
 import AtualizarQuilometragemDialog from '../components/veiculos/AtualizarQuilometragemDialog'
 import HistoricoQuilometragem from '../components/veiculos/HistoricoQuilometragem'
@@ -76,6 +78,20 @@ function mensagemErroRegistros(falha) {
   return ''
 }
 
+function mensagemErroAlertas(falha) {
+  const status = falha.response?.status
+
+  if (status === 403) {
+    return 'Você não possui permissão para acessar os alertas deste veículo.'
+  }
+
+  if (status !== 401) {
+    return 'Não foi possível carregar os alertas.'
+  }
+
+  return ''
+}
+
 export default function VeiculoDetalhesPage() {
   const { id } = useParams()
   const [veiculo, setVeiculo] = useState(null)
@@ -87,6 +103,9 @@ export default function VeiculoDetalhesPage() {
   const [registros, setRegistros] = useState([])
   const [carregandoRegistros, setCarregandoRegistros] = useState(false)
   const [erroRegistros, setErroRegistros] = useState('')
+  const [alertas, setAlertas] = useState([])
+  const [carregandoAlertas, setCarregandoAlertas] = useState(false)
+  const [erroAlertas, setErroAlertas] = useState('')
   const [dialogAberto, setDialogAberto] = useState(false)
   const [sucessoAberto, setSucessoAberto] = useState(false)
 
@@ -118,6 +137,21 @@ export default function VeiculoDetalhesPage() {
     }
   }, [id])
 
+  const carregarAlertas = useCallback(async () => {
+    setCarregandoAlertas(true)
+    setErroAlertas('')
+    setAlertas([])
+
+    try {
+      const resposta = await listarAlertasPorVeiculo(id)
+      setAlertas(Array.isArray(resposta) ? resposta : [])
+    } catch (falha) {
+      setErroAlertas(mensagemErroAlertas(falha))
+    } finally {
+      setCarregandoAlertas(false)
+    }
+  }, [id])
+
   useEffect(() => {
     let ativo = true
 
@@ -129,6 +163,8 @@ export default function VeiculoDetalhesPage() {
       setErroHistorico('')
       setRegistros([])
       setErroRegistros('')
+      setAlertas([])
+      setErroAlertas('')
 
       try {
         const resposta = await buscarVeiculoPorId(id)
@@ -137,6 +173,7 @@ export default function VeiculoDetalhesPage() {
           setVeiculo(resposta)
           carregarHistorico()
           carregarRegistros()
+          carregarAlertas()
         }
       } catch (falha) {
         if (!ativo) return
@@ -161,13 +198,14 @@ export default function VeiculoDetalhesPage() {
     return () => {
       ativo = false
     }
-  }, [id, carregarHistorico, carregarRegistros])
+  }, [id, carregarHistorico, carregarRegistros, carregarAlertas])
 
   function concluirAtualizacao(novaQuilometragem) {
     setVeiculo((atual) => ({ ...atual, quilometragemAtual: novaQuilometragem }))
     setDialogAberto(false)
     setSucessoAberto(true)
     carregarHistorico()
+    carregarAlertas()
   }
 
   return (
@@ -236,11 +274,12 @@ export default function VeiculoDetalhesPage() {
               </Stack>
             </Paper>
 
-            <HistoricoManutencoes
-              registros={registros}
-              carregando={carregandoRegistros}
-              erro={erroRegistros}
-              aoTentarNovamente={carregarRegistros}
+            <AlertasVeiculo
+              alertas={alertas}
+              quilometragemAtual={veiculo.quilometragemAtual}
+              carregando={carregandoAlertas}
+              erro={erroAlertas}
+              aoTentarNovamente={carregarAlertas}
             />
 
             <HistoricoQuilometragem
@@ -248,6 +287,13 @@ export default function VeiculoDetalhesPage() {
               carregando={carregandoHistorico}
               erro={erroHistorico}
               aoTentarNovamente={carregarHistorico}
+            />
+
+            <HistoricoManutencoes
+              registros={registros}
+              carregando={carregandoRegistros}
+              erro={erroRegistros}
+              aoTentarNovamente={carregarRegistros}
             />
 
             <AtualizarQuilometragemDialog

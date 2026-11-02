@@ -21,7 +21,14 @@ function AlertasCarregando() {
   )
 }
 
-export default function AlertasVeiculo({ alertas, quilometragemAtual, carregando, erro, aoTentarNovamente }) {
+export default function AlertasVeiculo({
+  alertas,
+  quilometragemAtual,
+  carregando,
+  erro,
+  aoTentarNovamente,
+  aoRegistrarManutencao,
+}) {
   const alertasOrdenados = useMemo(
     () =>
       [...alertas].sort((primeiro, segundo) => {
@@ -80,7 +87,12 @@ export default function AlertasVeiculo({ alertas, quilometragemAtual, carregando
           sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)' }, gap: 2.5 }}
         >
           {alertasOrdenados.map((alerta) => (
-            <AlertaCard key={alerta.id} alerta={alerta} quilometragemAtual={quilometragemAtual} />
+            <AlertaCard
+              key={alerta.id}
+              alerta={alerta}
+              quilometragemAtual={quilometragemAtual}
+              aoRegistrarManutencao={aoRegistrarManutencao}
+            />
           ))}
         </Box>
       )}

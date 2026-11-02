@@ -1,4 +1,4 @@
-import { Box, Card, CardContent, Chip, Stack, Typography } from '@mui/material'
+import { Box, Button, Card, CardActions, CardContent, Chip, Stack, Typography } from '@mui/material'
 import {
   apresentarMotivoAlerta,
   apresentarTipoAlerta,
@@ -6,13 +6,16 @@ import {
   formatarQuilometragem,
 } from '../../utils/formatadores'
 
-export default function AlertaCard({ alerta, quilometragemAtual }) {
+export default function AlertaCard({ alerta, quilometragemAtual, aoRegistrarManutencao }) {
   const vencido = alerta.tipo === 'MANUTENCAO_VENCIDA'
   const cor = vencido ? 'error' : 'warning'
 
   return (
-    <Card variant="outlined" sx={{ height: '100%', borderColor: `${cor}.main` }}>
-      <CardContent sx={{ p: 3 }}>
+    <Card
+      variant="outlined"
+      sx={{ height: '100%', borderColor: `${cor}.main`, display: 'flex', flexDirection: 'column' }}
+    >
+      <CardContent sx={{ p: 3, flexGrow: 1 }}>
         <Stack spacing={2.25}>
           <Box>
             <Typography component="h3" variant="h6" fontWeight={800}>
@@ -67,6 +70,13 @@ export default function AlertaCard({ alerta, quilometragemAtual }) {
           </Typography>
         </Stack>
       </CardContent>
+      {aoRegistrarManutencao && (
+        <CardActions sx={{ px: 3, pb: 2.5, pt: 0 }}>
+          <Button size="small" variant="outlined" onClick={() => aoRegistrarManutencao(alerta)}>
+            Registrar manutenção
+          </Button>
+        </CardActions>
+      )}
     </Card>
   )
 }

@@ -17,6 +17,7 @@ import { listarRegistrosPorVeiculo } from '../api/registros'
 import { buscarVeiculoPorId, listarHistoricoQuilometragem } from '../api/veiculos'
 import AlertasVeiculo from '../components/alertas/AlertasVeiculo'
 import HistoricoManutencoes from '../components/registros/HistoricoManutencoes'
+import RegistroVeiculoCadastroDialog from '../components/registros/RegistroVeiculoCadastroDialog'
 import AtualizarQuilometragemDialog from '../components/veiculos/AtualizarQuilometragemDialog'
 import HistoricoQuilometragem from '../components/veiculos/HistoricoQuilometragem'
 import { formatarQuilometragem } from '../utils/formatadores'
@@ -106,8 +107,10 @@ export default function VeiculoDetalhesPage() {
   const [alertas, setAlertas] = useState([])
   const [carregandoAlertas, setCarregandoAlertas] = useState(false)
   const [erroAlertas, setErroAlertas] = useState('')
-  const [dialogAberto, setDialogAberto] = useState(false)
-  const [sucessoAberto, setSucessoAberto] = useState(false)
+  const [dialogQuilometragemAberto, setDialogQuilometragemAberto] = useState(false)
+  const [dialogRegistroAberto, setDialogRegistroAberto] = useState(false)
+  const [alertaInicialRegistro, setAlertaInicialRegistro] = useState(null)
+  const [mensagemSucesso, setMensagemSucesso] = useState('')
 
   const carregarHistorico = useCallback(async () => {
     setCarregandoHistorico(true)
@@ -202,9 +205,32 @@ export default function VeiculoDetalhesPage() {
 
   function concluirAtualizacao(novaQuilometragem) {
     setVeiculo((atual) => ({ ...atual, quilometragemAtual: novaQuilometragem }))
-    setDialogAberto(false)
-    setSucessoAberto(true)
+    setDialogQuilometragemAberto(false)
+    setMensagemSucesso('Quilometragem atualizada com sucesso.')
     carregarHistorico()
+    carregarAlertas()
+  }
+
+  function abrirCadastroRegistro(alerta = null) {
+    setAlertaInicialRegistro(alerta)
+    setDialogRegistroAberto(true)
+  }
+
+  function fecharCadastroRegistro() {
+    setDialogRegistroAberto(false)
+    setAlertaInicialRegistro(null)
+  }
+
+  function concluirCadastroRegistro(registro) {
+    fecharCadastroRegistro()
+    setMensagemSucesso('Registro salvo com sucesso.')
+    setVeiculo((atual) => ({ ...atual, quilometragemAtual: registro.quilometragem }))
+
+    buscarVeiculoPorId(id)
+      .then((resposta) => setVeiculo(resposta))
+      .catch(() => {})
+    carregarHistorico()
+    carregarRegistros()
     carregarAlertas()
   }
 
@@ -268,9 +294,14 @@ export default function VeiculoDetalhesPage() {
                     {formatarQuilometragem(veiculo.quilometragemAtual)}
                   </Typography>
                 </Box>
-                <Button variant="contained" onClick={() => setDialogAberto(true)}>
-                  Atualizar quilometragem
-                </Button>
+                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
+                  <Button variant="contained" onClick={() => abrirCadastroRegistro()}>
+                    Registrar serviço
+                  </Button>
+                  <Button variant="outlined" onClick={() => setDialogQuilometragemAberto(true)}>
+                    Atualizar quilometragem
+                  </Button>
+                </Stack>
               </Stack>
             </Paper>
 
@@ -280,6 +311,7 @@ export default function VeiculoDetalhesPage() {
               carregando={carregandoAlertas}
               erro={erroAlertas}
               aoTentarNovamente={carregarAlertas}
+              aoRegistrarManutencao={abrirCadastroRegistro}
             />
 
             <HistoricoQuilometragem
@@ -297,21 +329,30 @@ export default function VeiculoDetalhesPage() {
             />
 
             <AtualizarQuilometragemDialog
-              aberto={dialogAberto}
+              aberto={dialogQuilometragemAberto}
               veiculoId={veiculo.id}
               quilometragemAtual={veiculo.quilometragemAtual}
-              aoFechar={() => setDialogAberto(false)}
+              aoFechar={() => setDialogQuilometragemAberto(false)}
               aoAtualizar={concluirAtualizacao}
+            />
+
+            <RegistroVeiculoCadastroDialog
+              aberto={dialogRegistroAberto}
+              veiculo={veiculo}
+              alertas={alertas}
+              alertaInicial={alertaInicialRegistro}
+              aoFechar={fecharCadastroRegistro}
+              aoCadastrar={concluirCadastroRegistro}
             />
           </>
         )}
       </Stack>
 
       <Snackbar
-        open={sucessoAberto}
+        open={Boolean(mensagemSucesso)}
         autoHideDuration={5000}
-        onClose={() => setSucessoAberto(false)}
-        message="Quilometragem atualizada com sucesso."
+        onClose={() => setMensagemSucesso('')}
+        message={mensagemSucesso}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
       />
     </Container>

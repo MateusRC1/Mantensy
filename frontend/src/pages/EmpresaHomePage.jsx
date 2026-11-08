@@ -1,4 +1,5 @@
-import { Container, Paper, Stack, Typography } from '@mui/material'
+import { Button, Container, Paper, Stack, Typography } from '@mui/material'
+import { Link as RouterLink } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 
 export default function EmpresaHomePage() {
@@ -7,13 +8,16 @@ export default function EmpresaHomePage() {
   return (
     <Container component="main" maxWidth="lg" sx={{ py: { xs: 4, sm: 6 } }}>
       <Paper elevation={0} sx={{ p: { xs: 3, sm: 4 }, border: 1, borderColor: 'divider' }}>
-        <Stack spacing={1}>
+        <Stack spacing={2} alignItems="flex-start">
           <Typography component="h1" variant="h4" fontWeight={800}>
             Bem-vindo ao Mantensy
           </Typography>
           <Typography color="text.secondary">
-            Olá, {usuario.nome}. Esta é a estrutura inicial da sua área empresarial.
+            Olá, {usuario.nome}. Acompanhe os registros enviados aos proprietários.
           </Typography>
+          <Button component={RouterLink} to="/empresa/registros" variant="contained">
+            Registros enviados
+          </Button>
         </Stack>
       </Paper>
     </Container>

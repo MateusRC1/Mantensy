@@ -34,6 +34,24 @@ const ORIGENS_REGISTRO = {
   EMPRESA: 'Registrado pela empresa',
 }
 
+const STATUS_REGISTRO = {
+  PENDENTE_APROVACAO: 'Aguardando aprovação',
+  APROVADO: 'Aprovado',
+  RECUSADO: 'Recusado',
+}
+
+const CORES_STATUS_REGISTRO = {
+  PENDENTE_APROVACAO: 'warning',
+  APROVADO: 'success',
+  RECUSADO: 'error',
+}
+
+const DESCRICOES_STATUS_REGISTRO = {
+  PENDENTE_APROVACAO: 'Aguardando análise do proprietário.',
+  APROVADO: 'Aprovado pelo proprietário.',
+  RECUSADO: 'Recusado pelo proprietário.',
+}
+
 const TIPOS_ALERTA = {
   MANUTENCAO_PROXIMA: 'Manutenção próxima',
   MANUTENCAO_VENCIDA: 'Manutenção vencida',
@@ -106,6 +124,18 @@ export function apresentarTipoRegistro(tipo) {
 
 export function apresentarOrigemRegistro(origem) {
   return ORIGENS_REGISTRO[origem] || 'Origem não informada'
+}
+
+export function apresentarStatusRegistro(status) {
+  return STATUS_REGISTRO[status] || 'Status não informado'
+}
+
+export function obterCorStatusRegistro(status) {
+  return CORES_STATUS_REGISTRO[status] || 'default'
+}
+
+export function apresentarDescricaoStatusRegistro(status) {
+  return DESCRICOES_STATUS_REGISTRO[status] || 'Situação não informada.'
 }
 
 export function apresentarEmpresaRegistro(registro) {

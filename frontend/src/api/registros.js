@@ -20,6 +20,12 @@ export async function listarRegistrosPendentes() {
   return resposta.data
 }
 
+export async function listarRegistrosEnviados(status) {
+  const configuracao = status ? { params: { status } } : {}
+  const resposta = await api.get('/api/registros/enviados/minha-empresa', configuracao)
+  return resposta.data
+}
+
 export async function aprovarRegistro(id, dados) {
   const resposta = await api.patch(`/api/registros/${id}/aprovar`, dados)
   return resposta.data

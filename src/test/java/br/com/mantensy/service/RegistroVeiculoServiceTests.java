@@ -138,7 +138,7 @@ class RegistroVeiculoServiceTests {
 	}
 
 	@ParameterizedTest
-	@EnumSource(value = TipoRegistro.class, names = {"MANUTENCAO", "TROCA_OLEO"})
+	@EnumSource(TipoRegistro.class)
 	void deveCadastrarRegistroDaEmpresaComoPendenteSemAlertasESemAplicarEfeitos(TipoRegistro tipo) {
 		Veiculo veiculo = criarVeiculo(10L, 50000);
 		Usuario proprietario = criarUsuario(1L, TipoUsuario.PROPRIETARIO);
@@ -146,6 +146,7 @@ class RegistroVeiculoServiceTests {
 		Empresa empresa = criarEmpresa(8L, usuarioEmpresa);
 		empresa.setNomeFantasia("Oficina Central");
 		RegistroVeiculoCadastroRequest request = criarRequest(veiculo.getId(), 51000);
+		request.setVeiculoId(null);
 		request.setTipo(tipo);
 		request.setCodigoAutorizacao("K7M4P2XR");
 
@@ -167,6 +168,60 @@ class RegistroVeiculoServiceTests {
 		verify(alertaService, never()).processarAlertasDoVeiculo(any());
 		verify(alertaService, never()).buscarAlertaAtivoDoVeiculo(any(), any());
 		verify(autorizacaoOficinaService).marcarUtilizada(autorizacao, empresa);
+		InOrder ordemPersistencia = org.mockito.Mockito.inOrder(
+				registroVeiculoRepository,
+				itemRegistroRepository,
+				autorizacaoOficinaService);
+		ordemPersistencia.verify(registroVeiculoRepository).save(any(RegistroVeiculo.class));
+		ordemPersistencia.verify(itemRegistroRepository).saveAll(anyList());
+		ordemPersistencia.verify(autorizacaoOficinaService).marcarUtilizada(autorizacao, empresa);
+	}
+
+	@Test
+	void deveCadastrarRegistroEmpresarialComVariosItensECalcularValorTotal() {
+		Veiculo veiculo = criarVeiculo(10L, 50000);
+		Usuario proprietario = criarUsuario(1L, TipoUsuario.PROPRIETARIO);
+		Usuario usuarioEmpresa = criarUsuario(2L, TipoUsuario.EMPRESA);
+		Empresa empresa = criarEmpresa(8L, usuarioEmpresa);
+		RegistroVeiculoCadastroRequest request = criarRequest(null, 51000);
+		request.setCodigoAutorizacao("K7M4P2XR");
+		ItemRegistroRequest oleo = criarItemRequest("Óleo do motor");
+		setValoresItem(oleo, 4.5, 50.0);
+		ItemRegistroRequest filtro = criarItemRequest("Filtro de óleo");
+		setValoresItem(filtro, 1.0, 40.0);
+		request.setItens(List.of(oleo, filtro));
+		AutorizacaoOficina autorizacao = prepararCadastroEmpresa(
+				request, veiculo, proprietario, usuarioEmpresa, empresa);
+		prepararPersistencia();
+
+		RegistroVeiculoResponse response = registroVeiculoService.cadastrar(request);
+
+		assertEquals(265.0, response.getValorTotal());
+		assertEquals(2, response.getItens().size());
+		verify(autorizacaoOficinaService).marcarUtilizada(autorizacao, empresa);
+	}
+
+	@Test
+	void naoDeveConsumirAutorizacaoQuandoPersistenciaDosItensFalha() {
+		Veiculo veiculo = criarVeiculo(10L, 50000);
+		Usuario proprietario = criarUsuario(1L, TipoUsuario.PROPRIETARIO);
+		Usuario usuarioEmpresa = criarUsuario(2L, TipoUsuario.EMPRESA);
+		Empresa empresa = criarEmpresa(8L, usuarioEmpresa);
+		RegistroVeiculoCadastroRequest request = criarRequest(null, 51000);
+		request.setCodigoAutorizacao("K7M4P2XR");
+		prepararCadastroEmpresa(request, veiculo, proprietario, usuarioEmpresa, empresa);
+		when(registroVeiculoRepository.save(any(RegistroVeiculo.class))).thenAnswer(invocacao -> {
+			RegistroVeiculo registro = invocacao.getArgument(0);
+			registro.setId(20L);
+			return registro;
+		});
+		when(itemRegistroRepository.saveAll(anyList()))
+				.thenThrow(new IllegalStateException("Falha simulada ao persistir itens"));
+
+		assertThrows(IllegalStateException.class, () -> registroVeiculoService.cadastrar(request));
+
+		verify(registroVeiculoRepository).save(any(RegistroVeiculo.class));
+		verify(autorizacaoOficinaService, never()).marcarUtilizada(any(), any());
 	}
 
 	@Test
@@ -734,7 +789,9 @@ class RegistroVeiculoServiceTests {
 		});
 		when(itemRegistroRepository.saveAll(anyList())).thenAnswer(invocacao -> {
 			List<ItemRegistro> itens = invocacao.getArgument(0);
-			itens.getFirst().setId(30L);
+			for (int indice = 0; indice < itens.size(); indice++) {
+				itens.get(indice).setId(30L + indice);
+			}
 			return itens;
 		});
 	}
@@ -757,6 +814,11 @@ class RegistroVeiculoServiceTests {
 		item.setIntervaloKm(10000);
 		item.setIntervaloMeses(12);
 		return item;
+	}
+
+	private void setValoresItem(ItemRegistroRequest item, Double quantidade, Double valorUnitario) {
+		item.setQuantidade(quantidade);
+		item.setValorUnitario(valorUnitario);
 	}
 
 	private RegistroVeiculo criarRegistroEmpresarial(

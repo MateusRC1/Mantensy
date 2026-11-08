@@ -398,9 +398,6 @@ export default function RegistroVeiculoCadastroDialog({
             <Typography variant="h5" fontWeight={800}>
               {formatarMoeda(totalEstimado)}
             </Typography>
-            <Typography variant="caption" color="text.secondary">
-              O valor oficial será calculado pelo backend.
-            </Typography>
           </Box>
         </Stack>
       </DialogContent>

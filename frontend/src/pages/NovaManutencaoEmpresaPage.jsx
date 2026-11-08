@@ -10,7 +10,9 @@ import {
   TextField,
   Typography,
 } from '@mui/material'
+import { Link as RouterLink } from 'react-router-dom'
 import { validarCodigoAutorizacao } from '../api/autorizacoesOficina'
+import RegistroEmpresaForm from '../components/empresa/RegistroEmpresaForm'
 
 const MENSAGEM_CODIGO_INVALIDO = 'Código de autorização inválido ou expirado.'
 
@@ -23,15 +25,17 @@ function mensagemErro(falha) {
 }
 
 export default function NovaManutencaoEmpresaPage() {
-  const enviandoRef = useRef(false)
+  const validandoRef = useRef(false)
   const [codigo, setCodigo] = useState('')
   const [veiculo, setVeiculo] = useState(null)
   const [validando, setValidando] = useState(false)
+  const [enviandoRegistro, setEnviandoRegistro] = useState(false)
+  const [registroEnviado, setRegistroEnviado] = useState(false)
   const [erro, setErro] = useState('')
 
   async function localizarVeiculo(evento) {
     evento.preventDefault()
-    if (enviandoRef.current) return
+    if (validandoRef.current) return
 
     const codigoNormalizado = codigo.trim().toUpperCase()
     if (!codigoNormalizado) {
@@ -39,7 +43,7 @@ export default function NovaManutencaoEmpresaPage() {
       return
     }
 
-    enviandoRef.current = true
+    validandoRef.current = true
     setValidando(true)
     setErro('')
 
@@ -51,17 +55,40 @@ export default function NovaManutencaoEmpresaPage() {
       setVeiculo(null)
       setErro(mensagemErro(falha))
     } finally {
-      enviandoRef.current = false
+      validandoRef.current = false
       setValidando(false)
     }
   }
 
   function usarOutroCodigo() {
-    enviandoRef.current = false
+    if (enviandoRegistro) return
+    validandoRef.current = false
     setCodigo('')
     setVeiculo(null)
     setErro('')
     setValidando(false)
+  }
+
+  function tratarAutorizacaoInvalida(mensagem) {
+    setCodigo('')
+    setVeiculo(null)
+    setEnviandoRegistro(false)
+    setErro(mensagem)
+  }
+
+  async function tratarRegistroEnviado() {
+    setCodigo('')
+    setVeiculo(null)
+    setErro('')
+    setRegistroEnviado(true)
+    setEnviandoRegistro(false)
+  }
+
+  function iniciarNovaManutencao() {
+    setRegistroEnviado(false)
+    setCodigo('')
+    setVeiculo(null)
+    setErro('')
   }
 
   return (
@@ -76,7 +103,28 @@ export default function NovaManutencaoEmpresaPage() {
           </Typography>
         </Box>
 
-        {!veiculo && (
+        {registroEnviado && (
+          <Paper variant="outlined" sx={{ p: { xs: 3, sm: 4 }, borderColor: 'success.main' }}>
+            <Stack spacing={2.5} alignItems="flex-start">
+              <Alert severity="success" sx={{ width: '100%' }}>
+                Registro enviado ao proprietário para aprovação.
+              </Alert>
+              <Typography color="text.secondary">
+                Acompanhe a resposta do proprietário na página de registros enviados.
+              </Typography>
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ width: { xs: '100%', sm: 'auto' } }}>
+                <Button component={RouterLink} to="/empresa/registros" variant="contained">
+                  Ver registros enviados
+                </Button>
+                <Button variant="outlined" onClick={iniciarNovaManutencao}>
+                  Nova manutenção
+                </Button>
+              </Stack>
+            </Stack>
+          </Paper>
+        )}
+
+        {!registroEnviado && !veiculo && (
           <Paper component="form" onSubmit={localizarVeiculo} variant="outlined" sx={{ p: { xs: 3, sm: 4 } }}>
             <Stack spacing={2.5}>
               {erro && <Alert severity="error">{erro}</Alert>}
@@ -101,33 +149,39 @@ export default function NovaManutencaoEmpresaPage() {
           </Paper>
         )}
 
-        {veiculo && (
-          <Paper variant="outlined" sx={{ p: { xs: 3, sm: 4 }, borderColor: 'success.main' }}>
-            <Stack spacing={2.5} alignItems="flex-start">
-              <Alert severity="success" sx={{ width: '100%' }}>
-                Veículo autorizado
-              </Alert>
-              <Box>
-                <Typography component="h2" variant="h5" fontWeight={800}>
-                  {veiculo.marca} {veiculo.modelo}
-                </Typography>
-                <Typography color="primary.main" fontWeight={800} sx={{ mt: 0.5 }}>
-                  {veiculo.placa}
-                </Typography>
-                {veiculo.ano != null && (
-                  <Typography color="text.secondary" sx={{ mt: 0.5 }}>
-                    Ano {veiculo.ano}
+        {!registroEnviado && veiculo && (
+          <Stack spacing={3}>
+            <Paper variant="outlined" sx={{ p: { xs: 3, sm: 4 }, borderColor: 'success.main' }}>
+              <Stack spacing={2.5} alignItems="flex-start">
+                <Alert severity="success" sx={{ width: '100%' }}>
+                  Veículo autorizado
+                </Alert>
+                <Box>
+                  <Typography component="h2" variant="h5" fontWeight={800}>
+                    {veiculo.marca} {veiculo.modelo}
                   </Typography>
-                )}
-              </Box>
-              <Typography color="text.secondary">
-                Veículo autorizado. O registro da manutenção será realizado na próxima etapa.
-              </Typography>
-              <Button variant="outlined" onClick={usarOutroCodigo}>
-                Usar outro código
-              </Button>
-            </Stack>
-          </Paper>
+                  <Typography color="primary.main" fontWeight={800} sx={{ mt: 0.5 }}>
+                    {veiculo.placa}
+                  </Typography>
+                  {veiculo.ano != null && (
+                    <Typography color="text.secondary" sx={{ mt: 0.5 }}>
+                      Ano {veiculo.ano}
+                    </Typography>
+                  )}
+                </Box>
+                <Button variant="outlined" onClick={usarOutroCodigo} disabled={enviandoRegistro}>
+                  Usar outro código
+                </Button>
+              </Stack>
+            </Paper>
+
+            <RegistroEmpresaForm
+              codigoAutorizacao={codigo}
+              aoEnviar={tratarRegistroEnviado}
+              aoInvalidarAutorizacao={tratarAutorizacaoInvalida}
+              aoAlterarProcessamento={setEnviandoRegistro}
+            />
+          </Stack>
         )}
       </Stack>
     </Container>

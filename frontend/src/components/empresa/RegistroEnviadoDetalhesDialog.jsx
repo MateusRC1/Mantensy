@@ -87,7 +87,7 @@ function ItemRegistro({ item }) {
         {(item.quilometragemLimite != null || item.dataLimite != null) && (
           <Box>
             <Typography variant="subtitle2" fontWeight={800} gutterBottom>
-              Referências calculadas
+              Próxima manutenção
             </Typography>
             {item.quilometragemLimite != null && (
               <Typography variant="body2" color="text.secondary">

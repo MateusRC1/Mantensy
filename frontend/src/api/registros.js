@@ -20,8 +20,8 @@ export async function listarRegistrosPendentes() {
   return resposta.data
 }
 
-export async function aprovarRegistro(id) {
-  const resposta = await api.patch(`/api/registros/${id}/aprovar`)
+export async function aprovarRegistro(id, dados) {
+  const resposta = await api.patch(`/api/registros/${id}/aprovar`, dados)
   return resposta.data
 }
 

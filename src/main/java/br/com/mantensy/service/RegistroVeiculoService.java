@@ -2,8 +2,10 @@ package br.com.mantensy.service;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.springframework.stereotype.Service;
@@ -11,11 +13,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import br.com.mantensy.dto.ItemRegistroRequest;
 import br.com.mantensy.dto.ItemRegistroResponse;
+import br.com.mantensy.dto.RegistroVeiculoAprovacaoRequest;
 import br.com.mantensy.dto.RegistroVeiculoCadastroRequest;
 import br.com.mantensy.dto.RegistroVeiculoResponse;
+import br.com.mantensy.dto.ResolucaoAlertaRequest;
 import br.com.mantensy.entity.Alerta;
 import br.com.mantensy.entity.Empresa;
-import br.com.mantensy.entity.IntencaoResolucaoAlerta;
 import br.com.mantensy.entity.ItemRegistro;
 import br.com.mantensy.entity.PropriedadeVeiculo;
 import br.com.mantensy.entity.RegistroVeiculo;
@@ -27,17 +30,20 @@ import br.com.mantensy.enums.TipoRegistro;
 import br.com.mantensy.enums.TipoUsuario;
 import br.com.mantensy.exception.AcessoNegadoException;
 import br.com.mantensy.exception.AlertaDuplicadoNoRegistroException;
+import br.com.mantensy.exception.AlertaResolucaoDuplicadoException;
 import br.com.mantensy.exception.EmpresaNaoEncontradaParaUsuarioException;
+import br.com.mantensy.exception.ItemResolucaoDuplicadoException;
+import br.com.mantensy.exception.ItemResolucaoInvalidoException;
 import br.com.mantensy.exception.OrigemRegistroInvalidaException;
 import br.com.mantensy.exception.RegistroDesatualizadoException;
 import br.com.mantensy.exception.RegistroEmpresaProprietarioAlteradoException;
 import br.com.mantensy.exception.RegistroJaProcessadoException;
 import br.com.mantensy.exception.RegistroVeiculoNaoEncontradoException;
+import br.com.mantensy.exception.ResolucaoAlertaEmpresaNaoPermitidaException;
 import br.com.mantensy.exception.ResolucaoAlertaNaoPermitidaException;
 import br.com.mantensy.exception.UsuarioNaoEhEmpresaException;
 import br.com.mantensy.exception.VeiculoNaoEncontradoException;
 import br.com.mantensy.repository.EmpresaRepository;
-import br.com.mantensy.repository.IntencaoResolucaoAlertaRepository;
 import br.com.mantensy.repository.ItemRegistroRepository;
 import br.com.mantensy.repository.PropriedadeVeiculoRepository;
 import br.com.mantensy.repository.RegistroVeiculoRepository;
@@ -48,7 +54,6 @@ public class RegistroVeiculoService {
 
 	private final RegistroVeiculoRepository registroVeiculoRepository;
 	private final ItemRegistroRepository itemRegistroRepository;
-	private final IntencaoResolucaoAlertaRepository intencaoResolucaoAlertaRepository;
 	private final VeiculoRepository veiculoRepository;
 	private final EmpresaRepository empresaRepository;
 	private final PropriedadeVeiculoRepository propriedadeVeiculoRepository;
@@ -59,7 +64,6 @@ public class RegistroVeiculoService {
 
 	public RegistroVeiculoService(RegistroVeiculoRepository registroVeiculoRepository,
 			ItemRegistroRepository itemRegistroRepository,
-			IntencaoResolucaoAlertaRepository intencaoResolucaoAlertaRepository,
 			VeiculoRepository veiculoRepository,
 			EmpresaRepository empresaRepository,
 			PropriedadeVeiculoRepository propriedadeVeiculoRepository,
@@ -69,7 +73,6 @@ public class RegistroVeiculoService {
 			AutorizacaoVeiculoService autorizacaoVeiculoService) {
 		this.registroVeiculoRepository = registroVeiculoRepository;
 		this.itemRegistroRepository = itemRegistroRepository;
-		this.intencaoResolucaoAlertaRepository = intencaoResolucaoAlertaRepository;
 		this.veiculoRepository = veiculoRepository;
 		this.empresaRepository = empresaRepository;
 		this.propriedadeVeiculoRepository = propriedadeVeiculoRepository;
@@ -88,25 +91,25 @@ public class RegistroVeiculoService {
 		IdentificacaoRegistro identificacao = identificarUsuarioRegistrador(usuarioRegistrador, veiculo);
 
 		registroQuilometragemService.validarQuilometragem(veiculo, request.getQuilometragem());
-		validarTipoParaResolucaoAlertas(request.getTipo(), request.getItens());
+		validarResolucaoNoCadastro(identificacao.origem(), request.getTipo(), request.getItens());
 		validarAlertasDuplicados(request.getItens());
 
 		RegistroVeiculo registro = criarRegistro(request, veiculo, usuarioRegistrador, identificacao);
 		RegistroVeiculo registroSalvo = registroVeiculoRepository.save(registro);
 		List<ItemRegistro> itensSalvos = itemRegistroRepository.saveAll(criarItens(request.getItens(), registroSalvo));
-		List<ResolucaoAlerta> resolucoes = prepararResolucoes(request.getItens(), itensSalvos, veiculo);
-
 		if (registroSalvo.getStatus() == StatusRegistroVeiculo.APROVADO) {
+			List<ResolucaoAlerta> resolucoes = prepararResolucoesCadastro(
+					request.getItens(),
+					itensSalvos,
+					veiculo);
 			efetivarRegistroAprovado(registroSalvo, resolucoes);
-		} else {
-			salvarIntencoesResolucao(resolucoes);
 		}
 
 		return converterParaResponse(registroSalvo, itensSalvos);
 	}
 
 	@Transactional
-	public RegistroVeiculoResponse aprovar(Long id) {
+	public RegistroVeiculoResponse aprovar(Long id, RegistroVeiculoAprovacaoRequest request) {
 		Veiculo veiculo = bloquearVeiculoDoRegistro(id);
 		RegistroVeiculo registro = buscarRegistro(id);
 		validarRegistroEmpresarialPendente(registro);
@@ -124,17 +127,13 @@ public class RegistroVeiculoService {
 		}
 
 		List<ItemRegistro> itens = itemRegistroRepository.findByRegistroId(id);
-		List<ResolucaoAlerta> resolucoes = intencaoResolucaoAlertaRepository
-				.findByItemRegistroRegistroId(id).stream()
-				.map(intencao -> new ResolucaoAlerta(intencao.getAlerta(), intencao.getItemRegistro()))
-				.toList();
+		List<ResolucaoAlerta> resolucoes = prepararResolucoesAprovacao(request, registro, itens);
 		validarResolucoes(resolucoes, registro.getVeiculo());
 
 		registro.setStatus(StatusRegistroVeiculo.APROVADO);
 		registro.setDataRespostaProprietario(LocalDateTime.now());
 		registroVeiculoRepository.save(registro);
 		efetivarRegistroAprovado(registro, resolucoes);
-		intencaoResolucaoAlertaRepository.deleteByItemRegistroRegistroId(id);
 
 		return converterParaResponse(registro, itens);
 	}
@@ -151,7 +150,6 @@ public class RegistroVeiculoService {
 
 		registro.setStatus(StatusRegistroVeiculo.RECUSADO);
 		registro.setDataRespostaProprietario(LocalDateTime.now());
-		intencaoResolucaoAlertaRepository.deleteByItemRegistroRegistroId(id);
 		RegistroVeiculo registroSalvo = registroVeiculoRepository.save(registro);
 
 		return converterParaResponse(registroSalvo, itemRegistroRepository.findByRegistroId(id));
@@ -248,7 +246,7 @@ public class RegistroVeiculoService {
 				.toList();
 	}
 
-	private List<ResolucaoAlerta> prepararResolucoes(
+	private List<ResolucaoAlerta> prepararResolucoesCadastro(
 			List<ItemRegistroRequest> itensRequest,
 			List<ItemRegistro> itensSalvos,
 			Veiculo veiculo) {
@@ -268,17 +266,52 @@ public class RegistroVeiculoService {
 		return resolucoes;
 	}
 
-	private void salvarIntencoesResolucao(List<ResolucaoAlerta> resolucoes) {
-		List<IntencaoResolucaoAlerta> intencoes = resolucoes.stream()
-				.map(resolucao -> {
-					IntencaoResolucaoAlerta intencao = new IntencaoResolucaoAlerta();
-					intencao.setItemRegistro(resolucao.itemResolucao());
-					intencao.setAlerta(resolucao.alerta());
-					return intencao;
-				})
-				.toList();
-		if (!intencoes.isEmpty()) {
-			intencaoResolucaoAlertaRepository.saveAll(intencoes);
+	private List<ResolucaoAlerta> prepararResolucoesAprovacao(
+			RegistroVeiculoAprovacaoRequest request,
+			RegistroVeiculo registro,
+			List<ItemRegistro> itens) {
+		List<ResolucaoAlertaRequest> resolucoesRequest = request.getResolucoesAlertas() == null
+				? List.of()
+				: request.getResolucoesAlertas();
+		if (resolucoesRequest.isEmpty()) {
+			return List.of();
+		}
+
+		if (registro.getTipo() == TipoRegistro.ABASTECIMENTO) {
+			throw new ResolucaoAlertaNaoPermitidaException();
+		}
+
+		Map<Long, ItemRegistro> itensPorId = new HashMap<>();
+		itens.forEach(item -> itensPorId.put(item.getId(), item));
+		validarDuplicidadesAprovacao(resolucoesRequest);
+		List<ResolucaoAlerta> resolucoes = new ArrayList<>();
+
+		for (ResolucaoAlertaRequest resolucaoRequest : resolucoesRequest) {
+			ItemRegistro itemResolucao = itensPorId.get(resolucaoRequest.getItemRegistroId());
+			if (itemResolucao == null) {
+				throw new ItemResolucaoInvalidoException(resolucaoRequest.getItemRegistroId());
+			}
+
+			Alerta alerta = alertaService.buscarAlertaAtivoDoVeiculo(
+					resolucaoRequest.getAlertaId(),
+					registro.getVeiculo());
+			resolucoes.add(new ResolucaoAlerta(alerta, itemResolucao));
+		}
+
+		return resolucoes;
+	}
+
+	private void validarDuplicidadesAprovacao(List<ResolucaoAlertaRequest> resolucoes) {
+		Set<Long> alertasInformados = new HashSet<>();
+		Set<Long> itensInformados = new HashSet<>();
+
+		for (ResolucaoAlertaRequest resolucao : resolucoes) {
+			if (!alertasInformados.add(resolucao.getAlertaId())) {
+				throw new AlertaResolucaoDuplicadoException();
+			}
+			if (!itensInformados.add(resolucao.getItemRegistroId())) {
+				throw new ItemResolucaoDuplicadoException();
+			}
 		}
 	}
 
@@ -319,18 +352,22 @@ public class RegistroVeiculoService {
 		}
 	}
 
-	private void validarTipoParaResolucaoAlertas(
+	private void validarResolucaoNoCadastro(
+			OrigemRegistro origem,
 			TipoRegistro tipo,
 			List<ItemRegistroRequest> itens) {
-		if (tipo != TipoRegistro.ABASTECIMENTO) {
-			return;
-		}
-
 		boolean possuiAlertasParaResolver = itens.stream()
 				.map(ItemRegistroRequest::getAlertasResolvidosIds)
 				.anyMatch(alertasIds -> alertasIds != null && !alertasIds.isEmpty());
+		if (!possuiAlertasParaResolver) {
+			return;
+		}
 
-		if (possuiAlertasParaResolver) {
+		if (origem == OrigemRegistro.EMPRESA) {
+			throw new ResolucaoAlertaEmpresaNaoPermitidaException();
+		}
+
+		if (tipo == TipoRegistro.ABASTECIMENTO) {
 			throw new ResolucaoAlertaNaoPermitidaException();
 		}
 	}

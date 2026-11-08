@@ -254,7 +254,11 @@ public class TratadorGlobalExcecoes {
 	@ExceptionHandler({
 			AlertaNaoPertenceAoVeiculoException.class,
 			AlertaDuplicadoNoRegistroException.class,
-			ResolucaoAlertaNaoPermitidaException.class
+			AlertaResolucaoDuplicadoException.class,
+			ResolucaoAlertaNaoPermitidaException.class,
+			ResolucaoAlertaEmpresaNaoPermitidaException.class,
+			ItemResolucaoInvalidoException.class,
+			ItemResolucaoDuplicadoException.class
 	})
 	public ResponseEntity<RespostaErro> tratarAlertaInvalido(RuntimeException exception) {
 		HttpStatus status = HttpStatus.BAD_REQUEST;

@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import br.com.mantensy.dto.RegistroVeiculoCadastroRequest;
+import br.com.mantensy.dto.RegistroVeiculoAprovacaoRequest;
 import br.com.mantensy.dto.RegistroVeiculoResponse;
 import br.com.mantensy.enums.StatusRegistroVeiculo;
 import br.com.mantensy.service.RegistroVeiculoService;
@@ -64,8 +65,10 @@ public class RegistroVeiculoController {
 
 	@PatchMapping("/{id}/aprovar")
 	@PreAuthorize("hasRole('PROPRIETARIO')")
-	public RegistroVeiculoResponse aprovar(@PathVariable Long id) {
-		return registroVeiculoService.aprovar(id);
+	public RegistroVeiculoResponse aprovar(
+			@PathVariable Long id,
+			@Valid @RequestBody RegistroVeiculoAprovacaoRequest request) {
+		return registroVeiculoService.aprovar(id, request);
 	}
 
 	@PatchMapping("/{id}/recusar")

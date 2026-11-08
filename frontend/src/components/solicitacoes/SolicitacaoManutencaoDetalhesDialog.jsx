@@ -16,7 +16,9 @@ import {
   useMediaQuery,
 } from '@mui/material'
 import { useTheme } from '@mui/material/styles'
+import { listarAlertasPorVeiculo } from '../../api/alertas'
 import { aprovarRegistro, recusarRegistro } from '../../api/registros'
+import SelecaoAlertasSolicitacao from './SelecaoAlertasSolicitacao'
 import {
   apresentarTipoRegistro,
   formatarData,
@@ -25,6 +27,11 @@ import {
   formatarQuantidade,
   formatarQuilometragem,
 } from '../../utils/formatadores'
+import {
+  atualizarSelecaoAlerta,
+  manterSelecoesDeAlertasAtivos,
+  montarResolucoesAlertas,
+} from '../../utils/resolucoesAlertas'
 
 function apresentarMeses(valor) {
   return `${valor} ${valor === 1 ? 'mês' : 'meses'}`
@@ -32,6 +39,18 @@ function apresentarMeses(valor) {
 
 function apresentarEmpresa(registro) {
   return registro.nomeFantasiaEmpresa?.trim() || 'Uma empresa'
+}
+
+function permiteResolverAlertas(tipo) {
+  return tipo === 'MANUTENCAO' || tipo === 'TROCA_OLEO'
+}
+
+function mensagemErroAlertas(falha) {
+  if (falha.response?.status === 403) {
+    return 'Você não possui permissão para visualizar os alertas deste veículo.'
+  }
+
+  return 'Não foi possível carregar os alertas ativos deste veículo.'
 }
 
 function mensagemErroOperacao(falha) {
@@ -151,6 +170,10 @@ export default function SolicitacaoManutencaoDetalhesDialog({
   const [operacao, setOperacao] = useState('')
   const [operacaoConcluida, setOperacaoConcluida] = useState(false)
   const [erroOperacao, setErroOperacao] = useState('')
+  const [alertas, setAlertas] = useState([])
+  const [carregandoAlertas, setCarregandoAlertas] = useState(false)
+  const [erroAlertas, setErroAlertas] = useState('')
+  const [selecoesAlertas, setSelecoesAlertas] = useState({})
 
   useEffect(() => {
     if (!aberto) return
@@ -159,12 +182,22 @@ export default function SolicitacaoManutencaoDetalhesDialog({
     setOperacao('')
     setOperacaoConcluida(false)
     setErroOperacao('')
-  }, [aberto])
+    setAlertas([])
+    setErroAlertas('')
+    setSelecoesAlertas({})
+
+    if (registro && permiteResolverAlertas(registro.tipo)) {
+      carregarAlertas()
+    } else {
+      setCarregandoAlertas(false)
+    }
+  }, [aberto, registro?.id])
 
   if (!registro) return null
 
   const itens = Array.isArray(registro.itens) ? registro.itens : []
   const observacao = registro.observacao?.trim()
+  const exibeResolucaoAlertas = permiteResolverAlertas(registro.tipo)
   const processando = Boolean(operacao)
   const aprovando = operacao === 'aprovar'
   const recusando = operacao === 'recusar'
@@ -175,6 +208,9 @@ export default function SolicitacaoManutencaoDetalhesDialog({
 
   function abrirConfirmacao(acao) {
     if (processandoRef.current || operacaoConcluida) return
+
+    if (acao === 'aprovar' && carregandoAlertas) return
+
     setErroOperacao('')
     setAcaoConfirmacao(acao)
   }
@@ -183,6 +219,36 @@ export default function SolicitacaoManutencaoDetalhesDialog({
     if (!processandoRef.current) {
       setAcaoConfirmacao(null)
       setErroOperacao('')
+    }
+  }
+
+  async function carregarAlertas() {
+    if (!registro || !permiteResolverAlertas(registro.tipo)) return
+
+    setCarregandoAlertas(true)
+    setErroAlertas('')
+
+    try {
+      const resposta = await listarAlertasPorVeiculo(registro.veiculoId)
+      const alertasAtivos = Array.isArray(resposta) ? resposta : []
+      setAlertas(alertasAtivos)
+      setSelecoesAlertas((atuais) => manterSelecoesDeAlertasAtivos(atuais, alertasAtivos))
+    } catch (falha) {
+      setAlertas([])
+      setSelecoesAlertas({})
+      setErroAlertas(mensagemErroAlertas(falha))
+    } finally {
+      setCarregandoAlertas(false)
+    }
+  }
+
+  function alterarSelecaoAlerta(itemRegistroId, alertaId) {
+    setSelecoesAlertas((atuais) => atualizarSelecaoAlerta(atuais, itemRegistroId, alertaId))
+  }
+
+  function montarAprovacao() {
+    return {
+      resolucoesAlertas: montarResolucoesAlertas(selecoesAlertas),
     }
   }
 
@@ -197,12 +263,19 @@ export default function SolicitacaoManutencaoDetalhesDialog({
     let resposta
 
     try {
-      resposta = acao === 'aprovar' ? await aprovarRegistro(registro.id) : await recusarRegistro(registro.id)
+      resposta =
+        acao === 'aprovar'
+          ? await aprovarRegistro(registro.id, montarAprovacao())
+          : await recusarRegistro(registro.id)
     } catch (falha) {
+      const mensagem = mensagemErroOperacao(falha)
+      if (acao === 'aprovar' && falha.response?.status === 409) {
+        await carregarAlertas()
+      }
       processandoRef.current = false
       setOperacao('')
       setOperacaoConcluida(false)
-      setErroOperacao(mensagemErroOperacao(falha))
+      setErroOperacao(mensagem)
       return
     }
 
@@ -309,6 +382,20 @@ export default function SolicitacaoManutencaoDetalhesDialog({
                 </Stack>
               )}
             </Box>
+
+            {exibeResolucaoAlertas && (
+              <SelecaoAlertasSolicitacao
+                alertas={alertas}
+                itens={itens}
+                selecoes={selecoesAlertas}
+                carregando={carregandoAlertas}
+                erro={erroAlertas}
+                aoAlterar={alterarSelecaoAlerta}
+                aoRecarregar={carregarAlertas}
+                desabilitado={processando || operacaoConcluida}
+              />
+            )}
+
           </Stack>
         </DialogContent>
         <DialogActions sx={{ p: 2.5, flexWrap: 'wrap' }}>
@@ -327,7 +414,7 @@ export default function SolicitacaoManutencaoDetalhesDialog({
           <Button
             variant="contained"
             onClick={() => abrirConfirmacao('aprovar')}
-            disabled={processando || operacaoConcluida}
+            disabled={processando || operacaoConcluida || (exibeResolucaoAlertas && carregandoAlertas)}
           >
             {aprovando ? 'Aprovando...' : 'Aprovar'}
           </Button>
@@ -342,7 +429,7 @@ export default function SolicitacaoManutencaoDetalhesDialog({
           <Stack spacing={2}>
             <Typography color="text.secondary">
               {acaoConfirmacao === 'aprovar'
-                ? 'Após a aprovação, este registro fará parte do histórico oficial do veículo.'
+                ? `Após a aprovação, este registro fará parte do histórico oficial do veículo. ${Object.keys(selecoesAlertas).length} alerta(s) selecionado(s) será(ão) resolvido(s).`
                 : 'Tem certeza de que deseja recusar este registro? Ele não será incluído no histórico oficial do veículo.'}
             </Typography>
             {erroOperacao && <Alert severity="error">{erroOperacao}</Alert>}

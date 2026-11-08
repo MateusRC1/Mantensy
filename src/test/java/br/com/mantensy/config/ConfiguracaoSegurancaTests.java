@@ -1,5 +1,6 @@
 package br.com.mantensy.config;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -30,8 +31,11 @@ import br.com.mantensy.controller.TransferenciaVeiculoController;
 import br.com.mantensy.controller.UsuarioController;
 import br.com.mantensy.controller.VeiculoController;
 import br.com.mantensy.dto.LoginResponse;
+import br.com.mantensy.dto.RegistroVeiculoAprovacaoRequest;
 import br.com.mantensy.dto.UsuarioAutenticadoResponse;
 import br.com.mantensy.enums.TipoUsuario;
+import br.com.mantensy.exception.AlertaResolucaoDuplicadoException;
+import br.com.mantensy.exception.ItemResolucaoDuplicadoException;
 import br.com.mantensy.exception.RegistroDesatualizadoException;
 import br.com.mantensy.exception.SenhaAtualInvalidaException;
 import br.com.mantensy.service.AlertaService;
@@ -324,7 +328,10 @@ class ConfiguracaoSegurancaTests {
 		mockMvc.perform(get("/api/registros/pendentes/meus").with(jwtProprietario()))
 				.andExpect(status().isOk());
 
-		mockMvc.perform(patch("/api/registros/15/aprovar").with(jwtProprietario()))
+		mockMvc.perform(patch("/api/registros/15/aprovar")
+				.with(jwtProprietario())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{}"))
 				.andExpect(status().isOk());
 
 		mockMvc.perform(patch("/api/registros/15/recusar").with(jwtProprietario()))
@@ -339,7 +346,10 @@ class ConfiguracaoSegurancaTests {
 		mockMvc.perform(get("/api/registros/pendentes/meus").with(jwtEmpresa()))
 				.andExpect(status().isForbidden());
 
-		mockMvc.perform(patch("/api/registros/15/aprovar").with(jwtEmpresa()))
+		mockMvc.perform(patch("/api/registros/15/aprovar")
+				.with(jwtEmpresa())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{}"))
 				.andExpect(status().isForbidden());
 
 		mockMvc.perform(patch("/api/registros/15/recusar").with(jwtEmpresa()))
@@ -348,12 +358,60 @@ class ConfiguracaoSegurancaTests {
 
 	@Test
 	void deveRetornarConflitoQuandoRegistroNaoPodeMaisSerAprovado() throws Exception {
-		when(registroVeiculoService.aprovar(15L)).thenThrow(new RegistroDesatualizadoException());
+		when(registroVeiculoService.aprovar(
+				org.mockito.ArgumentMatchers.eq(15L),
+				any(RegistroVeiculoAprovacaoRequest.class)))
+				.thenThrow(new RegistroDesatualizadoException());
 
-		mockMvc.perform(patch("/api/registros/15/aprovar").with(jwtProprietario()))
+		mockMvc.perform(patch("/api/registros/15/aprovar")
+				.with(jwtProprietario())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{}"))
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.status").value(409))
 				.andExpect(jsonPath("$.erro").value("Conflito"));
+	}
+
+	@Test
+	void deveRetornarBadRequestQuandoAlertaSeRepeteNaAprovacao() throws Exception {
+		when(registroVeiculoService.aprovar(
+				org.mockito.ArgumentMatchers.eq(15L),
+				any(RegistroVeiculoAprovacaoRequest.class)))
+				.thenThrow(new AlertaResolucaoDuplicadoException());
+
+		mockMvc.perform(patch("/api/registros/15/aprovar")
+				.with(jwtProprietario())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{"resolucoesAlertas":[
+						  {"alertaId":10,"itemRegistroId":35},
+						  {"alertaId":10,"itemRegistroId":36}
+						]}
+						"""))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.mensagem")
+						.value("O mesmo alerta não pode ser associado a mais de um item."));
+	}
+
+	@Test
+	void deveRetornarBadRequestQuandoItemSeRepeteNaAprovacao() throws Exception {
+		when(registroVeiculoService.aprovar(
+				org.mockito.ArgumentMatchers.eq(15L),
+				any(RegistroVeiculoAprovacaoRequest.class)))
+				.thenThrow(new ItemResolucaoDuplicadoException());
+
+		mockMvc.perform(patch("/api/registros/15/aprovar")
+				.with(jwtProprietario())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{"resolucoesAlertas":[
+						  {"alertaId":10,"itemRegistroId":35},
+						  {"alertaId":11,"itemRegistroId":35}
+						]}
+						"""))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.mensagem")
+						.value("Um item do registro pode resolver no máximo um alerta."));
 	}
 
 	@Test

@@ -202,6 +202,31 @@ public class TratadorGlobalExcecoes {
 		return ResponseEntity.status(status).body(resposta);
 	}
 
+	@ExceptionHandler({CodigoAutorizacaoInvalidoException.class, VeiculoObrigatorioRegistroException.class})
+	public ResponseEntity<RespostaErro> tratarAutorizacaoOficinaInvalida(RuntimeException exception) {
+		HttpStatus status = HttpStatus.BAD_REQUEST;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Requisição inválida",
+				exception.getMessage(),
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
+	@ExceptionHandler(GeracaoCodigoAutorizacaoException.class)
+	public ResponseEntity<RespostaErro> tratarFalhaGeracaoCodigoAutorizacao(
+			GeracaoCodigoAutorizacaoException exception) {
+		HttpStatus status = HttpStatus.SERVICE_UNAVAILABLE;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Serviço temporariamente indisponível",
+				exception.getMessage(),
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
 	@ExceptionHandler(EmpresaNaoEncontradaParaUsuarioException.class)
 	public ResponseEntity<RespostaErro> tratarEmpresaNaoEncontradaParaUsuario(
 			EmpresaNaoEncontradaParaUsuarioException exception) {

@@ -9,6 +9,7 @@ const ProprietarioLayout = lazy(() => import('../layouts/ProprietarioLayout'))
 const EmpresaHomePage = lazy(() => import('../pages/EmpresaHomePage'))
 const LoginPage = lazy(() => import('../pages/LoginPage'))
 const MeusVeiculosPage = lazy(() => import('../pages/MeusVeiculosPage'))
+const NovaManutencaoEmpresaPage = lazy(() => import('../pages/NovaManutencaoEmpresaPage'))
 const ProprietarioHomePage = lazy(() => import('../pages/ProprietarioHomePage'))
 const RegistrosEnviadosEmpresaPage = lazy(() => import('../pages/RegistrosEnviadosEmpresaPage'))
 const SolicitacoesManutencaoPage = lazy(() => import('../pages/SolicitacoesManutencaoPage'))
@@ -57,6 +58,7 @@ export default function AppRoutes() {
           <Route path="/empresa" element={<EmpresaLayout />}>
             <Route index element={<EmpresaHomePage />} />
             <Route path="registros" element={<RegistrosEnviadosEmpresaPage />} />
+            <Route path="nova-manutencao" element={<NovaManutencaoEmpresaPage />} />
           </Route>
         </Route>
 

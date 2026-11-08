@@ -11,8 +11,9 @@ import jakarta.validation.constraints.Size;
 
 public class RegistroVeiculoCadastroRequest {
 
-	@NotNull(message = "O veículo é obrigatório")
 	private Long veiculoId;
+
+	private String codigoAutorizacao;
 
 	@NotNull(message = "O tipo de registro é obrigatório")
 	private TipoRegistro tipo;
@@ -40,6 +41,14 @@ public class RegistroVeiculoCadastroRequest {
 
 	public void setVeiculoId(Long veiculoId) {
 		this.veiculoId = veiculoId;
+	}
+
+	public String getCodigoAutorizacao() {
+		return codigoAutorizacao;
+	}
+
+	public void setCodigoAutorizacao(String codigoAutorizacao) {
+		this.codigoAutorizacao = codigoAutorizacao;
 	}
 
 	public TipoRegistro getTipo() {

@@ -18,6 +18,7 @@ import br.com.mantensy.dto.RegistroVeiculoCadastroRequest;
 import br.com.mantensy.dto.RegistroVeiculoResponse;
 import br.com.mantensy.dto.ResolucaoAlertaRequest;
 import br.com.mantensy.entity.Alerta;
+import br.com.mantensy.entity.AutorizacaoOficina;
 import br.com.mantensy.entity.Empresa;
 import br.com.mantensy.entity.ItemRegistro;
 import br.com.mantensy.entity.PropriedadeVeiculo;
@@ -43,6 +44,7 @@ import br.com.mantensy.exception.ResolucaoAlertaEmpresaNaoPermitidaException;
 import br.com.mantensy.exception.ResolucaoAlertaNaoPermitidaException;
 import br.com.mantensy.exception.UsuarioNaoEhEmpresaException;
 import br.com.mantensy.exception.VeiculoNaoEncontradoException;
+import br.com.mantensy.exception.VeiculoObrigatorioRegistroException;
 import br.com.mantensy.repository.EmpresaRepository;
 import br.com.mantensy.repository.ItemRegistroRepository;
 import br.com.mantensy.repository.PropriedadeVeiculoRepository;
@@ -61,6 +63,7 @@ public class RegistroVeiculoService {
 	private final AlertaService alertaService;
 	private final UsuarioAutenticadoService usuarioAutenticadoService;
 	private final AutorizacaoVeiculoService autorizacaoVeiculoService;
+	private final AutorizacaoOficinaService autorizacaoOficinaService;
 
 	public RegistroVeiculoService(RegistroVeiculoRepository registroVeiculoRepository,
 			ItemRegistroRepository itemRegistroRepository,
@@ -70,7 +73,8 @@ public class RegistroVeiculoService {
 			RegistroQuilometragemService registroQuilometragemService,
 			AlertaService alertaService,
 			UsuarioAutenticadoService usuarioAutenticadoService,
-			AutorizacaoVeiculoService autorizacaoVeiculoService) {
+			AutorizacaoVeiculoService autorizacaoVeiculoService,
+			AutorizacaoOficinaService autorizacaoOficinaService) {
 		this.registroVeiculoRepository = registroVeiculoRepository;
 		this.itemRegistroRepository = itemRegistroRepository;
 		this.veiculoRepository = veiculoRepository;
@@ -80,15 +84,15 @@ public class RegistroVeiculoService {
 		this.alertaService = alertaService;
 		this.usuarioAutenticadoService = usuarioAutenticadoService;
 		this.autorizacaoVeiculoService = autorizacaoVeiculoService;
+		this.autorizacaoOficinaService = autorizacaoOficinaService;
 	}
 
 	@Transactional
 	public RegistroVeiculoResponse cadastrar(RegistroVeiculoCadastroRequest request) {
 		Usuario usuarioRegistrador = usuarioAutenticadoService.getUsuario();
-		Veiculo veiculo = usuarioRegistrador.getTipoUsuario() == TipoUsuario.PROPRIETARIO
-				? buscarVeiculoParaAtualizacao(request.getVeiculoId())
-				: buscarVeiculo(request.getVeiculoId());
-		IdentificacaoRegistro identificacao = identificarUsuarioRegistrador(usuarioRegistrador, veiculo);
+		ContextoCadastro contexto = prepararContextoCadastro(request, usuarioRegistrador);
+		Veiculo veiculo = contexto.veiculo();
+		IdentificacaoRegistro identificacao = contexto.identificacao();
 
 		registroQuilometragemService.validarQuilometragem(veiculo, request.getQuilometragem());
 		validarResolucaoNoCadastro(identificacao.origem(), request.getTipo(), request.getItens());
@@ -104,8 +108,40 @@ public class RegistroVeiculoService {
 					veiculo);
 			efetivarRegistroAprovado(registroSalvo, resolucoes);
 		}
+		if (contexto.autorizacaoOficina() != null) {
+			autorizacaoOficinaService.marcarUtilizada(
+					contexto.autorizacaoOficina(),
+					identificacao.empresa());
+		}
 
 		return converterParaResponse(registroSalvo, itensSalvos);
+	}
+
+	private ContextoCadastro prepararContextoCadastro(
+			RegistroVeiculoCadastroRequest request,
+			Usuario usuarioRegistrador) {
+		if (usuarioRegistrador.getTipoUsuario() == TipoUsuario.PROPRIETARIO) {
+			if (request.getVeiculoId() == null) {
+				throw new VeiculoObrigatorioRegistroException();
+			}
+			Veiculo veiculo = buscarVeiculoParaAtualizacao(request.getVeiculoId());
+			return new ContextoCadastro(
+					veiculo,
+					null,
+					identificarUsuarioRegistrador(usuarioRegistrador, veiculo));
+		}
+
+		if (usuarioRegistrador.getTipoUsuario() == TipoUsuario.EMPRESA) {
+			validarRegistroDaEmpresa(usuarioRegistrador);
+			AutorizacaoOficinaService.PreparacaoConsumo preparacao = autorizacaoOficinaService
+					.prepararConsumo(request.getCodigoAutorizacao(), usuarioRegistrador);
+			return new ContextoCadastro(
+					preparacao.veiculo(),
+					preparacao.autorizacao(),
+					identificarUsuarioRegistrador(usuarioRegistrador, preparacao.veiculo()));
+		}
+
+		throw new OrigemRegistroInvalidaException();
 	}
 
 	@Transactional
@@ -519,6 +555,12 @@ public class RegistroVeiculoService {
 			Empresa empresa,
 			Usuario proprietarioNoEnvio,
 			StatusRegistroVeiculo status) {
+	}
+
+	private record ContextoCadastro(
+			Veiculo veiculo,
+			AutorizacaoOficina autorizacaoOficina,
+			IdentificacaoRegistro identificacao) {
 	}
 
 	private record ResolucaoAlerta(Alerta alerta, ItemRegistro itemResolucao) {

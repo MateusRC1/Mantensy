@@ -46,6 +46,14 @@ function IconeRegistros() {
   )
 }
 
+function IconeNovaManutencao() {
+  return (
+    <SvgIcon>
+      <path d="M19.4 13a7.5 7.5 0 0 1-9.4 9.4l4.3-4.3-2.4-2.4-4.3 4.3A7.5 7.5 0 0 1 17 10.6l-3.5 3.5 2.4 2.4 3.5-3.5ZM5 3h2v3h3v2H7v3H5V8H2V6h3V3Z" />
+    </SvgIcon>
+  )
+}
+
 function IconeSair() {
   return (
     <SvgIcon>
@@ -96,12 +104,24 @@ export default function EmpresaLayout() {
           component={NavLink}
           to="/empresa/registros"
           onClick={fecharMenu}
-          sx={{ '&.active': { bgcolor: 'primary.main', color: 'primary.contrastText' } }}
+          sx={{ mb: 0.5, '&.active': { bgcolor: 'primary.main', color: 'primary.contrastText' } }}
         >
           <ListItemIcon sx={{ minWidth: 40, color: 'inherit' }}>
             <IconeRegistros />
           </ListItemIcon>
           <ListItemText primary="Registros enviados" />
+        </ListItemButton>
+
+        <ListItemButton
+          component={NavLink}
+          to="/empresa/nova-manutencao"
+          onClick={fecharMenu}
+          sx={{ '&.active': { bgcolor: 'primary.main', color: 'primary.contrastText' } }}
+        >
+          <ListItemIcon sx={{ minWidth: 40, color: 'inherit' }}>
+            <IconeNovaManutencao />
+          </ListItemIcon>
+          <ListItemText primary="Nova manutenção" />
         </ListItemButton>
       </List>
 

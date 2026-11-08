@@ -19,6 +19,8 @@ mantensy:
   jwt:
     secret: ${JWT_SECRET:}
     expiracao-minutos: 480
+  autorizacao-oficina:
+    codigo-secret: ${MANTENSY_AUTH_CODE_SECRET:}
   alertas:
     antecedencia-km: 1000
     antecedencia-dias: 30

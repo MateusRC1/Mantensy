@@ -18,6 +18,7 @@ import { buscarVeiculoPorId, listarHistoricoQuilometragem } from '../api/veiculo
 import AlertasVeiculo from '../components/alertas/AlertasVeiculo'
 import HistoricoManutencoes from '../components/registros/HistoricoManutencoes'
 import RegistroVeiculoCadastroDialog from '../components/registros/RegistroVeiculoCadastroDialog'
+import AutorizacaoOficinaDialog from '../components/veiculos/AutorizacaoOficinaDialog'
 import AtualizarQuilometragemDialog from '../components/veiculos/AtualizarQuilometragemDialog'
 import HistoricoQuilometragem from '../components/veiculos/HistoricoQuilometragem'
 import { formatarQuilometragem } from '../utils/formatadores'
@@ -109,6 +110,7 @@ export default function VeiculoDetalhesPage() {
   const [erroAlertas, setErroAlertas] = useState('')
   const [dialogQuilometragemAberto, setDialogQuilometragemAberto] = useState(false)
   const [dialogRegistroAberto, setDialogRegistroAberto] = useState(false)
+  const [dialogAutorizacaoAberto, setDialogAutorizacaoAberto] = useState(false)
   const [alertaInicialRegistro, setAlertaInicialRegistro] = useState(null)
   const [mensagemSucesso, setMensagemSucesso] = useState('')
 
@@ -298,6 +300,9 @@ export default function VeiculoDetalhesPage() {
                   <Button variant="contained" onClick={() => abrirCadastroRegistro()}>
                     Registrar serviço
                   </Button>
+                  <Button variant="outlined" onClick={() => setDialogAutorizacaoAberto(true)}>
+                    Autorizar oficina
+                  </Button>
                   <Button variant="outlined" onClick={() => setDialogQuilometragemAberto(true)}>
                     Atualizar quilometragem
                   </Button>
@@ -343,6 +348,12 @@ export default function VeiculoDetalhesPage() {
               alertaInicial={alertaInicialRegistro}
               aoFechar={fecharCadastroRegistro}
               aoCadastrar={concluirCadastroRegistro}
+            />
+
+            <AutorizacaoOficinaDialog
+              aberto={dialogAutorizacaoAberto}
+              veiculoId={veiculo.id}
+              aoFechar={() => setDialogAutorizacaoAberto(false)}
             />
           </>
         )}

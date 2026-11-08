@@ -15,9 +15,14 @@ export default function EmpresaHomePage() {
           <Typography color="text.secondary">
             Olá, {usuario.nome}. Acompanhe os registros enviados aos proprietários.
           </Typography>
-          <Button component={RouterLink} to="/empresa/registros" variant="contained">
-            Registros enviados
-          </Button>
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
+            <Button component={RouterLink} to="/empresa/registros" variant="contained">
+              Registros enviados
+            </Button>
+            <Button component={RouterLink} to="/empresa/nova-manutencao" variant="outlined">
+              Nova manutenção
+            </Button>
+          </Stack>
         </Stack>
       </Paper>
     </Container>

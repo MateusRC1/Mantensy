@@ -24,6 +24,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import br.com.mantensy.controller.AlertaController;
 import br.com.mantensy.controller.AuthController;
+import br.com.mantensy.controller.AutorizacaoOficinaController;
 import br.com.mantensy.controller.EmpresaController;
 import br.com.mantensy.controller.HealthController;
 import br.com.mantensy.controller.RegistroVeiculoController;
@@ -40,6 +41,7 @@ import br.com.mantensy.exception.RegistroDesatualizadoException;
 import br.com.mantensy.exception.SenhaAtualInvalidaException;
 import br.com.mantensy.service.AlertaService;
 import br.com.mantensy.service.AuthService;
+import br.com.mantensy.service.AutorizacaoOficinaService;
 import br.com.mantensy.service.EmpresaService;
 import br.com.mantensy.service.RegistroQuilometragemService;
 import br.com.mantensy.service.RegistroVeiculoService;
@@ -54,6 +56,7 @@ import br.com.mantensy.service.VeiculoService;
 		EmpresaController.class,
 		VeiculoController.class,
 		RegistroVeiculoController.class,
+		AutorizacaoOficinaController.class,
 		TransferenciaVeiculoController.class,
 		AlertaController.class
 })
@@ -90,6 +93,9 @@ class ConfiguracaoSegurancaTests {
 
 	@MockitoBean
 	private AlertaService alertaService;
+
+	@MockitoBean
+	private AutorizacaoOficinaService autorizacaoOficinaService;
 
 	@MockitoBean
 	private JwtDecoder jwtDecoder;
@@ -477,6 +483,27 @@ class ConfiguracaoSegurancaTests {
 				.andExpect(status().isOk());
 
 		mockMvc.perform(get("/api/registros/enviados/minha-empresa").with(jwtProprietario()))
+				.andExpect(status().isForbidden());
+	}
+
+	@Test
+	void deveRestringirGeracaoEValidacaoDeCodigoAoPerfilCorreto() throws Exception {
+		mockMvc.perform(post("/api/veiculos/10/autorizacoes-oficina").with(jwtProprietario()))
+				.andExpect(status().isCreated());
+
+		mockMvc.perform(post("/api/veiculos/10/autorizacoes-oficina").with(jwtEmpresa()))
+				.andExpect(status().isForbidden());
+
+		mockMvc.perform(post("/api/autorizacoes-oficina/validar")
+				.with(jwtEmpresa())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"codigo\":\"K7M4P2XR\"}"))
+				.andExpect(status().isOk());
+
+		mockMvc.perform(post("/api/autorizacoes-oficina/validar")
+				.with(jwtProprietario())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"codigo\":\"K7M4P2XR\"}"))
 				.andExpect(status().isForbidden());
 	}
 

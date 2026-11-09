@@ -13,6 +13,7 @@ import {
   Stack,
   Typography,
 } from '@mui/material'
+import { useSearchParams } from 'react-router-dom'
 import { listarRegistrosEnviados } from '../api/registros'
 import RegistroEnviadoCard from '../components/empresa/RegistroEnviadoCard'
 import RegistroEnviadoDetalhesDialog from '../components/empresa/RegistroEnviadoDetalhesDialog'
@@ -29,6 +30,8 @@ const MENSAGENS_VAZIAS = {
   APROVADO: 'Nenhum registro aprovado encontrado.',
   RECUSADO: 'Nenhum registro recusado encontrado.',
 }
+
+const STATUS_VALIDOS = new Set(['PENDENTE_APROVACAO', 'APROVADO', 'RECUSADO'])
 
 function ListaCarregando() {
   return (
@@ -62,12 +65,22 @@ function mensagemErroListagem(falha) {
 }
 
 export default function RegistrosEnviadosEmpresaPage() {
-  const [status, setStatus] = useState('')
+  const [parametrosBusca, setParametrosBusca] = useSearchParams()
   const [tentativa, setTentativa] = useState(0)
   const [registros, setRegistros] = useState([])
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState('')
   const [registroSelecionado, setRegistroSelecionado] = useState(null)
+  const statusInformado = parametrosBusca.get('status')
+  const status = STATUS_VALIDOS.has(statusInformado) ? statusInformado : ''
+
+  useEffect(() => {
+    if (!statusInformado || STATUS_VALIDOS.has(statusInformado)) return
+
+    const parametrosNormalizados = new URLSearchParams(parametrosBusca)
+    parametrosNormalizados.delete('status')
+    setParametrosBusca(parametrosNormalizados, { replace: true })
+  }, [parametrosBusca, setParametrosBusca, statusInformado])
 
   useEffect(() => {
     let ativo = true
@@ -124,7 +137,16 @@ export default function RegistrosEnviadosEmpresaPage() {
               label="Status"
               onChange={(evento) => {
                 setRegistroSelecionado(null)
-                setStatus(evento.target.value)
+                const novoStatus = evento.target.value
+                const novosParametros = new URLSearchParams(parametrosBusca)
+
+                if (novoStatus) {
+                  novosParametros.set('status', novoStatus)
+                } else {
+                  novosParametros.delete('status')
+                }
+
+                setParametrosBusca(novosParametros)
               }}
             >
               {FILTROS.map((filtro) => (

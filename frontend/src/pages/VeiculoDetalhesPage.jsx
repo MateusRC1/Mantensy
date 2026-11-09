@@ -5,6 +5,7 @@ import {
   Button,
   Container,
   Divider,
+  Grid,
   Paper,
   Skeleton,
   Snackbar,
@@ -237,7 +238,7 @@ export default function VeiculoDetalhesPage() {
   }
 
   return (
-    <Container maxWidth="md" sx={{ py: { xs: 3, sm: 5 } }}>
+    <Container maxWidth="lg" sx={{ py: { xs: 3, sm: 5 } }}>
       <Stack spacing={3}>
         <Box>
           <Button component={Link} to="/proprietario/veiculos" color="inherit" sx={{ mb: 1 }}>
@@ -254,25 +255,6 @@ export default function VeiculoDetalhesPage() {
 
         {!carregando && !erro && veiculo && (
           <>
-            <Paper component="section" variant="outlined" sx={{ p: { xs: 3, sm: 4 } }}>
-              <Typography component="h2" variant="h4" fontWeight={800}>
-                {veiculo.marca} {veiculo.modelo}
-              </Typography>
-              <Typography color="primary.main" fontWeight={800} sx={{ mt: 0.5 }}>
-                {veiculo.placa}
-              </Typography>
-
-              {veiculo.ano != null && (
-                <>
-                  <Divider sx={{ my: 2.5 }} />
-                  <Typography variant="body2" color="text.secondary">
-                    Ano
-                  </Typography>
-                  <Typography fontWeight={700}>{veiculo.ano}</Typography>
-                </>
-              )}
-            </Paper>
-
             <Paper
               component="section"
               variant="outlined"
@@ -282,56 +264,87 @@ export default function VeiculoDetalhesPage() {
                 bgcolor: 'rgba(11, 95, 255, 0.04)',
               }}
             >
-              <Stack
-                direction={{ xs: 'column', sm: 'row' }}
-                justifyContent="space-between"
-                alignItems={{ xs: 'stretch', sm: 'center' }}
-                spacing={2.5}
-              >
+              <Stack spacing={3}>
                 <Box>
-                  <Typography color="text.secondary" fontWeight={600}>
-                    Quilometragem atual
+                  <Typography component="h2" variant="h4" fontWeight={800}>
+                    {veiculo.marca} {veiculo.modelo}
                   </Typography>
-                  <Typography variant="h3" color="secondary.main" fontWeight={800} sx={{ mt: 0.5 }}>
-                    {formatarQuilometragem(veiculo.quilometragemAtual)}
+                  <Typography color="primary.main" fontWeight={800} sx={{ mt: 0.5 }}>
+                    {veiculo.placa}
                   </Typography>
+                  {veiculo.ano != null && (
+                    <Typography color="text.secondary" sx={{ mt: 1 }}>
+                      Ano {veiculo.ano}
+                    </Typography>
+                  )}
                 </Box>
-                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
-                  <Button variant="contained" onClick={() => abrirCadastroRegistro()}>
-                    Registrar serviço
-                  </Button>
-                  <Button variant="outlined" onClick={() => setDialogAutorizacaoAberto(true)}>
-                    Autorizar oficina
-                  </Button>
-                  <Button variant="outlined" onClick={() => setDialogQuilometragemAberto(true)}>
-                    Atualizar quilometragem
-                  </Button>
+
+                <Divider />
+
+                <Stack
+                  direction={{ xs: 'column', sm: 'row' }}
+                  justifyContent="space-between"
+                  alignItems={{ xs: 'stretch', sm: 'center' }}
+                  spacing={2.5}
+                >
+                  <Box>
+                    <Typography color="text.secondary" fontWeight={600}>
+                      Quilometragem atual
+                    </Typography>
+                    <Typography variant="h3" color="secondary.main" fontWeight={800} sx={{ mt: 0.5 }}>
+                      {formatarQuilometragem(veiculo.quilometragemAtual)}
+                    </Typography>
+                  </Box>
+                  <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
+                    <Button variant="contained" onClick={() => abrirCadastroRegistro()}>
+                      Registrar serviço
+                    </Button>
+                    <Button variant="outlined" onClick={() => setDialogAutorizacaoAberto(true)}>
+                      Autorizar oficina
+                    </Button>
+                    <Button variant="outlined" onClick={() => setDialogQuilometragemAberto(true)}>
+                      Atualizar quilometragem
+                    </Button>
+                  </Stack>
                 </Stack>
               </Stack>
             </Paper>
 
-            <AlertasVeiculo
-              alertas={alertas}
-              quilometragemAtual={veiculo.quilometragemAtual}
-              carregando={carregandoAlertas}
-              erro={erroAlertas}
-              aoTentarNovamente={carregarAlertas}
-              aoRegistrarManutencao={abrirCadastroRegistro}
-            />
+            <Grid container spacing={3} alignItems="flex-start">
+              <Grid size={{ xs: 12, md: 8 }}>
+                <Stack spacing={3}>
+                  <AlertasVeiculo
+                    alertas={alertas}
+                    quilometragemAtual={veiculo.quilometragemAtual}
+                    carregando={carregandoAlertas}
+                    erro={erroAlertas}
+                    aoTentarNovamente={carregarAlertas}
+                    aoRegistrarManutencao={abrirCadastroRegistro}
+                  />
 
-            <HistoricoQuilometragem
-              registros={historico}
-              carregando={carregandoHistorico}
-              erro={erroHistorico}
-              aoTentarNovamente={carregarHistorico}
-            />
+                  <HistoricoManutencoes
+                    registros={registros}
+                    carregando={carregandoRegistros}
+                    erro={erroRegistros}
+                    aoTentarNovamente={carregarRegistros}
+                    limite={6}
+                    linkHistoricoCompleto={`/proprietario/veiculos/${id}/manutencoes`}
+                  />
+                </Stack>
+              </Grid>
 
-            <HistoricoManutencoes
-              registros={registros}
-              carregando={carregandoRegistros}
-              erro={erroRegistros}
-              aoTentarNovamente={carregarRegistros}
-            />
+              <Grid size={{ xs: 12, md: 4 }}>
+                <HistoricoQuilometragem
+                  registros={historico}
+                  carregando={carregandoHistorico}
+                  erro={erroHistorico}
+                  aoTentarNovamente={carregarHistorico}
+                  limite={6}
+                  compacto
+                  linkHistoricoCompleto={`/proprietario/veiculos/${id}/quilometragens`}
+                />
+              </Grid>
+            </Grid>
 
             <AtualizarQuilometragemDialog
               aberto={dialogQuilometragemAberto}

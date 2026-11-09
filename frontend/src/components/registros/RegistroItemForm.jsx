@@ -15,12 +15,17 @@ import {
 } from '@mui/material'
 import { apresentarTipoAlerta } from '../../utils/formatadores'
 
+export function tipoPermiteIntervalos(tipo) {
+  return tipo !== 'ABASTECIMENTO'
+}
+
 export default function RegistroItemForm({
   indice,
   item,
   erros = {},
   alertas = [],
   alertasSelecionadosEmOutrosItens = [],
+  exibirIntervalos = true,
   podeRemover,
   desabilitado,
   aoAlterar,
@@ -84,34 +89,40 @@ export default function RegistroItemForm({
             fullWidth
             slotProps={{ htmlInput: { inputMode: 'decimal' } }}
           />
-          <TextField
-            label="Intervalo em km"
-            type="number"
-            value={item.intervaloKm}
-            onChange={(evento) => alterarCampo('intervaloKm', evento.target.value)}
-            error={Boolean(erros.intervaloKm)}
-            helperText={erros.intervaloKm}
-            disabled={desabilitado}
-            fullWidth
-            slotProps={{ htmlInput: { min: 1, step: 1 } }}
-          />
-          <TextField
-            label="Intervalo em meses"
-            type="number"
-            value={item.intervaloMeses}
-            onChange={(evento) => alterarCampo('intervaloMeses', evento.target.value)}
-            error={Boolean(erros.intervaloMeses)}
-            helperText={erros.intervaloMeses}
-            disabled={desabilitado}
-            fullWidth
-            slotProps={{ htmlInput: { min: 1, step: 1 } }}
-          />
+          {exibirIntervalos && (
+            <>
+              <TextField
+                label="Intervalo em km"
+                type="number"
+                value={item.intervaloKm}
+                onChange={(evento) => alterarCampo('intervaloKm', evento.target.value)}
+                error={Boolean(erros.intervaloKm)}
+                helperText={erros.intervaloKm}
+                disabled={desabilitado}
+                fullWidth
+                slotProps={{ htmlInput: { min: 1, step: 1 } }}
+              />
+              <TextField
+                label="Intervalo em meses"
+                type="number"
+                value={item.intervaloMeses}
+                onChange={(evento) => alterarCampo('intervaloMeses', evento.target.value)}
+                error={Boolean(erros.intervaloMeses)}
+                helperText={erros.intervaloMeses}
+                disabled={desabilitado}
+                fullWidth
+                slotProps={{ htmlInput: { min: 1, step: 1 } }}
+              />
+            </>
+          )}
         </Box>
 
-        <Typography variant="body2" color="text.secondary">
-          Preencha os intervalos quando este item possuir uma próxima manutenção recomendada.
-          Os limites serão calculados pelo Mantensy.
-        </Typography>
+        {exibirIntervalos && (
+          <Typography variant="body2" color="text.secondary">
+            Preencha os intervalos quando este item possuir uma próxima manutenção recomendada.
+            Os limites serão calculados pelo Mantensy.
+          </Typography>
+        )}
 
         {alertas.length > 0 && (
           <FormControl fullWidth error={Boolean(erros.alertasResolvidosIds)} disabled={desabilitado}>

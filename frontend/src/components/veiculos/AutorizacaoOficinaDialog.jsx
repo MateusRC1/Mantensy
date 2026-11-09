@@ -100,7 +100,7 @@ export default function AutorizacaoOficinaDialog({ aberto, veiculoId, aoFechar }
                   border: 1,
                   borderColor: 'primary.main',
                   borderRadius: 2,
-                  bgcolor: 'action.hover',
+                  bgcolor: 'rgba(11, 95, 255, 0.04)',
                   textAlign: 'center',
                 }}
               >

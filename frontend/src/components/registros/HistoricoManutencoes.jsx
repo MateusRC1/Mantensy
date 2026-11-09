@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Alert, Box, Button, Paper, Skeleton, Stack, Typography } from '@mui/material'
+import { Link } from 'react-router-dom'
 import RegistroManutencaoCard from './RegistroManutencaoCard'
 import RegistroManutencaoDetalhesDialog from './RegistroManutencaoDetalhesDialog'
 
@@ -22,12 +23,21 @@ function HistoricoCarregando() {
   )
 }
 
-export default function HistoricoManutencoes({ registros, carregando, erro, aoTentarNovamente }) {
+export default function HistoricoManutencoes({
+  registros,
+  carregando,
+  erro,
+  aoTentarNovamente,
+  limite,
+  linkHistoricoCompleto,
+}) {
   const [registroSelecionado, setRegistroSelecionado] = useState(null)
   const registrosOrdenados = useMemo(
     () => [...registros].sort((primeiro, segundo) => new Date(segundo.data).getTime() - new Date(primeiro.data).getTime()),
     [registros],
   )
+  const registrosVisiveis = limite == null ? registrosOrdenados : registrosOrdenados.slice(0, limite)
+  const possuiMaisRegistros = limite != null && registrosOrdenados.length > limite
 
   return (
     <Paper component="section" variant="outlined" sx={{ p: { xs: 3, sm: 4 } }}>
@@ -61,7 +71,7 @@ export default function HistoricoManutencoes({ registros, carregando, erro, aoTe
           aria-label="Histórico de manutenções"
           sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)' }, gap: 2.5 }}
         >
-          {registrosOrdenados.map((registro) => (
+          {registrosVisiveis.map((registro) => (
             <RegistroManutencaoCard
               key={registro.id}
               registro={registro}
@@ -69,6 +79,12 @@ export default function HistoricoManutencoes({ registros, carregando, erro, aoTe
             />
           ))}
         </Box>
+      )}
+
+      {!carregando && !erro && possuiMaisRegistros && linkHistoricoCompleto && (
+        <Button component={Link} to={linkHistoricoCompleto} variant="text" sx={{ mt: 3 }}>
+          Ver histórico completo
+        </Button>
       )}
 
       <RegistroManutencaoDetalhesDialog

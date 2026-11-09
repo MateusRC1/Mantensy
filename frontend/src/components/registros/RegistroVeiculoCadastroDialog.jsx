@@ -17,7 +17,7 @@ import {
 } from '@mui/material'
 import { cadastrarRegistro } from '../../api/registros'
 import { formatarMoeda } from '../../utils/formatadores'
-import RegistroItemForm from './RegistroItemForm'
+import RegistroItemForm, { tipoPermiteIntervalos } from './RegistroItemForm'
 
 const TIPOS_REGISTRO = [
   { valor: 'MANUTENCAO', rotulo: 'Manutenção' },
@@ -147,11 +147,16 @@ export default function RegistroVeiculoCadastroDialog({
 
   function alterarCampo(campo, valor) {
     setFormulario((atual) => {
-      if (campo === 'tipo' && !permiteResolverAlertas(valor)) {
+      if (campo === 'tipo') {
         return {
           ...atual,
           tipo: valor,
-          itens: atual.itens.map((item) => ({ ...item, alertasResolvidosIds: [] })),
+          itens: atual.itens.map((item) => ({
+            ...item,
+            alertasResolvidosIds: permiteResolverAlertas(valor) ? item.alertasResolvidosIds : [],
+            intervaloKm: tipoPermiteIntervalos(valor) ? item.intervaloKm : '',
+            intervaloMeses: tipoPermiteIntervalos(valor) ? item.intervaloMeses : '',
+          })),
         }
       }
       return { ...atual, [campo]: valor }
@@ -262,8 +267,10 @@ export default function RegistroVeiculoCadastroDialog({
         nomeItem: item.nomeItem.trim(),
         quantidade: converterNumeroDecimal(item.quantidade),
         valorUnitario: converterNumeroDecimal(item.valorUnitario),
-        intervaloKm: inteiroPositivoOuVazio(item.intervaloKm),
-        intervaloMeses: inteiroPositivoOuVazio(item.intervaloMeses),
+        intervaloKm: tipoPermiteIntervalos(formulario.tipo) ? inteiroPositivoOuVazio(item.intervaloKm) : null,
+        intervaloMeses: tipoPermiteIntervalos(formulario.tipo)
+          ? inteiroPositivoOuVazio(item.intervaloMeses)
+          : null,
         alertasResolvidosIds: item.alertasResolvidosIds,
       })),
     }
@@ -289,6 +296,7 @@ export default function RegistroVeiculoCadastroDialog({
   }
 
   const alertasDisponiveis = permiteResolverAlertas(formulario.tipo) ? alertas : []
+  const exibirIntervalos = tipoPermiteIntervalos(formulario.tipo)
 
   return (
     <Dialog
@@ -376,6 +384,7 @@ export default function RegistroVeiculoCadastroDialog({
                 item={item}
                 erros={erros.itens[indice]}
                 alertas={alertasDisponiveis}
+                exibirIntervalos={exibirIntervalos}
                 alertasSelecionadosEmOutrosItens={formulario.itens
                   .filter((outroItem) => outroItem.chave !== item.chave)
                   .flatMap((outroItem) => outroItem.alertasResolvidosIds)}

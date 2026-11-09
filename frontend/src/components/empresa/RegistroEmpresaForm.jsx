@@ -16,7 +16,7 @@ import {
 } from '@mui/material'
 import { cadastrarRegistro } from '../../api/registros'
 import { formatarMoeda } from '../../utils/formatadores'
-import RegistroItemForm from '../registros/RegistroItemForm'
+import RegistroItemForm, { tipoPermiteIntervalos } from '../registros/RegistroItemForm'
 
 const TIPOS_REGISTRO = [
   { valor: 'MANUTENCAO', rotulo: 'Manutenção' },
@@ -122,7 +122,20 @@ export default function RegistroEmpresaForm({
   )
 
   function alterarCampo(campo, valor) {
-    setFormulario((atual) => ({ ...atual, [campo]: valor }))
+    setFormulario((atual) => {
+      if (campo === 'tipo') {
+        return {
+          ...atual,
+          tipo: valor,
+          itens: atual.itens.map((item) => ({
+            ...item,
+            intervaloKm: tipoPermiteIntervalos(valor) ? item.intervaloKm : '',
+            intervaloMeses: tipoPermiteIntervalos(valor) ? item.intervaloMeses : '',
+          })),
+        }
+      }
+      return { ...atual, [campo]: valor }
+    })
     setErros((atual) => ({ ...atual, [campo]: '' }))
     setErroEnvio('')
   }
@@ -226,8 +239,10 @@ export default function RegistroEmpresaForm({
         nomeItem: item.nomeItem.trim(),
         quantidade: converterNumeroDecimal(item.quantidade),
         valorUnitario: converterNumeroDecimal(item.valorUnitario),
-        intervaloKm: inteiroPositivoOuVazio(item.intervaloKm),
-        intervaloMeses: inteiroPositivoOuVazio(item.intervaloMeses),
+        intervaloKm: tipoPermiteIntervalos(formulario.tipo) ? inteiroPositivoOuVazio(item.intervaloKm) : null,
+        intervaloMeses: tipoPermiteIntervalos(formulario.tipo)
+          ? inteiroPositivoOuVazio(item.intervaloMeses)
+          : null,
       })),
     }
 
@@ -342,6 +357,7 @@ export default function RegistroEmpresaForm({
                 item={item}
                 erros={erros.itens?.[item.chave]}
                 alertas={[]}
+                exibirIntervalos={tipoPermiteIntervalos(formulario.tipo)}
                 podeRemover={formulario.itens.length > 1}
                 desabilitado={enviando}
                 aoAlterar={alterarItem}

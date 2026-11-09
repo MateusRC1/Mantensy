@@ -55,6 +55,7 @@ import br.com.mantensy.exception.CodigoAutorizacaoInvalidoException;
 import br.com.mantensy.exception.EmpresaNaoEncontradaParaUsuarioException;
 import br.com.mantensy.exception.ItemResolucaoDuplicadoException;
 import br.com.mantensy.exception.ItemResolucaoInvalidoException;
+import br.com.mantensy.exception.IntervaloAbastecimentoNaoPermitidoException;
 import br.com.mantensy.exception.QuilometragemInvalidaException;
 import br.com.mantensy.exception.RegistroDesatualizadoException;
 import br.com.mantensy.exception.RegistroEmpresaProprietarioAlteradoException;
@@ -149,6 +150,12 @@ class RegistroVeiculoServiceTests {
 		request.setVeiculoId(null);
 		request.setTipo(tipo);
 		request.setCodigoAutorizacao("K7M4P2XR");
+		if (tipo == TipoRegistro.ABASTECIMENTO) {
+			request.getItens().forEach(item -> {
+				item.setIntervaloKm(null);
+				item.setIntervaloMeses(null);
+			});
+		}
 
 		AutorizacaoOficina autorizacao = prepararCadastroEmpresa(
 				request, veiculo, proprietario, usuarioEmpresa, empresa);
@@ -736,6 +743,8 @@ class RegistroVeiculoServiceTests {
 		Usuario proprietario = criarUsuario(1L, TipoUsuario.PROPRIETARIO);
 		RegistroVeiculoCadastroRequest request = criarRequest(veiculo.getId(), 50000);
 		request.setTipo(TipoRegistro.ABASTECIMENTO);
+		request.getItens().getFirst().setIntervaloKm(null);
+		request.getItens().getFirst().setIntervaloMeses(null);
 		request.getItens().getFirst().setAlertasResolvidosIds(List.of(40L));
 		prepararCadastro(veiculo, proprietario);
 
@@ -743,6 +752,55 @@ class RegistroVeiculoServiceTests {
 				() -> registroVeiculoService.cadastrar(request));
 		verify(registroVeiculoRepository, never()).save(any());
 		verify(alertaService, never()).buscarAlertaAtivoDoVeiculo(any(), any());
+	}
+
+	@Test
+	void deveImpedirAbastecimentoComIntervaloDeQuilometragemAntesDePersistir() {
+		Veiculo veiculo = criarVeiculo(10L, 50000);
+		Usuario proprietario = criarUsuario(1L, TipoUsuario.PROPRIETARIO);
+		RegistroVeiculoCadastroRequest request = criarRequest(veiculo.getId(), 50000);
+		request.setTipo(TipoRegistro.ABASTECIMENTO);
+		request.getItens().getFirst().setIntervaloMeses(null);
+		prepararCadastro(veiculo, proprietario);
+
+		assertThrows(IntervaloAbastecimentoNaoPermitidoException.class,
+				() -> registroVeiculoService.cadastrar(request));
+		verify(registroVeiculoRepository, never()).save(any());
+		verify(itemRegistroRepository, never()).saveAll(anyList());
+	}
+
+	@Test
+	void deveImpedirAbastecimentoComIntervaloDeMesesAntesDePersistir() {
+		Veiculo veiculo = criarVeiculo(10L, 50000);
+		Usuario proprietario = criarUsuario(1L, TipoUsuario.PROPRIETARIO);
+		RegistroVeiculoCadastroRequest request = criarRequest(veiculo.getId(), 50000);
+		request.setTipo(TipoRegistro.ABASTECIMENTO);
+		request.getItens().getFirst().setIntervaloKm(null);
+		prepararCadastro(veiculo, proprietario);
+
+		assertThrows(IntervaloAbastecimentoNaoPermitidoException.class,
+				() -> registroVeiculoService.cadastrar(request));
+		verify(registroVeiculoRepository, never()).save(any());
+		verify(itemRegistroRepository, never()).saveAll(anyList());
+	}
+
+	@Test
+	void deveImpedirRegistroEmpresarialDeAbastecimentoComIntervalo() {
+		Veiculo veiculo = criarVeiculo(10L, 50000);
+		Usuario proprietario = criarUsuario(1L, TipoUsuario.PROPRIETARIO);
+		Usuario usuarioEmpresa = criarUsuario(2L, TipoUsuario.EMPRESA);
+		Empresa empresa = criarEmpresa(8L, usuarioEmpresa);
+		RegistroVeiculoCadastroRequest request = criarRequest(null, 51000);
+		request.setTipo(TipoRegistro.ABASTECIMENTO);
+		request.setCodigoAutorizacao("K7M4P2XR");
+		AutorizacaoOficina autorizacao = prepararCadastroEmpresa(
+				request, veiculo, proprietario, usuarioEmpresa, empresa);
+
+		assertThrows(IntervaloAbastecimentoNaoPermitidoException.class,
+				() -> registroVeiculoService.cadastrar(request));
+		verify(registroVeiculoRepository, never()).save(any());
+		verify(itemRegistroRepository, never()).saveAll(anyList());
+		verify(autorizacaoOficinaService, never()).marcarUtilizada(autorizacao, empresa);
 	}
 
 	private void prepararCadastro(Veiculo veiculo, Usuario proprietario) {

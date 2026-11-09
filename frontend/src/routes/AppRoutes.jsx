@@ -7,6 +7,8 @@ import { useAuth } from '../contexts/AuthContext'
 const EmpresaLayout = lazy(() => import('../layouts/EmpresaLayout'))
 const ProprietarioLayout = lazy(() => import('../layouts/ProprietarioLayout'))
 const EmpresaHomePage = lazy(() => import('../pages/EmpresaHomePage'))
+const HistoricoManutencoesPage = lazy(() => import('../pages/HistoricoManutencoesPage'))
+const HistoricoQuilometragemPage = lazy(() => import('../pages/HistoricoQuilometragemPage'))
 const LoginPage = lazy(() => import('../pages/LoginPage'))
 const MeusVeiculosPage = lazy(() => import('../pages/MeusVeiculosPage'))
 const NovaManutencaoEmpresaPage = lazy(() => import('../pages/NovaManutencaoEmpresaPage'))
@@ -50,6 +52,8 @@ export default function AppRoutes() {
             <Route index element={<ProprietarioHomePage />} />
             <Route path="veiculos" element={<MeusVeiculosPage />} />
             <Route path="veiculos/:id" element={<VeiculoDetalhesPage />} />
+            <Route path="veiculos/:id/manutencoes" element={<HistoricoManutencoesPage />} />
+            <Route path="veiculos/:id/quilometragens" element={<HistoricoQuilometragemPage />} />
             <Route path="solicitacoes" element={<SolicitacoesManutencaoPage />} />
           </Route>
         </Route>

@@ -296,6 +296,19 @@ public class TratadorGlobalExcecoes {
 		return ResponseEntity.status(status).body(resposta);
 	}
 
+	@ExceptionHandler(IntervaloAbastecimentoNaoPermitidoException.class)
+	public ResponseEntity<RespostaErro> tratarIntervaloAbastecimentoNaoPermitido(
+			IntervaloAbastecimentoNaoPermitidoException exception) {
+		HttpStatus status = HttpStatus.BAD_REQUEST;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Requisição inválida",
+				exception.getMessage(),
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
 	@ExceptionHandler(TransferenciaNaoEncontradaException.class)
 	public ResponseEntity<RespostaErro> tratarTransferenciaNaoEncontrada(
 			TransferenciaNaoEncontradaException exception) {

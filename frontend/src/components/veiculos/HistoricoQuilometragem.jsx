@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { Alert, Box, Button, Chip, Divider, List, ListItem, Paper, Skeleton, Stack, Typography } from '@mui/material'
+import { Link } from 'react-router-dom'
 import {
   apresentarOrigemQuilometragem,
   formatarDataHora,
@@ -20,7 +21,15 @@ function HistoricoCarregando() {
   )
 }
 
-export default function HistoricoQuilometragem({ registros, carregando, erro, aoTentarNovamente }) {
+export default function HistoricoQuilometragem({
+  registros,
+  carregando,
+  erro,
+  aoTentarNovamente,
+  limite,
+  compacto = false,
+  linkHistoricoCompleto,
+}) {
   const registrosOrdenados = useMemo(
     () =>
       [...registros].sort(
@@ -28,9 +37,11 @@ export default function HistoricoQuilometragem({ registros, carregando, erro, ao
       ),
     [registros],
   )
+  const registrosVisiveis = limite == null ? registrosOrdenados : registrosOrdenados.slice(0, limite)
+  const possuiMaisRegistros = limite != null && registrosOrdenados.length > limite
 
   return (
-    <Paper component="section" variant="outlined" sx={{ p: { xs: 3, sm: 4 } }}>
+    <Paper component="section" variant="outlined" sx={{ p: compacto ? { xs: 2.5, sm: 3 } : { xs: 3, sm: 4 } }}>
       <Typography component="h2" variant="h5" fontWeight={800} sx={{ mb: 3 }}>
         Histórico de quilometragem
       </Typography>
@@ -56,10 +67,10 @@ export default function HistoricoQuilometragem({ registros, carregando, erro, ao
 
       {!carregando && !erro && registrosOrdenados.length > 0 && (
         <List disablePadding aria-label="Histórico de quilometragem">
-          {registrosOrdenados.map((registro, indice) => (
+          {registrosVisiveis.map((registro, indice) => (
             <Box key={registro.id ?? `${registro.dataRegistro}-${indice}`}>
               {indice > 0 && <Divider />}
-              <ListItem disableGutters sx={{ py: 2.5 }}>
+              <ListItem disableGutters sx={{ py: compacto ? 1.75 : 2.5 }}>
                 <Stack spacing={0.75} alignItems="flex-start">
                   <Typography variant="h6" fontWeight={800}>
                     {formatarQuilometragem(registro.quilometragem)}
@@ -73,6 +84,12 @@ export default function HistoricoQuilometragem({ registros, carregando, erro, ao
             </Box>
           ))}
         </List>
+      )}
+
+      {!carregando && !erro && possuiMaisRegistros && linkHistoricoCompleto && (
+        <Button component={Link} to={linkHistoricoCompleto} variant="text" sx={{ mt: 1 }}>
+          Ver histórico completo
+        </Button>
       )}
     </Paper>
   )

@@ -35,6 +35,7 @@ import br.com.mantensy.exception.AlertaResolucaoDuplicadoException;
 import br.com.mantensy.exception.EmpresaNaoEncontradaParaUsuarioException;
 import br.com.mantensy.exception.ItemResolucaoDuplicadoException;
 import br.com.mantensy.exception.ItemResolucaoInvalidoException;
+import br.com.mantensy.exception.IntervaloAbastecimentoNaoPermitidoException;
 import br.com.mantensy.exception.OrigemRegistroInvalidaException;
 import br.com.mantensy.exception.RegistroDesatualizadoException;
 import br.com.mantensy.exception.RegistroEmpresaProprietarioAlteradoException;
@@ -94,6 +95,7 @@ public class RegistroVeiculoService {
 		Veiculo veiculo = contexto.veiculo();
 		IdentificacaoRegistro identificacao = contexto.identificacao();
 
+		validarIntervalosPermitidos(request.getTipo(), request.getItens());
 		registroQuilometragemService.validarQuilometragem(veiculo, request.getQuilometragem());
 		validarResolucaoNoCadastro(identificacao.origem(), request.getTipo(), request.getItens());
 		validarAlertasDuplicados(request.getItens());
@@ -405,6 +407,18 @@ public class RegistroVeiculoService {
 
 		if (tipo == TipoRegistro.ABASTECIMENTO) {
 			throw new ResolucaoAlertaNaoPermitidaException();
+		}
+	}
+
+	private void validarIntervalosPermitidos(TipoRegistro tipo, List<ItemRegistroRequest> itens) {
+		if (tipo != TipoRegistro.ABASTECIMENTO) {
+			return;
+		}
+
+		boolean possuiIntervalo = itens.stream()
+				.anyMatch(item -> item.getIntervaloKm() != null || item.getIntervaloMeses() != null);
+		if (possuiIntervalo) {
+			throw new IntervaloAbastecimentoNaoPermitidoException();
 		}
 	}
 

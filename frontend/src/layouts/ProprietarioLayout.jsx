@@ -54,6 +54,22 @@ function IconeSolicitacoes() {
   )
 }
 
+function IconeAlertas() {
+  return (
+    <SvgIcon>
+      <path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm6-6v-5a6 6 0 0 0-5-5.91V4a1 1 0 1 0-2 0v1.09A6 6 0 0 0 6 11v5l-2 2v1h16v-1l-2-2Z" />
+    </SvgIcon>
+  )
+}
+
+function IconeIndicadores() {
+  return (
+    <SvgIcon>
+      <path d="M4 19h16v2H2V3h2v16Zm3-2H5v-6h2v6Zm4 0H9V7h2v10Zm4 0h-2V9h2v8Zm4 0h-2V5h2v12Z" />
+    </SvgIcon>
+  )
+}
+
 function IconeSair() {
   return (
     <SvgIcon>
@@ -114,6 +130,18 @@ export default function ProprietarioLayout() {
 
         <ListItemButton
           component={NavLink}
+          to="/proprietario/alertas"
+          onClick={fecharMenu}
+          sx={{ mt: 0.5, '&.active': { bgcolor: 'primary.main', color: 'primary.contrastText' } }}
+        >
+          <ListItemIcon sx={{ minWidth: 40, color: 'inherit' }}>
+            <IconeAlertas />
+          </ListItemIcon>
+          <ListItemText primary="Alertas" />
+        </ListItemButton>
+
+        <ListItemButton
+          component={NavLink}
           to="/proprietario/solicitacoes"
           onClick={fecharMenu}
           sx={{ mt: 0.5, '&.active': { bgcolor: 'primary.main', color: 'primary.contrastText' } }}
@@ -122,6 +150,18 @@ export default function ProprietarioLayout() {
             <IconeSolicitacoes />
           </ListItemIcon>
           <ListItemText primary="Solicitações" />
+        </ListItemButton>
+
+        <ListItemButton
+          component={NavLink}
+          to="/proprietario/indicadores"
+          onClick={fecharMenu}
+          sx={{ mt: 0.5, '&.active': { bgcolor: 'primary.main', color: 'primary.contrastText' } }}
+        >
+          <ListItemIcon sx={{ minWidth: 40, color: 'inherit' }}>
+            <IconeIndicadores />
+          </ListItemIcon>
+          <ListItemText primary="Indicadores" />
         </ListItemButton>
       </List>
 

@@ -15,6 +15,10 @@ const formatadorHora = new Intl.DateTimeFormat('pt-BR', {
   hour: '2-digit',
   minute: '2-digit',
 })
+const formatadorMesAno = new Intl.DateTimeFormat('pt-BR', {
+  month: 'short',
+  year: '2-digit',
+})
 
 const ORIGENS_QUILOMETRAGEM = {
   ATUALIZACAO_MANUAL: 'Atualização manual',
@@ -116,6 +120,12 @@ export function formatarData(valor) {
   }
 
   return formatadorData.format(data)
+}
+
+export function formatarMesAno(ano, mes) {
+  const data = new Date(Number(ano), Number(mes) - 1, 1)
+  if (Number.isNaN(data.getTime())) return 'Período inválido'
+  return formatadorMesAno.format(data)
 }
 
 export function apresentarTipoRegistro(tipo) {

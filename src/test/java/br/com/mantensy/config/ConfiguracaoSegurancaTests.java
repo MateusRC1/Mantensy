@@ -27,6 +27,7 @@ import br.com.mantensy.controller.AuthController;
 import br.com.mantensy.controller.AutorizacaoOficinaController;
 import br.com.mantensy.controller.EmpresaController;
 import br.com.mantensy.controller.HealthController;
+import br.com.mantensy.controller.IndicadorController;
 import br.com.mantensy.controller.RegistroVeiculoController;
 import br.com.mantensy.controller.TransferenciaVeiculoController;
 import br.com.mantensy.controller.UsuarioController;
@@ -43,6 +44,7 @@ import br.com.mantensy.service.AlertaService;
 import br.com.mantensy.service.AuthService;
 import br.com.mantensy.service.AutorizacaoOficinaService;
 import br.com.mantensy.service.EmpresaService;
+import br.com.mantensy.service.IndicadorProprietarioService;
 import br.com.mantensy.service.RegistroQuilometragemService;
 import br.com.mantensy.service.RegistroVeiculoService;
 import br.com.mantensy.service.TransferenciaVeiculoService;
@@ -58,7 +60,8 @@ import br.com.mantensy.service.VeiculoService;
 		RegistroVeiculoController.class,
 		AutorizacaoOficinaController.class,
 		TransferenciaVeiculoController.class,
-		AlertaController.class
+		AlertaController.class,
+		IndicadorController.class
 })
 @Import({
 		ConfiguracaoSeguranca.class,
@@ -96,6 +99,9 @@ class ConfiguracaoSegurancaTests {
 
 	@MockitoBean
 	private AutorizacaoOficinaService autorizacaoOficinaService;
+
+	@MockitoBean
+	private IndicadorProprietarioService indicadorProprietarioService;
 
 	@MockitoBean
 	private JwtDecoder jwtDecoder;
@@ -345,6 +351,15 @@ class ConfiguracaoSegurancaTests {
 
 		mockMvc.perform(patch("/api/transferencias/15/aceitar").with(jwtProprietario()))
 				.andExpect(status().isOk());
+	}
+
+	@Test
+	void deveRestringirIndicadoresAoProprietario() throws Exception {
+		mockMvc.perform(get("/api/indicadores/proprietario").with(jwtProprietario()))
+				.andExpect(status().isOk());
+
+		mockMvc.perform(get("/api/indicadores/proprietario").with(jwtEmpresa()))
+				.andExpect(status().isForbidden());
 	}
 
 	@Test

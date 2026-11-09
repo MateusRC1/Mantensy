@@ -119,14 +119,24 @@ export default function ProprietarioHomePage() {
   return (
     <Container component="main" maxWidth="xl" sx={{ py: { xs: 3, sm: 5 } }}>
       <Stack spacing={3}>
-        <Box>
-          <Typography component="h1" variant="h4" fontWeight={800}>
-            Olá, {primeiroNome}
-          </Typography>
-          <Typography color="text.secondary" sx={{ mt: 0.5 }}>
-            Confira a situação dos seus veículos.
-          </Typography>
-        </Box>
+        <Stack
+          direction={{ xs: 'column', sm: 'row' }}
+          justifyContent="space-between"
+          alignItems={{ xs: 'flex-start', sm: 'center' }}
+          spacing={2}
+        >
+          <Box>
+            <Typography component="h1" variant="h4" fontWeight={800}>
+              Olá, {primeiroNome}
+            </Typography>
+            <Typography color="text.secondary" sx={{ mt: 0.5 }}>
+              Confira a situação dos seus veículos.
+            </Typography>
+          </Box>
+          <Button component={Link} to="/proprietario/indicadores" variant="outlined">
+            Ver indicadores
+          </Button>
+        </Stack>
 
         <Grid container spacing={2.5}>
           <Grid size={{ xs: 12, sm: 6, md: 4 }}>
@@ -146,7 +156,7 @@ export default function ProprietarioHomePage() {
               carregando={carregandoAlertas}
               erro={erroAlertas}
               textoAcao="Ver alertas"
-              ancora="#alertas-dashboard"
+              destino="/proprietario/alertas"
             />
           </Grid>
           <Grid size={{ xs: 12, sm: 6, md: 4 }}>

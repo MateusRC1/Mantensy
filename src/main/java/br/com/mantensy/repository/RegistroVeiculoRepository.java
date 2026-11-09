@@ -1,5 +1,6 @@
 package br.com.mantensy.repository;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -28,4 +29,23 @@ public interface RegistroVeiculoRepository extends JpaRepository<RegistroVeiculo
 	List<RegistroVeiculo> findByEmpresaIdAndStatusOrderByDataDesc(
 			Long empresaId,
 			StatusRegistroVeiculo status);
+
+	@Query("""
+			select r.tipo as tipo,
+				year(r.data) as ano,
+				month(r.data) as mes,
+				count(r.id) as quantidade,
+				coalesce(sum(r.valorTotal), 0.0) as valorTotal
+			from RegistroVeiculo r
+			where r.veiculo.id in :veiculoIds
+				and r.status = :status
+				and r.data >= :inicio
+				and r.data <= :fim
+			group by r.tipo, year(r.data), month(r.data)
+			""")
+	List<RegistroIndicadorAgregado> buscarIndicadoresAgregados(
+			@Param("veiculoIds") List<Long> veiculoIds,
+			@Param("status") StatusRegistroVeiculo status,
+			@Param("inicio") LocalDateTime inicio,
+			@Param("fim") LocalDateTime fim);
 }

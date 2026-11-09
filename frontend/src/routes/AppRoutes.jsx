@@ -7,8 +7,10 @@ import { useAuth } from '../contexts/AuthContext'
 const EmpresaLayout = lazy(() => import('../layouts/EmpresaLayout'))
 const ProprietarioLayout = lazy(() => import('../layouts/ProprietarioLayout'))
 const EmpresaHomePage = lazy(() => import('../pages/EmpresaHomePage'))
+const AlertasProprietarioPage = lazy(() => import('../pages/AlertasProprietarioPage'))
 const HistoricoManutencoesPage = lazy(() => import('../pages/HistoricoManutencoesPage'))
 const HistoricoQuilometragemPage = lazy(() => import('../pages/HistoricoQuilometragemPage'))
+const IndicadoresProprietarioPage = lazy(() => import('../pages/IndicadoresProprietarioPage'))
 const LoginPage = lazy(() => import('../pages/LoginPage'))
 const MeusVeiculosPage = lazy(() => import('../pages/MeusVeiculosPage'))
 const NovaManutencaoEmpresaPage = lazy(() => import('../pages/NovaManutencaoEmpresaPage'))
@@ -54,7 +56,9 @@ export default function AppRoutes() {
             <Route path="veiculos/:id" element={<VeiculoDetalhesPage />} />
             <Route path="veiculos/:id/manutencoes" element={<HistoricoManutencoesPage />} />
             <Route path="veiculos/:id/quilometragens" element={<HistoricoQuilometragemPage />} />
+            <Route path="alertas" element={<AlertasProprietarioPage />} />
             <Route path="solicitacoes" element={<SolicitacoesManutencaoPage />} />
+            <Route path="indicadores" element={<IndicadoresProprietarioPage />} />
           </Route>
         </Route>
 

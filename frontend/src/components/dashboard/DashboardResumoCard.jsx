@@ -1,9 +1,7 @@
 import { Button, Card, CardActions, CardContent, Skeleton, Stack, Typography } from '@mui/material'
 import { Link } from 'react-router-dom'
 
-export default function DashboardResumoCard({ titulo, valor, carregando, erro, textoAcao, destino, ancora }) {
-  const propriedadesAcao = destino ? { component: Link, to: destino } : { component: 'a', href: ancora }
-
+export default function DashboardResumoCard({ titulo, valor, carregando, erro, textoAcao, destino }) {
   return (
     <Card variant="outlined" sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
       <CardContent sx={{ flexGrow: 1, p: 3 }}>
@@ -26,7 +24,7 @@ export default function DashboardResumoCard({ titulo, valor, carregando, erro, t
         </Stack>
       </CardContent>
       <CardActions sx={{ px: 3, pb: 2.5, pt: 0 }}>
-        <Button size="small" {...propriedadesAcao}>
+        <Button component={Link} to={destino} size="small">
           {textoAcao}
         </Button>
       </CardActions>

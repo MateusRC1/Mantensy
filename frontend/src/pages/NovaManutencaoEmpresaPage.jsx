@@ -135,15 +135,20 @@ export default function NovaManutencaoEmpresaPage() {
                   setCodigo(evento.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8))
                   setErro('')
                 }}
-                inputProps={{ maxLength: 8, autoCapitalize: 'characters' }}
+                slotProps={{ htmlInput: { maxLength: 8, autoCapitalize: 'characters' } }}
                 placeholder="K7M4P2XR"
                 autoComplete="off"
                 autoFocus
+                required
                 fullWidth
                 disabled={validando}
               />
               <Button type="submit" variant="contained" size="large" disabled={validando}>
-                {validando ? <CircularProgress size={22} color="inherit" /> : 'Localizar veículo'}
+                {validando ? (
+                  <CircularProgress size={22} color="inherit" aria-label="Validando código" />
+                ) : (
+                  'Localizar veículo'
+                )}
               </Button>
             </Stack>
           </Paper>

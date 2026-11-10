@@ -8,7 +8,7 @@ function HistoricoCarregando() {
   return (
     <Box
       aria-label="Carregando histórico de manutenções"
-      sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)' }, gap: 2.5 }}
+      sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' }, gap: 2.5 }}
     >
       {[1, 2].map((item) => (
         <Paper key={item} variant="outlined" sx={{ p: 3 }}>
@@ -69,7 +69,7 @@ export default function HistoricoManutencoes({
       {!carregando && !erro && registrosOrdenados.length > 0 && (
         <Box
           aria-label="Histórico de manutenções"
-          sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)' }, gap: 2.5 }}
+          sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' }, gap: 2.5 }}
         >
           {registrosVisiveis.map((registro) => (
             <RegistroManutencaoCard

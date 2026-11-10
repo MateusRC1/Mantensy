@@ -1,7 +1,6 @@
 import {
   Box,
   Button,
-  Checkbox,
   FormControl,
   FormHelperText,
   InputLabel,
@@ -31,6 +30,12 @@ export default function RegistroItemForm({
   aoAlterar,
   aoRemover,
 }) {
+  const alertaSelecionadoId = item.alertasResolvidosIds[0] ?? ''
+  const alertasDisponiveis = alertas.filter(
+    (alerta) =>
+      alerta.id === alertaSelecionadoId || !alertasSelecionadosEmOutrosItens.includes(alerta.id),
+  )
+
   function alterarCampo(campo, valor) {
     aoAlterar(item.chave, campo, valor)
   }
@@ -126,42 +131,28 @@ export default function RegistroItemForm({
 
         {alertas.length > 0 && (
           <FormControl fullWidth error={Boolean(erros.alertasResolvidosIds)} disabled={desabilitado}>
-            <InputLabel id={`alertas-item-${item.chave}`}>Alertas resolvidos por este item</InputLabel>
+            <InputLabel id={`alerta-item-${item.chave}`}>Alerta resolvido por este item</InputLabel>
             <Select
-              labelId={`alertas-item-${item.chave}`}
-              multiple
-              value={item.alertasResolvidosIds}
-              label="Alertas resolvidos por este item"
+              labelId={`alerta-item-${item.chave}`}
+              value={alertaSelecionadoId}
+              label="Alerta resolvido por este item"
               onChange={(evento) => {
                 const valor = evento.target.value
-                alterarCampo(
-                  'alertasResolvidosIds',
-                  typeof valor === 'string' ? valor.split(',').map(Number) : valor,
-                )
+                alterarCampo('alertasResolvidosIds', valor === '' ? [] : [valor])
               }}
-              renderValue={(selecionados) =>
-                alertas
-                  .filter((alerta) => selecionados.includes(alerta.id))
-                  .map((alerta) => alerta.nomeItem)
-                  .join(', ')
-              }
             >
-              {alertas.map((alerta) => {
-                const selecionadoEmOutroItem = alertasSelecionadosEmOutrosItens.includes(alerta.id)
-                return (
-                  <MenuItem key={alerta.id} value={alerta.id} disabled={selecionadoEmOutroItem}>
-                    <Checkbox checked={item.alertasResolvidosIds.includes(alerta.id)} />
-                    <ListItemText
-                      primary={alerta.nomeItem}
-                      secondary={apresentarTipoAlerta(alerta.tipo)}
-                    />
-                  </MenuItem>
-                )
-              })}
+              <MenuItem value="">
+                <em>Nenhum alerta</em>
+              </MenuItem>
+              {alertasDisponiveis.map((alerta) => (
+                <MenuItem key={alerta.id} value={alerta.id}>
+                  <ListItemText primary={alerta.nomeItem} secondary={apresentarTipoAlerta(alerta.tipo)} />
+                </MenuItem>
+              ))}
             </Select>
             <FormHelperText>
               {erros.alertasResolvidosIds ||
-                'Selecione somente os alertas que este serviço realmente resolve. A associação só será efetivada ao salvar.'}
+                'Selecione o alerta que este serviço realmente resolve. A associação só será efetivada ao salvar.'}
             </FormHelperText>
           </FormControl>
         )}

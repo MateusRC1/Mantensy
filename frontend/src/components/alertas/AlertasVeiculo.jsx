@@ -6,7 +6,7 @@ function AlertasCarregando() {
   return (
     <Box
       aria-label="Carregando alertas de manutenção"
-      sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)' }, gap: 2.5 }}
+      sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' }, gap: 2.5 }}
     >
       {[1, 2].map((item) => (
         <Paper key={item} variant="outlined" sx={{ p: 3 }}>
@@ -84,7 +84,7 @@ export default function AlertasVeiculo({
       {!carregando && !erro && alertasOrdenados.length > 0 && (
         <Box
           aria-label="Alertas ativos do veículo"
-          sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)' }, gap: 2.5 }}
+          sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' }, gap: 2.5 }}
         >
           {alertasOrdenados.map((alerta) => (
             <AlertaCard

@@ -229,6 +229,8 @@ export default function RegistroVeiculoCadastroDialog({
       })
       if (possuiAlertaDuplicado) {
         errosItem.alertasResolvidosIds = 'Um alerta só pode ser associado a um item.'
+      } else if (item.alertasResolvidosIds.length > 1) {
+        errosItem.alertasResolvidosIds = 'Cada item pode resolver no máximo um alerta.'
       }
 
       novosErros.itens.push(errosItem)

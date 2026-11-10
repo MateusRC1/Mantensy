@@ -139,7 +139,13 @@ export default function AutorizacaoOficinaDialog({ aberto, veiculoId, aoFechar }
           </Button>
         )}
         <Button variant="contained" onClick={gerarCodigo} disabled={gerando}>
-          {gerando ? <CircularProgress size={22} color="inherit" /> : autorizacao ? 'Gerar novo código' : 'Gerar código'}
+          {gerando ? (
+            <CircularProgress size={22} color="inherit" aria-label="Gerando código" />
+          ) : autorizacao ? (
+            'Gerar novo código'
+          ) : (
+            'Gerar código'
+          )}
         </Button>
       </DialogActions>
     </Dialog>

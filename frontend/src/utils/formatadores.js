@@ -68,6 +68,10 @@ const MOTIVOS_ALERTA = {
 }
 
 export function formatarQuilometragem(valor) {
+  if (valor == null || valor === '') {
+    return 'Quilometragem não informada'
+  }
+
   const quilometragem = Number(valor)
 
   if (!Number.isFinite(quilometragem)) {
@@ -78,6 +82,10 @@ export function formatarQuilometragem(valor) {
 }
 
 export function formatarDataHora(valor) {
+  if (!valor) {
+    return 'Data não informada'
+  }
+
   const data = new Date(valor)
 
   if (Number.isNaN(data.getTime())) {
@@ -123,8 +131,24 @@ export function formatarData(valor) {
 }
 
 export function formatarMesAno(ano, mes) {
-  const data = new Date(Number(ano), Number(mes) - 1, 1)
-  if (Number.isNaN(data.getTime())) return 'Período inválido'
+  if (ano == null || ano === '' || mes == null || mes === '') {
+    return 'Período inválido'
+  }
+
+  const anoNumerico = Number(ano)
+  const mesNumerico = Number(mes)
+
+  if (
+    !Number.isInteger(anoNumerico) ||
+    anoNumerico < 1000 ||
+    !Number.isInteger(mesNumerico) ||
+    mesNumerico < 1 ||
+    mesNumerico > 12
+  ) {
+    return 'Período inválido'
+  }
+
+  const data = new Date(anoNumerico, mesNumerico - 1, 1)
   return formatadorMesAno.format(data)
 }
 

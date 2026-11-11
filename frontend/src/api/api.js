@@ -3,12 +3,16 @@ import { obterToken, removerToken } from './token'
 
 export const EVENTO_SESSAO_EXPIRADA = 'mantensy:sessao-expirada'
 
-const api = axios.create({
+const configuracaoBase = {
   baseURL: import.meta.env.VITE_API_URL || 'http://localhost:8080',
   headers: {
     'Content-Type': 'application/json',
   },
-})
+}
+
+export const apiPublica = axios.create(configuracaoBase)
+
+const api = axios.create(configuracaoBase)
 
 api.interceptors.request.use((configuracao) => {
   const token = obterToken()

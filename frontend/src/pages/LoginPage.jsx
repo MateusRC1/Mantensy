@@ -9,8 +9,9 @@ import {
   Stack,
   TextField,
   Typography,
+  Link as MuiLink,
 } from '@mui/material'
-import { useNavigate } from 'react-router-dom'
+import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom'
 import logoMantensy from '../assets/brand/logo.png'
 import { obterRotaInicial } from '../components/RotaProtegida'
 import { useAuth } from '../contexts/AuthContext'
@@ -21,11 +22,14 @@ export default function LoginPage() {
   const [erro, setErro] = useState('')
   const [enviando, setEnviando] = useState(false)
   const { login } = useAuth()
+  const location = useLocation()
   const navigate = useNavigate()
+  const [mensagemCadastro, setMensagemCadastro] = useState(() => location.state?.mensagemCadastro || '')
 
   async function enviarFormulario(evento) {
     evento.preventDefault()
     setErro('')
+    setMensagemCadastro('')
     setEnviando(true)
 
     try {
@@ -87,6 +91,7 @@ export default function LoginPage() {
 
             <Box component="form" onSubmit={enviarFormulario}>
               <Stack spacing={2.5}>
+                {mensagemCadastro && <Alert severity="success">{mensagemCadastro}</Alert>}
                 {erro && <Alert severity="error">{erro}</Alert>}
 
                 <TextField
@@ -115,6 +120,13 @@ export default function LoginPage() {
                 </Button>
               </Stack>
             </Box>
+
+            <Typography textAlign="center" color="text.secondary">
+              Ainda não possui uma conta?{' '}
+              <MuiLink component={RouterLink} to="/cadastro" fontWeight={700} underline="hover">
+                Criar conta
+              </MuiLink>
+            </Typography>
           </Stack>
         </Paper>
       </Container>

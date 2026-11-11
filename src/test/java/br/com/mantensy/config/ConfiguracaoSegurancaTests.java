@@ -406,6 +406,9 @@ class ConfiguracaoSegurancaTests {
 		mockMvc.perform(get("/api/transferencias/pendentes/recebidas").with(jwtProprietario()))
 				.andExpect(status().isOk());
 
+		mockMvc.perform(get("/api/transferencias/pendentes/enviadas").with(jwtProprietario()))
+				.andExpect(status().isOk());
+
 		mockMvc.perform(get("/api/alertas/meus").with(jwtProprietario()))
 				.andExpect(status().isOk());
 
@@ -423,6 +426,18 @@ class ConfiguracaoSegurancaTests {
 
 		mockMvc.perform(patch("/api/transferencias/15/aceitar").with(jwtProprietario()))
 				.andExpect(status().isOk());
+	}
+
+	@Test
+	void deveRestringirTransferenciasAoProprietario() throws Exception {
+		mockMvc.perform(get("/api/transferencias/pendentes/recebidas").with(jwtEmpresa()))
+				.andExpect(status().isForbidden());
+
+		mockMvc.perform(get("/api/transferencias/pendentes/enviadas").with(jwtEmpresa()))
+				.andExpect(status().isForbidden());
+
+		mockMvc.perform(patch("/api/transferencias/15/aceitar").with(jwtEmpresa()))
+				.andExpect(status().isForbidden());
 	}
 
 	@Test

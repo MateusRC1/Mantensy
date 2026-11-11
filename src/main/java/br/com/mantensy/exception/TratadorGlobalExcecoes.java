@@ -334,7 +334,11 @@ public class TratadorGlobalExcecoes {
 		return ResponseEntity.status(status).body(resposta);
 	}
 
-	@ExceptionHandler({TransferenciaParaMesmoUsuarioException.class, SenhaInvalidaException.class})
+	@ExceptionHandler({
+			TransferenciaParaMesmoUsuarioException.class,
+			SenhaInvalidaException.class,
+			DestinatarioTransferenciaInativoException.class
+	})
 	public ResponseEntity<RespostaErro> tratarTransferenciaInvalida(RuntimeException exception) {
 		HttpStatus status = HttpStatus.BAD_REQUEST;
 		RespostaErro resposta = new RespostaErro(

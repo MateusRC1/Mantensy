@@ -20,4 +20,8 @@ public interface TransferenciaVeiculoRepository extends JpaRepository<Transferen
 	List<TransferenciaVeiculo> findByDestinatarioIdAndStatusOrderByDataSolicitacaoDesc(
 			Long destinatarioId,
 			StatusTransferencia status);
+
+	List<TransferenciaVeiculo> findBySolicitanteIdAndStatusOrderByDataSolicitacaoDesc(
+			Long solicitanteId,
+			StatusTransferencia status);
 }

@@ -70,6 +70,14 @@ function IconeIndicadores() {
   )
 }
 
+function IconeTransferencias() {
+  return (
+    <SvgIcon>
+      <path d="M7 7h10V4l5 4-5 4V9H7V7Zm10 8H7v-3l-5 4 5 4v-3h10v-2Z" />
+    </SvgIcon>
+  )
+}
+
 function IconeSair() {
   return (
     <SvgIcon>
@@ -150,6 +158,18 @@ export default function ProprietarioLayout() {
             <IconeSolicitacoes />
           </ListItemIcon>
           <ListItemText primary="Solicitações" />
+        </ListItemButton>
+
+        <ListItemButton
+          component={NavLink}
+          to="/proprietario/transferencias"
+          onClick={fecharMenu}
+          sx={{ mt: 0.5, '&.active': { bgcolor: 'primary.main', color: 'primary.contrastText' } }}
+        >
+          <ListItemIcon sx={{ minWidth: 40, color: 'inherit' }}>
+            <IconeTransferencias />
+          </ListItemIcon>
+          <ListItemText primary="Transferências" />
         </ListItemButton>
 
         <ListItemButton

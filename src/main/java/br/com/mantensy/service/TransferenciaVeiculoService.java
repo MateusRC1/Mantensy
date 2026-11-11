@@ -16,6 +16,7 @@ import br.com.mantensy.entity.Veiculo;
 import br.com.mantensy.enums.StatusTransferencia;
 import br.com.mantensy.enums.TipoUsuario;
 import br.com.mantensy.exception.AcessoNegadoException;
+import br.com.mantensy.exception.DestinatarioTransferenciaInativoException;
 import br.com.mantensy.exception.SenhaInvalidaException;
 import br.com.mantensy.exception.TransferenciaNaoEncontradaException;
 import br.com.mantensy.exception.TransferenciaNaoEstaPendenteException;
@@ -72,6 +73,9 @@ public class TransferenciaVeiculoService {
 		Usuario destinatario = usuarioRepository.findByEmail(emailDestinatario)
 				.orElseThrow(() -> new UsuarioNaoEncontradoException(emailDestinatario));
 		validarTipoProprietario(destinatario);
+		if (!Boolean.TRUE.equals(destinatario.getAtivo())) {
+			throw new DestinatarioTransferenciaInativoException();
+		}
 
 		if (solicitante.getId().equals(destinatario.getId())) {
 			throw new TransferenciaParaMesmoUsuarioException();
@@ -157,6 +161,18 @@ public class TransferenciaVeiculoService {
 		return transferenciaVeiculoRepository
 				.findByDestinatarioIdAndStatusOrderByDataSolicitacaoDesc(
 						destinatario.getId(),
+						StatusTransferencia.PENDENTE).stream()
+				.map(this::converterParaResponse)
+				.toList();
+	}
+
+	@Transactional(readOnly = true)
+	public List<TransferenciaVeiculoResponse> listarPendentesEnviadas() {
+		Usuario solicitante = usuarioAutenticadoService.getUsuario();
+
+		return transferenciaVeiculoRepository
+				.findBySolicitanteIdAndStatusOrderByDataSolicitacaoDesc(
+						solicitante.getId(),
 						StatusTransferencia.PENDENTE).stream()
 				.map(this::converterParaResponse)
 				.toList();

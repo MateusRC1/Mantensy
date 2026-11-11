@@ -18,6 +18,7 @@ const NovaManutencaoEmpresaPage = lazy(() => import('../pages/NovaManutencaoEmpr
 const ProprietarioHomePage = lazy(() => import('../pages/ProprietarioHomePage'))
 const RegistrosEnviadosEmpresaPage = lazy(() => import('../pages/RegistrosEnviadosEmpresaPage'))
 const SolicitacoesManutencaoPage = lazy(() => import('../pages/SolicitacoesManutencaoPage'))
+const TransferenciasProprietarioPage = lazy(() => import('../pages/TransferenciasProprietarioPage'))
 const VeiculoDetalhesPage = lazy(() => import('../pages/VeiculoDetalhesPage'))
 
 function RotaLogin() {
@@ -60,6 +61,7 @@ export default function AppRoutes() {
             <Route path="veiculos/:id/quilometragens" element={<HistoricoQuilometragemPage />} />
             <Route path="alertas" element={<AlertasProprietarioPage />} />
             <Route path="solicitacoes" element={<SolicitacoesManutencaoPage />} />
+            <Route path="transferencias" element={<TransferenciasProprietarioPage />} />
             <Route path="indicadores" element={<IndicadoresProprietarioPage />} />
           </Route>
         </Route>

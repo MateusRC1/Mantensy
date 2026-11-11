@@ -15,10 +15,13 @@ import {
 import { Link, useParams } from 'react-router-dom'
 import { listarAlertasPorVeiculo } from '../api/alertas'
 import { listarRegistrosPorVeiculo } from '../api/registros'
+import { cancelarTransferencia, listarTransferenciasEnviadas } from '../api/transferencias'
 import { buscarVeiculoPorId, listarHistoricoQuilometragem } from '../api/veiculos'
 import AlertasVeiculo from '../components/alertas/AlertasVeiculo'
 import HistoricoManutencoes from '../components/registros/HistoricoManutencoes'
 import RegistroVeiculoCadastroDialog from '../components/registros/RegistroVeiculoCadastroDialog'
+import ConfirmacaoTransferenciaDialog from '../components/transferencias/ConfirmacaoTransferenciaDialog'
+import TransferirVeiculoDialog from '../components/transferencias/TransferirVeiculoDialog'
 import AutorizacaoOficinaDialog from '../components/veiculos/AutorizacaoOficinaDialog'
 import AtualizarQuilometragemDialog from '../components/veiculos/AtualizarQuilometragemDialog'
 import HistoricoQuilometragem from '../components/veiculos/HistoricoQuilometragem'
@@ -112,6 +115,11 @@ export default function VeiculoDetalhesPage() {
   const [dialogQuilometragemAberto, setDialogQuilometragemAberto] = useState(false)
   const [dialogRegistroAberto, setDialogRegistroAberto] = useState(false)
   const [dialogAutorizacaoAberto, setDialogAutorizacaoAberto] = useState(false)
+  const [dialogTransferenciaAberto, setDialogTransferenciaAberto] = useState(false)
+  const [confirmacaoCancelamentoAberta, setConfirmacaoCancelamentoAberta] = useState(false)
+  const [transferenciaPendente, setTransferenciaPendente] = useState(null)
+  const [carregandoTransferencia, setCarregandoTransferencia] = useState(false)
+  const [erroTransferencia, setErroTransferencia] = useState('')
   const [alertaInicialRegistro, setAlertaInicialRegistro] = useState(null)
   const [mensagemSucesso, setMensagemSucesso] = useState('')
 
@@ -158,6 +166,26 @@ export default function VeiculoDetalhesPage() {
     }
   }, [id])
 
+  const carregarTransferenciaPendente = useCallback(async () => {
+    setCarregandoTransferencia(true)
+    setErroTransferencia('')
+
+    try {
+      const resposta = await listarTransferenciasEnviadas()
+      const transferencias = Array.isArray(resposta) ? resposta : []
+      setTransferenciaPendente(
+        transferencias.find((transferencia) => String(transferencia.veiculoId) === String(id)) || null,
+      )
+    } catch (falha) {
+      setTransferenciaPendente(null)
+      if (falha.response?.status !== 401) {
+        setErroTransferencia('Não foi possível verificar as transferências deste veículo.')
+      }
+    } finally {
+      setCarregandoTransferencia(false)
+    }
+  }, [id])
+
   useEffect(() => {
     let ativo = true
 
@@ -171,6 +199,8 @@ export default function VeiculoDetalhesPage() {
       setErroRegistros('')
       setAlertas([])
       setErroAlertas('')
+      setTransferenciaPendente(null)
+      setErroTransferencia('')
 
       try {
         const resposta = await buscarVeiculoPorId(id)
@@ -180,6 +210,7 @@ export default function VeiculoDetalhesPage() {
           carregarHistorico()
           carregarRegistros()
           carregarAlertas()
+          carregarTransferenciaPendente()
         }
       } catch (falha) {
         if (!ativo) return
@@ -204,7 +235,7 @@ export default function VeiculoDetalhesPage() {
     return () => {
       ativo = false
     }
-  }, [id, carregarHistorico, carregarRegistros, carregarAlertas])
+  }, [id, carregarHistorico, carregarRegistros, carregarAlertas, carregarTransferenciaPendente])
 
   function concluirAtualizacao(novaQuilometragem) {
     setVeiculo((atual) => ({ ...atual, quilometragemAtual: novaQuilometragem }))
@@ -235,6 +266,18 @@ export default function VeiculoDetalhesPage() {
     carregarHistorico()
     carregarRegistros()
     carregarAlertas()
+  }
+
+  function concluirSolicitacaoTransferencia(transferencia) {
+    setTransferenciaPendente(transferencia)
+    setDialogTransferenciaAberto(false)
+    setMensagemSucesso('Transferência solicitada com sucesso.')
+  }
+
+  async function concluirCancelamentoTransferencia() {
+    await carregarTransferenciaPendente()
+    setConfirmacaoCancelamentoAberta(false)
+    setMensagemSucesso('Transferência cancelada.')
   }
 
   return (
@@ -281,6 +324,36 @@ export default function VeiculoDetalhesPage() {
 
                 <Divider />
 
+                {erroTransferencia && (
+                  <Alert
+                    severity="error"
+                    action={
+                      <Button color="inherit" size="small" onClick={carregarTransferenciaPendente}>
+                        Tentar novamente
+                      </Button>
+                    }
+                  >
+                    {erroTransferencia}
+                  </Alert>
+                )}
+
+                {transferenciaPendente && (
+                  <Alert
+                    severity="warning"
+                    action={
+                      <Button
+                        color="inherit"
+                        size="small"
+                        onClick={() => setConfirmacaoCancelamentoAberta(true)}
+                      >
+                        Cancelar transferência
+                      </Button>
+                    }
+                  >
+                    Transferência aguardando resposta de {transferenciaPendente.nomeDestinatario}.
+                  </Alert>
+                )}
+
                 <Stack
                   direction={{ xs: 'column', sm: 'row' }}
                   justifyContent="space-between"
@@ -295,7 +368,15 @@ export default function VeiculoDetalhesPage() {
                       {formatarQuilometragem(veiculo.quilometragemAtual)}
                     </Typography>
                   </Box>
-                  <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
+                  <Box
+                    sx={{
+                      display: 'flex',
+                      flexDirection: { xs: 'column', sm: 'row' },
+                      flexWrap: 'wrap',
+                      gap: 1.5,
+                      justifyContent: { sm: 'flex-end' },
+                    }}
+                  >
                     <Button variant="contained" onClick={() => abrirCadastroRegistro()}>
                       Registrar serviço
                     </Button>
@@ -305,7 +386,17 @@ export default function VeiculoDetalhesPage() {
                     <Button variant="outlined" onClick={() => setDialogQuilometragemAberto(true)}>
                       Atualizar quilometragem
                     </Button>
-                  </Stack>
+                    {!transferenciaPendente && (
+                      <Button
+                        variant="outlined"
+                        color="secondary"
+                        disabled={carregandoTransferencia || Boolean(erroTransferencia)}
+                        onClick={() => setDialogTransferenciaAberto(true)}
+                      >
+                        Transferir veículo
+                      </Button>
+                    )}
+                  </Box>
                 </Stack>
               </Stack>
             </Paper>
@@ -367,6 +458,24 @@ export default function VeiculoDetalhesPage() {
               aberto={dialogAutorizacaoAberto}
               veiculoId={veiculo.id}
               aoFechar={() => setDialogAutorizacaoAberto(false)}
+            />
+
+            <TransferirVeiculoDialog
+              aberto={dialogTransferenciaAberto}
+              veiculo={veiculo}
+              aoFechar={() => setDialogTransferenciaAberto(false)}
+              aoSolicitar={concluirSolicitacaoTransferencia}
+            />
+
+            <ConfirmacaoTransferenciaDialog
+              aberto={confirmacaoCancelamentoAberta}
+              titulo="Cancelar transferência"
+              descricao="Ao cancelar, o veículo continuará vinculado à sua conta e o destinatário não poderá mais aceitar esta solicitação."
+              textoConfirmar="Cancelar transferência"
+              corConfirmar="error"
+              aoConfirmar={() => cancelarTransferencia(transferenciaPendente.id)}
+              aoFechar={() => setConfirmacaoCancelamentoAberta(false)}
+              aoConcluir={concluirCancelamentoTransferencia}
             />
           </>
         )}

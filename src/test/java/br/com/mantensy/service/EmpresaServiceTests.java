@@ -20,6 +20,7 @@ import br.com.mantensy.dto.EmpresaResponse;
 import br.com.mantensy.entity.Empresa;
 import br.com.mantensy.entity.Usuario;
 import br.com.mantensy.enums.TipoUsuario;
+import br.com.mantensy.exception.CnpjJaCadastradoException;
 import br.com.mantensy.exception.EmpresaJaCadastradaParaUsuarioException;
 import br.com.mantensy.exception.UsuarioNaoEhEmpresaException;
 import br.com.mantensy.repository.EmpresaRepository;
@@ -58,6 +59,18 @@ class EmpresaServiceTests {
 		assertEquals(usuario, captor.getValue().getUsuario());
 		assertEquals("11222333000181", captor.getValue().getCnpj());
 		assertEquals(usuario.getId(), response.getUsuarioId());
+		verify(empresaRepository).existsByCnpj("11222333000181");
+	}
+
+	@Test
+	void deveImpedirCnpjDuplicadoAposNormalizacao() {
+		Usuario usuario = criarUsuario(1L, TipoUsuario.EMPRESA);
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(usuario);
+		when(empresaRepository.existsByCnpj("11222333000181")).thenReturn(true);
+
+		assertThrows(CnpjJaCadastradoException.class, () -> empresaService.cadastrar(criarRequest()));
+
+		verify(empresaRepository, never()).save(any());
 	}
 
 	@Test

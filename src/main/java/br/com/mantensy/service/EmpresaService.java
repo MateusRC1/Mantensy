@@ -28,6 +28,7 @@ public class EmpresaService {
 		this.usuarioAutenticadoService = usuarioAutenticadoService;
 	}
 
+	@Transactional
 	public EmpresaResponse cadastrar(EmpresaCadastroRequest request) {
 		Usuario usuario = usuarioAutenticadoService.getUsuario();
 
@@ -35,25 +36,44 @@ public class EmpresaService {
 			throw new UsuarioNaoEhEmpresaException(usuario.getId());
 		}
 
-		String cnpjNormalizado = request.getCnpj().replaceAll("\\D", "");
+		String cnpjNormalizado = validarCnpjDisponivel(request.getCnpj());
+		Empresa empresaSalva = criar(
+				usuario,
+				request.getRazaoSocial(),
+				request.getNomeFantasia(),
+				cnpjNormalizado,
+				request.getTelefone());
+		return converterParaResponse(empresaSalva);
+	}
 
+	String validarCnpjDisponivel(String cnpj) {
+		String cnpjNormalizado = cnpj.replaceAll("\\D", "");
+		if (empresaRepository.existsByCnpj(cnpjNormalizado)) {
+			throw new CnpjJaCadastradoException();
+		}
+		return cnpjNormalizado;
+	}
+
+	Empresa criar(
+			Usuario usuario,
+			String razaoSocial,
+			String nomeFantasia,
+			String cnpjNormalizado,
+			String telefone) {
+		if (usuario.getTipoUsuario() != TipoUsuario.EMPRESA) {
+			throw new UsuarioNaoEhEmpresaException(usuario.getId());
+		}
 		if (empresaRepository.existsByUsuarioId(usuario.getId())) {
 			throw new EmpresaJaCadastradaParaUsuarioException(usuario.getId());
 		}
 
-		if (empresaRepository.existsByCnpj(cnpjNormalizado)) {
-			throw new CnpjJaCadastradoException();
-		}
-
 		Empresa empresa = new Empresa();
 		empresa.setUsuario(usuario);
-		empresa.setRazaoSocial(request.getRazaoSocial());
-		empresa.setNomeFantasia(request.getNomeFantasia());
+		empresa.setRazaoSocial(razaoSocial);
+		empresa.setNomeFantasia(nomeFantasia);
 		empresa.setCnpj(cnpjNormalizado);
-		empresa.setTelefone(request.getTelefone());
-
-		Empresa empresaSalva = empresaRepository.save(empresa);
-		return converterParaResponse(empresaSalva);
+		empresa.setTelefone(telefone);
+		return empresaRepository.save(empresa);
 	}
 
 	@Transactional(readOnly = true)
@@ -81,7 +101,7 @@ public class EmpresaService {
 				.orElseThrow(() -> new EmpresaNaoEncontradaParaUsuarioException(usuario.getId()));
 	}
 
-	private EmpresaResponse converterParaResponse(Empresa empresa) {
+	EmpresaResponse converterParaResponse(Empresa empresa) {
 		return new EmpresaResponse(
 				empresa.getId(),
 				empresa.getUsuario().getId(),

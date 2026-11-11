@@ -41,7 +41,7 @@ public class ConfiguracaoSeguranca {
 				.httpBasic(AbstractHttpConfigurer::disable)
 				.authorizeHttpRequests(autorizacao -> autorizacao
 						.requestMatchers(HttpMethod.GET, "/api/health").permitAll()
-						.requestMatchers(HttpMethod.POST, "/api/usuarios", "/api/auth/login").permitAll()
+						.requestMatchers(HttpMethod.POST, "/api/cadastros", "/api/auth/login").permitAll()
 						.requestMatchers("/api/**").authenticated()
 						.anyRequest().denyAll())
 				.exceptionHandling(excecoes -> excecoes

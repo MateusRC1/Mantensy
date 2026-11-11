@@ -11,9 +11,11 @@ import br.com.mantensy.dto.UsuarioCadastroRequest;
 import br.com.mantensy.dto.UsuarioPerfilAtualizacaoRequest;
 import br.com.mantensy.dto.UsuarioResponse;
 import br.com.mantensy.entity.Usuario;
+import br.com.mantensy.enums.TipoUsuario;
 import br.com.mantensy.exception.ConfirmacaoSenhaInvalidaException;
 import br.com.mantensy.exception.EmailJaCadastradoException;
 import br.com.mantensy.exception.SenhaAtualInvalidaException;
+import br.com.mantensy.exception.TipoUsuarioCadastroNaoPermitidoException;
 import br.com.mantensy.repository.UsuarioRepository;
 
 @Service
@@ -33,20 +35,36 @@ public class UsuarioService {
 
 	@Transactional
 	public UsuarioResponse cadastrar(UsuarioCadastroRequest request) {
-		String emailNormalizado = NormalizadorEmail.normalizar(request.getEmail());
+		if (request.getTipoUsuario() != TipoUsuario.PROPRIETARIO) {
+			throw new TipoUsuarioCadastroNaoPermitidoException();
+		}
+
+		String emailNormalizado = validarEmailDisponivel(request.getEmail());
+		Usuario usuarioSalvo = criar(
+				request.getNome(),
+				emailNormalizado,
+				request.getSenha(),
+				request.getTipoUsuario());
+		return converterParaResponse(usuarioSalvo);
+	}
+
+	String validarEmailDisponivel(String email) {
+		String emailNormalizado = NormalizadorEmail.normalizar(email);
 		if (usuarioRepository.existsByEmail(emailNormalizado)) {
 			throw new EmailJaCadastradoException();
 		}
+		return emailNormalizado;
+	}
 
+	Usuario criar(String nome, String emailNormalizado, String senha, TipoUsuario tipoUsuario) {
 		Usuario usuario = new Usuario();
-		usuario.setNome(request.getNome());
+		usuario.setNome(nome);
 		usuario.setEmail(emailNormalizado);
-		usuario.setSenhaHash(passwordEncoder.encode(request.getSenha()));
-		usuario.setTipoUsuario(request.getTipoUsuario());
+		usuario.setSenhaHash(passwordEncoder.encode(senha));
+		usuario.setTipoUsuario(tipoUsuario);
 		usuario.setAtivo(true);
 
-		Usuario usuarioSalvo = usuarioRepository.save(usuario);
-		return converterParaResponse(usuarioSalvo);
+		return usuarioRepository.save(usuario);
 	}
 
 	@Transactional
@@ -98,7 +116,7 @@ public class UsuarioService {
 		}
 	}
 
-	private UsuarioResponse converterParaResponse(Usuario usuario) {
+	UsuarioResponse converterParaResponse(Usuario usuario) {
 		return new UsuarioResponse(
 				usuario.getId(),
 				usuario.getNome(),

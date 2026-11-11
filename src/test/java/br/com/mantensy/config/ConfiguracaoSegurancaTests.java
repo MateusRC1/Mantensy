@@ -25,6 +25,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import br.com.mantensy.controller.AlertaController;
 import br.com.mantensy.controller.AuthController;
 import br.com.mantensy.controller.AutorizacaoOficinaController;
+import br.com.mantensy.controller.CadastroPublicoController;
 import br.com.mantensy.controller.EmpresaController;
 import br.com.mantensy.controller.HealthController;
 import br.com.mantensy.controller.IndicadorController;
@@ -32,9 +33,11 @@ import br.com.mantensy.controller.RegistroVeiculoController;
 import br.com.mantensy.controller.TransferenciaVeiculoController;
 import br.com.mantensy.controller.UsuarioController;
 import br.com.mantensy.controller.VeiculoController;
+import br.com.mantensy.dto.CadastroPublicoResponse;
 import br.com.mantensy.dto.LoginResponse;
 import br.com.mantensy.dto.RegistroVeiculoAprovacaoRequest;
 import br.com.mantensy.dto.UsuarioAutenticadoResponse;
+import br.com.mantensy.dto.UsuarioResponse;
 import br.com.mantensy.enums.TipoUsuario;
 import br.com.mantensy.exception.AlertaResolucaoDuplicadoException;
 import br.com.mantensy.exception.ItemResolucaoDuplicadoException;
@@ -43,6 +46,7 @@ import br.com.mantensy.exception.SenhaAtualInvalidaException;
 import br.com.mantensy.service.AlertaService;
 import br.com.mantensy.service.AuthService;
 import br.com.mantensy.service.AutorizacaoOficinaService;
+import br.com.mantensy.service.CadastroPublicoService;
 import br.com.mantensy.service.EmpresaService;
 import br.com.mantensy.service.IndicadorProprietarioService;
 import br.com.mantensy.service.RegistroQuilometragemService;
@@ -53,6 +57,7 @@ import br.com.mantensy.service.VeiculoService;
 
 @WebMvcTest(controllers = {
 		AuthController.class,
+			CadastroPublicoController.class,
 		HealthController.class,
 		UsuarioController.class,
 		EmpresaController.class,
@@ -75,6 +80,9 @@ class ConfiguracaoSegurancaTests {
 
 	@MockitoBean
 	private AuthService authService;
+
+	@MockitoBean
+	private CadastroPublicoService cadastroPublicoService;
 
 	@MockitoBean
 	private UsuarioService usuarioService;
@@ -114,18 +122,82 @@ class ConfiguracaoSegurancaTests {
 	}
 
 	@Test
-	void devePermitirCadastroDeUsuarioSemToken() throws Exception {
-		mockMvc.perform(post("/api/usuarios")
+	void devePermitirCadastroPublicoSemToken() throws Exception {
+		when(cadastroPublicoService.cadastrar(org.mockito.ArgumentMatchers.any()))
+				.thenReturn(new CadastroPublicoResponse(
+						new UsuarioResponse(
+								1L,
+								"Usuário Teste",
+								"usuario@email.com",
+								TipoUsuario.PROPRIETARIO,
+								true),
+						null));
+
+		mockMvc.perform(post("/api/cadastros")
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
 						{
 						  "nome": "Usuário Teste",
 						  "email": " Usuario@Email.COM ",
 						  "senha": "senha-segura",
+						  "confirmacaoSenha": "senha-segura",
 						  "tipoUsuario": "PROPRIETARIO"
 						}
 						"""))
-				.andExpect(status().isCreated());
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.usuario.email").value("usuario@email.com"))
+				.andExpect(jsonPath("$.usuario.tipoUsuario").value("PROPRIETARIO"))
+				.andExpect(jsonPath("$.empresa").doesNotExist());
+	}
+
+	@Test
+	void deveExigirAutenticacaoNoEndpointAntigoDeUsuario() throws Exception {
+		mockMvc.perform(post("/api/usuarios")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{
+						  "nome": "Usuário Teste",
+						  "email": "usuario@email.com",
+						  "senha": "senha-segura",
+						  "tipoUsuario": "PROPRIETARIO"
+						}
+						"""))
+				.andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void deveRejeitarAdminNoCadastroPublico() throws Exception {
+		mockMvc.perform(post("/api/cadastros")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{
+						  "nome": "Administrador",
+						  "email": "admin@email.com",
+						  "senha": "senha-segura",
+						  "confirmacaoSenha": "senha-segura",
+						  "tipoUsuario": "ADMIN"
+						}
+						"""))
+				.andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void endpointAntigoDeveRejeitarCadastroEmpresarialMesmoComJwt() throws Exception {
+		when(usuarioService.cadastrar(org.mockito.ArgumentMatchers.any()))
+				.thenThrow(new br.com.mantensy.exception.TipoUsuarioCadastroNaoPermitidoException());
+
+		mockMvc.perform(post("/api/usuarios")
+				.with(jwtEmpresa())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{
+						  "nome": "Empresa Incompleta",
+						  "email": "empresa@email.com",
+						  "senha": "senha-segura",
+						  "tipoUsuario": "EMPRESA"
+						}
+						"""))
+				.andExpect(status().isBadRequest());
 	}
 
 	@Test

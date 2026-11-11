@@ -25,6 +25,7 @@ import br.com.mantensy.enums.TipoUsuario;
 import br.com.mantensy.exception.ConfirmacaoSenhaInvalidaException;
 import br.com.mantensy.exception.EmailJaCadastradoException;
 import br.com.mantensy.exception.SenhaAtualInvalidaException;
+import br.com.mantensy.exception.TipoUsuarioCadastroNaoPermitidoException;
 import br.com.mantensy.repository.UsuarioRepository;
 
 @ExtendWith(MockitoExtension.class)
@@ -66,7 +67,26 @@ class UsuarioServiceTests {
 		var response = usuarioService.cadastrar(request);
 
 		verify(usuarioRepository).existsByEmail("mateus@email.com");
+		ArgumentCaptor<Usuario> usuarioCaptor = ArgumentCaptor.forClass(Usuario.class);
+		verify(usuarioRepository).save(usuarioCaptor.capture());
 		assertEquals("mateus@email.com", response.getEmail());
+		assertEquals("hash", usuarioCaptor.getValue().getSenhaHash());
+		assertEquals(TipoUsuario.PROPRIETARIO, usuarioCaptor.getValue().getTipoUsuario());
+		assertEquals(true, usuarioCaptor.getValue().getAtivo());
+	}
+
+	@Test
+	void deveImpedirCadastroEmpresarialPeloFluxoAntigo() {
+		UsuarioCadastroRequest request = new UsuarioCadastroRequest();
+		request.setNome("Empresa Incompleta");
+		request.setEmail("empresa@email.com");
+		request.setSenha("senha-segura");
+		request.setTipoUsuario(TipoUsuario.EMPRESA);
+
+		assertThrows(TipoUsuarioCadastroNaoPermitidoException.class, () -> usuarioService.cadastrar(request));
+
+		verify(usuarioRepository, never()).save(any());
+		verify(passwordEncoder, never()).encode(any());
 	}
 
 	@Test

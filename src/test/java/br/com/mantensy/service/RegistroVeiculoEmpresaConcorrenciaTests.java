@@ -24,6 +24,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import br.com.mantensy.dto.ItemRegistroRequest;
+import br.com.mantensy.dto.RegistroVeiculoAprovacaoRequest;
 import br.com.mantensy.dto.RegistroVeiculoCadastroRequest;
 import br.com.mantensy.dto.RegistroVeiculoResponse;
 import br.com.mantensy.entity.AutorizacaoOficina;
@@ -36,10 +37,12 @@ import br.com.mantensy.enums.StatusRegistroVeiculo;
 import br.com.mantensy.enums.TipoRegistro;
 import br.com.mantensy.enums.TipoUsuario;
 import br.com.mantensy.exception.CodigoAutorizacaoInvalidoException;
+import br.com.mantensy.exception.RegistroJaProcessadoException;
 import br.com.mantensy.repository.AutorizacaoOficinaRepository;
 import br.com.mantensy.repository.EmpresaRepository;
 import br.com.mantensy.repository.ItemRegistroRepository;
 import br.com.mantensy.repository.PropriedadeVeiculoRepository;
+import br.com.mantensy.repository.RegistroQuilometragemRepository;
 import br.com.mantensy.repository.RegistroVeiculoRepository;
 import br.com.mantensy.repository.UsuarioRepository;
 import br.com.mantensy.repository.VeiculoRepository;
@@ -72,6 +75,9 @@ class RegistroVeiculoEmpresaConcorrenciaTests {
 
 	@Autowired
 	private RegistroVeiculoRepository registroVeiculoRepository;
+
+	@Autowired
+	private RegistroQuilometragemRepository registroQuilometragemRepository;
 
 	@Autowired
 	private ItemRegistroRepository itemRegistroRepository;
@@ -144,6 +150,10 @@ class RegistroVeiculoEmpresaConcorrenciaTests {
 					itemRegistroRepository.findByRegistroId(registro.getId())));
 			registroVeiculoRepository.deleteAll(registros);
 		}
+		if (veiculo != null && veiculo.getId() != null) {
+			registroQuilometragemRepository.deleteAll(
+					registroQuilometragemRepository.findByVeiculoIdOrderByDataRegistroDesc(veiculo.getId()));
+		}
 		if (autorizacao != null && autorizacao.getId() != null) {
 			autorizacaoOficinaRepository.deleteById(autorizacao.getId());
 		}
@@ -209,6 +219,55 @@ class RegistroVeiculoEmpresaConcorrenciaTests {
 				.orElseThrow();
 		assertNotNull(autorizacaoAtualizada.getDataUtilizacao());
 		assertEquals(empresa.getId(), autorizacaoAtualizada.getEmpresaUtilizadora().getId());
+	}
+
+	@Test
+	void somenteUmaAprovacaoConcorrenteDeveAplicarOsEfeitosDoRegistro() throws Exception {
+		RegistroVeiculoResponse pendente = registroVeiculoService.cadastrar(criarRequest());
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(proprietario);
+
+		CountDownLatch requisicoesProntas = new CountDownLatch(2);
+		CountDownLatch iniciar = new CountDownLatch(1);
+		ExecutorService executor = Executors.newFixedThreadPool(2);
+		Callable<Object> aprovacao = () -> {
+			requisicoesProntas.countDown();
+			iniciar.await(5, TimeUnit.SECONDS);
+			try {
+				return registroVeiculoService.aprovar(
+						pendente.getId(),
+						new RegistroVeiculoAprovacaoRequest());
+			}
+			catch (RuntimeException exception) {
+				return exception;
+			}
+		};
+
+		try {
+			Future<Object> primeira = executor.submit(aprovacao);
+			Future<Object> segunda = executor.submit(aprovacao);
+			requisicoesProntas.await(5, TimeUnit.SECONDS);
+			iniciar.countDown();
+
+			List<Object> resultados = List.of(
+					primeira.get(10, TimeUnit.SECONDS),
+					segunda.get(10, TimeUnit.SECONDS));
+
+			assertEquals(1, resultados.stream().filter(RegistroVeiculoResponse.class::isInstance).count());
+			Object falha = resultados.stream()
+					.filter(resultado -> resultado instanceof RuntimeException)
+					.findFirst()
+					.orElseThrow();
+			assertInstanceOf(RegistroJaProcessadoException.class, falha);
+		}
+		finally {
+			executor.shutdownNow();
+		}
+
+		RegistroVeiculo registro = registroVeiculoRepository.findById(pendente.getId()).orElseThrow();
+		assertEquals(StatusRegistroVeiculo.APROVADO, registro.getStatus());
+		assertEquals(100, veiculoRepository.findById(veiculo.getId()).orElseThrow().getQuilometragemAtual());
+		assertEquals(1,
+				registroQuilometragemRepository.findByVeiculoIdOrderByDataRegistroDesc(veiculo.getId()).size());
 	}
 
 	private RegistroVeiculoCadastroRequest criarRequest() {

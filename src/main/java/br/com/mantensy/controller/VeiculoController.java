@@ -14,10 +14,12 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import br.com.mantensy.dto.AtualizacaoQuilometragemRequest;
+import br.com.mantensy.dto.EncerramentoPropriedadeRequest;
 import br.com.mantensy.dto.RegistroQuilometragemResponse;
 import br.com.mantensy.dto.VeiculoCadastroRequest;
 import br.com.mantensy.dto.VeiculoResponse;
 import br.com.mantensy.service.RegistroQuilometragemService;
+import br.com.mantensy.service.EncerramentoPropriedadeService;
 import br.com.mantensy.service.VeiculoService;
 import jakarta.validation.Valid;
 
@@ -28,12 +30,15 @@ public class VeiculoController {
 
 	private final VeiculoService veiculoService;
 	private final RegistroQuilometragemService registroQuilometragemService;
+	private final EncerramentoPropriedadeService encerramentoPropriedadeService;
 
 	public VeiculoController(
 			VeiculoService veiculoService,
-			RegistroQuilometragemService registroQuilometragemService) {
+			RegistroQuilometragemService registroQuilometragemService,
+			EncerramentoPropriedadeService encerramentoPropriedadeService) {
 		this.veiculoService = veiculoService;
 		this.registroQuilometragemService = registroQuilometragemService;
+		this.encerramentoPropriedadeService = encerramentoPropriedadeService;
 	}
 
 	@PostMapping
@@ -62,5 +67,13 @@ public class VeiculoController {
 	@GetMapping("/{id}/quilometragens")
 	public List<RegistroQuilometragemResponse> listarQuilometragens(@PathVariable Long id) {
 		return registroQuilometragemService.listarPorVeiculo(id);
+	}
+
+	@PatchMapping("/{id}/encerrar-propriedade")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void encerrarPropriedade(
+			@PathVariable Long id,
+			@Valid @RequestBody EncerramentoPropriedadeRequest request) {
+		encerramentoPropriedadeService.encerrar(id, request);
 	}
 }

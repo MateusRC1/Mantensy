@@ -13,6 +13,11 @@ import br.com.mantensy.enums.StatusRegistroVeiculo;
 
 public interface RegistroVeiculoRepository extends JpaRepository<RegistroVeiculo, Long> {
 
+	boolean existsByVeiculoIdAndStatusAndProprietarioNoEnvioId(
+			Long veiculoId,
+			StatusRegistroVeiculo status,
+			Long proprietarioNoEnvioId);
+
 	@Query("select r.veiculo.id from RegistroVeiculo r where r.id = :id")
 	Optional<Long> findVeiculoIdById(@Param("id") Long id);
 

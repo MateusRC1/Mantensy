@@ -10,6 +10,7 @@ import {
   Stack,
   Typography,
 } from '@mui/material'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { listarMeusVeiculos } from '../api/veiculos'
 import VeiculoCadastroDialog from '../components/veiculos/VeiculoCadastroDialog'
 import VeiculoCard from '../components/veiculos/VeiculoCard'
@@ -34,11 +35,13 @@ function ListaCarregando() {
 }
 
 export default function MeusVeiculosPage() {
+  const location = useLocation()
+  const navigate = useNavigate()
   const [veiculos, setVeiculos] = useState([])
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState('')
   const [dialogAberto, setDialogAberto] = useState(false)
-  const [sucessoAberto, setSucessoAberto] = useState(false)
+  const [mensagemSucesso, setMensagemSucesso] = useState(location.state?.mensagem || '')
 
   const carregarVeiculos = useCallback(async () => {
     setCarregando(true)
@@ -66,10 +69,15 @@ export default function MeusVeiculosPage() {
     carregarVeiculos()
   }, [carregarVeiculos])
 
+  useEffect(() => {
+    if (!location.state?.mensagem) return
+    navigate(location.pathname, { replace: true, state: null })
+  }, [location.pathname, location.state, navigate])
+
   function concluirCadastro(veiculo) {
     setVeiculos((atuais) => [...atuais, veiculo])
     setDialogAberto(false)
-    setSucessoAberto(true)
+    setMensagemSucesso('Veículo cadastrado com sucesso.')
   }
 
   return (
@@ -145,10 +153,10 @@ export default function MeusVeiculosPage() {
       />
 
       <Snackbar
-        open={sucessoAberto}
+        open={Boolean(mensagemSucesso)}
         autoHideDuration={5000}
-        onClose={() => setSucessoAberto(false)}
-        message="Veículo cadastrado com sucesso."
+        onClose={() => setMensagemSucesso('')}
+        message={mensagemSucesso}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
       />
     </Container>

@@ -161,6 +161,47 @@ public class TratadorGlobalExcecoes {
 		return ResponseEntity.status(status).body(resposta);
 	}
 
+	@ExceptionHandler(PropriedadeAtualNaoEncontradaException.class)
+	public ResponseEntity<RespostaErro> tratarPropriedadeAtualNaoEncontrada(
+			PropriedadeAtualNaoEncontradaException exception) {
+		HttpStatus status = HttpStatus.NOT_FOUND;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Não encontrado",
+				exception.getMessage(),
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
+	@ExceptionHandler(SenhaEncerramentoPropriedadeInvalidaException.class)
+	public ResponseEntity<RespostaErro> tratarSenhaEncerramentoPropriedadeInvalida(
+			SenhaEncerramentoPropriedadeInvalidaException exception) {
+		HttpStatus status = HttpStatus.UNAUTHORIZED;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Não autorizado",
+				exception.getMessage(),
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
+	@ExceptionHandler({
+			TransferenciaPendenteImpedeEncerramentoException.class,
+			RegistroPendenteImpedeEncerramentoException.class
+	})
+	public ResponseEntity<RespostaErro> tratarConflitoEncerramentoPropriedade(RuntimeException exception) {
+		HttpStatus status = HttpStatus.CONFLICT;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Conflito",
+				exception.getMessage(),
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
 	@ExceptionHandler(RegistroVeiculoNaoEncontradoException.class)
 	public ResponseEntity<RespostaErro> tratarRegistroVeiculoNaoEncontrado(
 			RegistroVeiculoNaoEncontradoException exception) {

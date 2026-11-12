@@ -29,7 +29,10 @@ api.interceptors.response.use(
   (erro) => {
     const requisicaoDeLogin = erro.config?.url === '/api/auth/login'
 
-    if (erro.response?.status === 401 && !requisicaoDeLogin && obterToken()) {
+    const manterSessaoEm401 = erro.config?.manterSessaoEm401 === true
+      && erro.response?.data?.mensagem === 'Senha atual inválida.'
+
+    if (erro.response?.status === 401 && !requisicaoDeLogin && !manterSessaoEm401 && obterToken()) {
       removerToken()
       window.dispatchEvent(new Event(EVENTO_SESSAO_EXPIRADA))
     }

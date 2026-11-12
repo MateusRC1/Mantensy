@@ -12,7 +12,7 @@ import {
   Stack,
   Typography,
 } from '@mui/material'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { listarAlertasPorVeiculo } from '../api/alertas'
 import { listarRegistrosPorVeiculo } from '../api/registros'
 import { cancelarTransferencia, listarTransferenciasPendentesEnviadas } from '../api/transferencias'
@@ -24,6 +24,7 @@ import ConfirmacaoTransferenciaDialog from '../components/transferencias/Confirm
 import TransferirVeiculoDialog from '../components/transferencias/TransferirVeiculoDialog'
 import AutorizacaoOficinaDialog from '../components/veiculos/AutorizacaoOficinaDialog'
 import AtualizarQuilometragemDialog from '../components/veiculos/AtualizarQuilometragemDialog'
+import EncerrarPropriedadeDialog from '../components/veiculos/EncerrarPropriedadeDialog'
 import HistoricoQuilometragem from '../components/veiculos/HistoricoQuilometragem'
 import { formatarQuilometragem } from '../utils/formatadores'
 
@@ -100,6 +101,7 @@ function mensagemErroAlertas(falha) {
 
 export default function VeiculoDetalhesPage() {
   const { id } = useParams()
+  const navigate = useNavigate()
   const [veiculo, setVeiculo] = useState(null)
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState('')
@@ -116,6 +118,7 @@ export default function VeiculoDetalhesPage() {
   const [dialogRegistroAberto, setDialogRegistroAberto] = useState(false)
   const [dialogAutorizacaoAberto, setDialogAutorizacaoAberto] = useState(false)
   const [dialogTransferenciaAberto, setDialogTransferenciaAberto] = useState(false)
+  const [dialogEncerramentoAberto, setDialogEncerramentoAberto] = useState(false)
   const [confirmacaoCancelamentoAberta, setConfirmacaoCancelamentoAberta] = useState(false)
   const [transferenciaPendente, setTransferenciaPendente] = useState(null)
   const [carregandoTransferencia, setCarregandoTransferencia] = useState(false)
@@ -280,6 +283,14 @@ export default function VeiculoDetalhesPage() {
     setMensagemSucesso('Transferência cancelada.')
   }
 
+  function concluirEncerramentoPropriedade() {
+    setDialogEncerramentoAberto(false)
+    navigate('/proprietario/veiculos', {
+      replace: true,
+      state: { mensagem: 'Propriedade encerrada com sucesso.' },
+    })
+  }
+
   return (
     <Container maxWidth="lg" sx={{ py: { xs: 3, sm: 5 } }}>
       <Stack spacing={3}>
@@ -396,6 +407,13 @@ export default function VeiculoDetalhesPage() {
                         Transferir veículo
                       </Button>
                     )}
+                    <Button
+                      variant="text"
+                      color="error"
+                      onClick={() => setDialogEncerramentoAberto(true)}
+                    >
+                      Encerrar propriedade
+                    </Button>
                   </Box>
                 </Stack>
               </Stack>
@@ -465,6 +483,13 @@ export default function VeiculoDetalhesPage() {
               veiculo={veiculo}
               aoFechar={() => setDialogTransferenciaAberto(false)}
               aoSolicitar={concluirSolicitacaoTransferencia}
+            />
+
+            <EncerrarPropriedadeDialog
+              aberto={dialogEncerramentoAberto}
+              veiculo={veiculo}
+              aoFechar={() => setDialogEncerramentoAberto(false)}
+              aoEncerrar={concluirEncerramentoPropriedade}
             />
 
             <ConfirmacaoTransferenciaDialog

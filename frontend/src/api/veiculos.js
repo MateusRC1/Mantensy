@@ -24,3 +24,11 @@ export async function listarHistoricoQuilometragem(id) {
   const resposta = await api.get(`/api/veiculos/${id}/quilometragens`)
   return resposta.data
 }
+
+export async function encerrarPropriedade(id, senhaAtual) {
+  await api.patch(
+    `/api/veiculos/${id}/encerrar-propriedade`,
+    { senhaAtual },
+    { manterSessaoEm401: true },
+  )
+}

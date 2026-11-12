@@ -43,11 +43,14 @@ import br.com.mantensy.exception.AlertaResolucaoDuplicadoException;
 import br.com.mantensy.exception.ItemResolucaoDuplicadoException;
 import br.com.mantensy.exception.RegistroDesatualizadoException;
 import br.com.mantensy.exception.SenhaAtualInvalidaException;
+import br.com.mantensy.exception.SenhaEncerramentoPropriedadeInvalidaException;
+import br.com.mantensy.exception.TransferenciaPendenteImpedeEncerramentoException;
 import br.com.mantensy.service.AlertaService;
 import br.com.mantensy.service.AuthService;
 import br.com.mantensy.service.AutorizacaoOficinaService;
 import br.com.mantensy.service.CadastroPublicoService;
 import br.com.mantensy.service.EmpresaService;
+import br.com.mantensy.service.EncerramentoPropriedadeService;
 import br.com.mantensy.service.IndicadorProprietarioService;
 import br.com.mantensy.service.RegistroQuilometragemService;
 import br.com.mantensy.service.RegistroVeiculoService;
@@ -92,6 +95,9 @@ class ConfiguracaoSegurancaTests {
 
 	@MockitoBean
 	private VeiculoService veiculoService;
+
+	@MockitoBean
+	private EncerramentoPropriedadeService encerramentoPropriedadeService;
 
 	@MockitoBean
 	private RegistroQuilometragemService registroQuilometragemService;
@@ -403,6 +409,16 @@ class ConfiguracaoSegurancaTests {
 		mockMvc.perform(get("/api/veiculos/meus").with(jwtProprietario()))
 				.andExpect(status().isOk());
 
+		mockMvc.perform(patch("/api/veiculos/10/encerrar-propriedade")
+				.with(jwtProprietario())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{
+						  "senhaAtual": "senha-atual"
+						}
+						"""))
+				.andExpect(status().isNoContent());
+
 		mockMvc.perform(get("/api/transferencias/pendentes/recebidas").with(jwtProprietario()))
 				.andExpect(status().isOk());
 
@@ -444,6 +460,72 @@ class ConfiguracaoSegurancaTests {
 
 		mockMvc.perform(patch("/api/transferencias/15/aceitar").with(jwtEmpresa()))
 				.andExpect(status().isForbidden());
+	}
+
+	@Test
+	void deveProtegerEncerramentoDePropriedadeEValidarSenha() throws Exception {
+		mockMvc.perform(patch("/api/veiculos/10/encerrar-propriedade")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{
+						  "senhaAtual": "senha-atual"
+						}
+						"""))
+				.andExpect(status().isUnauthorized());
+
+		mockMvc.perform(patch("/api/veiculos/10/encerrar-propriedade")
+				.with(jwtEmpresa())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{
+						  "senhaAtual": "senha-atual"
+						}
+						"""))
+				.andExpect(status().isForbidden());
+
+		mockMvc.perform(patch("/api/veiculos/10/encerrar-propriedade")
+				.with(jwtProprietario())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{
+						  "senhaAtual": ""
+						}
+						"""))
+				.andExpect(status().isBadRequest());
+
+		org.mockito.Mockito.doThrow(new SenhaEncerramentoPropriedadeInvalidaException())
+				.when(encerramentoPropriedadeService)
+				.encerrar(org.mockito.ArgumentMatchers.eq(10L), org.mockito.ArgumentMatchers.any());
+
+		mockMvc.perform(patch("/api/veiculos/10/encerrar-propriedade")
+				.with(jwtProprietario())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{
+						  "senhaAtual": "incorreta"
+						}
+						"""))
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.mensagem").value("Senha atual inválida."));
+	}
+
+	@Test
+	void deveRetornarConflitoQuandoTransferenciaImpedirEncerramento() throws Exception {
+		org.mockito.Mockito.doThrow(new TransferenciaPendenteImpedeEncerramentoException())
+				.when(encerramentoPropriedadeService)
+				.encerrar(org.mockito.ArgumentMatchers.eq(10L), org.mockito.ArgumentMatchers.any());
+
+		mockMvc.perform(patch("/api/veiculos/10/encerrar-propriedade")
+				.with(jwtProprietario())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{
+						  "senhaAtual": "senha-atual"
+						}
+						"""))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.mensagem").value(
+						"Existe uma transferência aguardando resposta. Cancele a solicitação antes de encerrar a propriedade."));
 	}
 
 	@Test

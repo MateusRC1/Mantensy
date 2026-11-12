@@ -38,6 +38,8 @@ public interface AutorizacaoOficinaRepository
 			Long veiculoId,
 			LocalDateTime agora);
 
+	List<AutorizacaoOficina> findByVeiculoIdAndDataUtilizacaoIsNullAndDataRevogacaoIsNull(Long veiculoId);
+
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select a from AutorizacaoOficina a where a.id = :id")
 	Optional<AutorizacaoOficina> findByIdParaAtualizacao(@Param("id") Long id);

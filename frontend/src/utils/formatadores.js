@@ -97,6 +97,43 @@ export function formatarQuilometragem(valor) {
   return `${formatadorNumero.format(quilometragem)} km`
 }
 
+export function normalizarCnpj(valor) {
+  return String(valor || '').replace(/\D/g, '')
+}
+
+export function formatarCnpj(valor) {
+  const digitos = normalizarCnpj(valor).slice(0, 14)
+
+  if (digitos.length <= 2) return digitos
+  if (digitos.length <= 5) return `${digitos.slice(0, 2)}.${digitos.slice(2)}`
+  if (digitos.length <= 8) {
+    return `${digitos.slice(0, 2)}.${digitos.slice(2, 5)}.${digitos.slice(5)}`
+  }
+  if (digitos.length <= 12) {
+    return `${digitos.slice(0, 2)}.${digitos.slice(2, 5)}.${digitos.slice(5, 8)}/${digitos.slice(8)}`
+  }
+
+  return `${digitos.slice(0, 2)}.${digitos.slice(2, 5)}.${digitos.slice(5, 8)}/${digitos.slice(8, 12)}-${digitos.slice(12)}`
+}
+
+export function cnpjValido(valor) {
+  const digitos = normalizarCnpj(valor)
+  if (digitos.length !== 14 || /^(\d)\1{13}$/.test(digitos)) return false
+
+  function calcularDigito(base, pesos) {
+    const soma = base
+      .split('')
+      .reduce((total, digito, indice) => total + Number(digito) * pesos[indice], 0)
+    const resto = soma % 11
+    return resto < 2 ? 0 : 11 - resto
+  }
+
+  const primeiro = calcularDigito(digitos.slice(0, 12), [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2])
+  const segundo = calcularDigito(`${digitos.slice(0, 12)}${primeiro}`, [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2])
+
+  return digitos.endsWith(`${primeiro}${segundo}`)
+}
+
 export function formatarDataHora(valor) {
   if (!valor) {
     return 'Data não informada'

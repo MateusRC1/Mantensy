@@ -111,14 +111,14 @@ class EmpresaServiceTests {
 	}
 
 	@Test
-	void deveAtualizarDadosEditaveisDaPropriaEmpresaSemAlterarCnpj() {
+	void deveAtualizarDadosEditaveisDaPropriaEmpresaENormalizarCnpj() {
 		Usuario usuario = criarUsuario(1L, TipoUsuario.EMPRESA);
 		Empresa empresa = criarEmpresa(usuario);
-		String cnpjOriginal = empresa.getCnpj();
 		EmpresaAtualizacaoRequest request = new EmpresaAtualizacaoRequest();
-		request.setRazaoSocial("Nova Razão Social Ltda");
-		request.setNomeFantasia("Novo Nome");
-		request.setTelefone("54111112222");
+		request.setRazaoSocial("  Nova Razão Social Ltda  ");
+		request.setNomeFantasia("  Novo Nome  ");
+		request.setCnpj("45.723.174/0001-10");
+		request.setTelefone("  54111112222  ");
 		when(usuarioAutenticadoService.getUsuario()).thenReturn(usuario);
 		when(empresaRepository.findByUsuarioId(usuario.getId())).thenReturn(java.util.Optional.of(empresa));
 		when(empresaRepository.save(empresa)).thenReturn(empresa);
@@ -128,9 +128,40 @@ class EmpresaServiceTests {
 		assertEquals("Nova Razão Social Ltda", response.getRazaoSocial());
 		assertEquals("Novo Nome", response.getNomeFantasia());
 		assertEquals("54111112222", response.getTelefone());
-		assertEquals(cnpjOriginal, response.getCnpj());
+		assertEquals("45723174000110", response.getCnpj());
 		verify(empresaRepository).findByUsuarioId(usuario.getId());
+		verify(empresaRepository).existsByCnpj("45723174000110");
 		verify(empresaRepository).save(empresa);
+	}
+
+	@Test
+	void deveManterProprioCnpjSemConsultarDuplicidade() {
+		Usuario usuario = criarUsuario(1L, TipoUsuario.EMPRESA);
+		Empresa empresa = criarEmpresa(usuario);
+		EmpresaAtualizacaoRequest request = criarAtualizacaoRequest("11.222.333/0001-81");
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(usuario);
+		when(empresaRepository.findByUsuarioId(usuario.getId())).thenReturn(java.util.Optional.of(empresa));
+		when(empresaRepository.save(empresa)).thenReturn(empresa);
+
+		EmpresaResponse response = empresaService.atualizarMinhaEmpresa(request);
+
+		assertEquals("11222333000181", response.getCnpj());
+		verify(empresaRepository, never()).existsByCnpj(any());
+		verify(empresaRepository).save(empresa);
+	}
+
+	@Test
+	void deveImpedirAtualizacaoParaCnpjDeOutraEmpresa() {
+		Usuario usuario = criarUsuario(1L, TipoUsuario.EMPRESA);
+		Empresa empresa = criarEmpresa(usuario);
+		EmpresaAtualizacaoRequest request = criarAtualizacaoRequest("45.723.174/0001-10");
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(usuario);
+		when(empresaRepository.findByUsuarioId(usuario.getId())).thenReturn(java.util.Optional.of(empresa));
+		when(empresaRepository.existsByCnpj("45723174000110")).thenReturn(true);
+
+		assertThrows(CnpjJaCadastradoException.class, () -> empresaService.atualizarMinhaEmpresa(request));
+
+		verify(empresaRepository, never()).save(any());
 	}
 
 	private EmpresaCadastroRequest criarRequest() {
@@ -138,6 +169,15 @@ class EmpresaServiceTests {
 		request.setRazaoSocial("Mantensy Serviços Ltda");
 		request.setNomeFantasia("Mantensy Serviços");
 		request.setCnpj("11.222.333/0001-81");
+		request.setTelefone("54999999999");
+		return request;
+	}
+
+	private EmpresaAtualizacaoRequest criarAtualizacaoRequest(String cnpj) {
+		EmpresaAtualizacaoRequest request = new EmpresaAtualizacaoRequest();
+		request.setRazaoSocial("Mantensy Serviços Ltda");
+		request.setNomeFantasia("Mantensy Serviços");
+		request.setCnpj(cnpj);
 		request.setTelefone("54999999999");
 		return request;
 	}

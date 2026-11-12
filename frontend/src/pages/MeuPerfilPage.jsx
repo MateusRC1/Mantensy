@@ -17,6 +17,7 @@ import {
   Typography,
 } from '@mui/material'
 import { alterarSenha as alterarSenhaApi, atualizarEmail, atualizarNome } from '../api/usuarios'
+import DadosEmpresaSection from '../components/perfil/DadosEmpresaSection'
 import { useAuth } from '../contexts/AuthContext'
 
 const TAMANHO_MAXIMO_NOME = 255
@@ -437,6 +438,10 @@ export default function MeuPerfilPage() {
             </Stack>
           </Box>
         </Paper>
+
+        {usuario?.tipoUsuario === 'EMPRESA' && (
+          <DadosEmpresaSection aoAtualizar={setMensagemSucesso} />
+        )}
       </Stack>
 
       <Snackbar

@@ -47,7 +47,7 @@ public class EmpresaService {
 	}
 
 	String validarCnpjDisponivel(String cnpj) {
-		String cnpjNormalizado = cnpj.replaceAll("\\D", "");
+		String cnpjNormalizado = normalizarCnpj(cnpj);
 		if (empresaRepository.existsByCnpj(cnpjNormalizado)) {
 			throw new CnpjJaCadastradoException();
 		}
@@ -84,11 +84,23 @@ public class EmpresaService {
 	@Transactional
 	public EmpresaResponse atualizarMinhaEmpresa(EmpresaAtualizacaoRequest request) {
 		Empresa empresa = buscarEmpresaDoUsuarioAutenticado();
-		empresa.setRazaoSocial(request.getRazaoSocial());
-		empresa.setNomeFantasia(request.getNomeFantasia());
-		empresa.setTelefone(request.getTelefone());
+		String cnpjNormalizado = normalizarCnpj(request.getCnpj());
+		String cnpjAtualNormalizado = normalizarCnpj(empresa.getCnpj());
+		if (!cnpjNormalizado.equals(cnpjAtualNormalizado)
+				&& empresaRepository.existsByCnpj(cnpjNormalizado)) {
+			throw new CnpjJaCadastradoException();
+		}
+
+		empresa.setRazaoSocial(request.getRazaoSocial().trim());
+		empresa.setNomeFantasia(request.getNomeFantasia().trim());
+		empresa.setCnpj(cnpjNormalizado);
+		empresa.setTelefone(request.getTelefone().trim());
 
 		return converterParaResponse(empresaRepository.save(empresa));
+	}
+
+	private String normalizarCnpj(String cnpj) {
+		return cnpj.replaceAll("\\D", "");
 	}
 
 	private Empresa buscarEmpresaDoUsuarioAutenticado() {

@@ -17,6 +17,7 @@ import {
 import { Link as RouterLink, useNavigate } from 'react-router-dom'
 import { cadastrarUsuario } from '../api/cadastros'
 import logoMantensy from '../assets/brand/logo.png'
+import { formatarCnpj } from '../utils/formatadores'
 
 const CAMPOS_EMPRESA = ['razaoSocial', 'nomeFantasia', 'cnpj', 'telefone']
 
@@ -46,21 +47,6 @@ function IconeEmpresa() {
       <path d="M3 21V3h10v4h8v14h-7v-4h-2v4H3Zm3-3h2v-2H6v2Zm0-4h2v-2H6v2Zm0-4h2V8H6v2Zm0-4h2V4H6v2Zm4 8h2v-2h-2v2Zm0-4h2V8h-2v2Zm0-4h2V4h-2v2Zm5 11h2v-2h-2v2Zm0-4h2v-2h-2v2Z" />
     </SvgIcon>
   )
-}
-
-function formatarCnpj(valor) {
-  const digitos = valor.replace(/\D/g, '').slice(0, 14)
-
-  if (digitos.length <= 2) return digitos
-  if (digitos.length <= 5) return `${digitos.slice(0, 2)}.${digitos.slice(2)}`
-  if (digitos.length <= 8) {
-    return `${digitos.slice(0, 2)}.${digitos.slice(2, 5)}.${digitos.slice(5)}`
-  }
-  if (digitos.length <= 12) {
-    return `${digitos.slice(0, 2)}.${digitos.slice(2, 5)}.${digitos.slice(5, 8)}/${digitos.slice(8)}`
-  }
-
-  return `${digitos.slice(0, 2)}.${digitos.slice(2, 5)}.${digitos.slice(5, 8)}/${digitos.slice(8, 12)}-${digitos.slice(12)}`
 }
 
 function validarFormulario(formulario) {

@@ -11,7 +11,7 @@ import {
   Typography,
 } from '@mui/material'
 import { Link as RouterLink } from 'react-router-dom'
-import { buscarMinhaEmpresa } from '../api/empresas'
+import { consultarMinhaEmpresa } from '../api/empresas'
 import { listarRegistrosEnviados } from '../api/registros'
 import DashboardResumoCard from '../components/dashboard/DashboardResumoCard'
 import GraficoRegistrosMensais from '../components/empresa/GraficoRegistrosMensais'
@@ -66,7 +66,7 @@ export default function EmpresaHomePage() {
       setCarregandoEmpresa(true)
       setErroEmpresa(false)
       try {
-        const resposta = await buscarMinhaEmpresa()
+        const resposta = await consultarMinhaEmpresa()
         if (ativo) setEmpresa(resposta)
       } catch (falha) {
         if (ativo && falha.response?.status !== 401) setErroEmpresa(true)

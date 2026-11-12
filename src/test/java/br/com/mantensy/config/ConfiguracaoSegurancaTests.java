@@ -451,6 +451,7 @@ class ConfiguracaoSegurancaTests {
 						{
 						  "razaoSocial": "Nova Razão Social Ltda",
 						  "nomeFantasia": "Novo Nome",
+						  "cnpj": "11.222.333/0001-81",
 						  "telefone": "54999999999"
 						}
 						"""))
@@ -461,7 +462,10 @@ class ConfiguracaoSegurancaTests {
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
 						{
-						  "razaoSocial": "Outra Empresa"
+						  "razaoSocial": "Outra Empresa",
+						  "nomeFantasia": "Outra",
+						  "cnpj": "45.723.174/0001-10",
+						  "telefone": "54988887777"
 						}
 						"""))
 				.andExpect(status().isForbidden());

@@ -351,6 +351,69 @@ class ConfiguracaoSegurancaTests {
 	}
 
 	@Test
+	void devePermitirEmpresaGerenciarSomenteOProprioUsuario() throws Exception {
+		mockMvc.perform(patch("/api/usuarios/me")
+				.with(jwtEmpresa())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{
+						  "nome": "Responsável Atualizado",
+						  "tipoUsuario": "PROPRIETARIO",
+						  "ativo": false,
+						  "usuarioId": 999
+						}
+						"""))
+				.andExpect(status().isOk());
+
+		mockMvc.perform(patch("/api/usuarios/me/email")
+				.with(jwtEmpresa())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{
+						  "novoEmail": "responsavel@empresa.com",
+						  "senhaAtual": "senha-atual"
+						}
+						"""))
+				.andExpect(status().isOk());
+
+		mockMvc.perform(patch("/api/usuarios/me/senha")
+				.with(jwtEmpresa())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{
+						  "senhaAtual": "senha-atual",
+						  "novaSenha": "nova-senha",
+						  "confirmacaoNovaSenha": "nova-senha"
+						}
+						"""))
+				.andExpect(status().isNoContent());
+
+		mockMvc.perform(patch("/api/usuarios/999")
+				.with(jwtEmpresa())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"nome\":\"Outro usuário\"}"))
+				.andExpect(status().isNotFound());
+	}
+
+	@Test
+	void deveValidarNomeDoPerfilNoContratoHttp() throws Exception {
+		mockMvc.perform(patch("/api/usuarios/me")
+				.with(jwtEmpresa())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"nome\":\"   \"}"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.campos.nome").value("O nome é obrigatório"));
+
+		mockMvc.perform(patch("/api/usuarios/me")
+				.with(jwtEmpresa())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"nome\":\"" + "a".repeat(256) + "\"}"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.campos.nome")
+						.value("O nome deve possuir no máximo 255 caracteres"));
+	}
+
+	@Test
 	void deveValidarNovaSenhaETratarSenhaAtualInvalida() throws Exception {
 		mockMvc.perform(patch("/api/usuarios/me/senha")
 				.with(jwtProprietario())

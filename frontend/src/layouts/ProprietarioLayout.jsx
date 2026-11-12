@@ -38,6 +38,14 @@ function IconeInicio() {
   )
 }
 
+function IconePerfil() {
+  return (
+    <SvgIcon>
+      <path d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10Zm0 2c-5 0-9 2.5-9 5.5V22h18v-2.5C21 16.5 17 14 12 14Z" />
+    </SvgIcon>
+  )
+}
+
 function IconeVeiculo() {
   return (
     <SvgIcon>
@@ -122,6 +130,18 @@ export default function ProprietarioLayout() {
             <IconeInicio />
           </ListItemIcon>
           <ListItemText primary="Início" />
+        </ListItemButton>
+
+        <ListItemButton
+          component={NavLink}
+          to="/proprietario/perfil"
+          onClick={fecharMenu}
+          sx={{ mb: 0.5, '&.active': { bgcolor: 'primary.main', color: 'primary.contrastText' } }}
+        >
+          <ListItemIcon sx={{ minWidth: 40, color: 'inherit' }}>
+            <IconePerfil />
+          </ListItemIcon>
+          <ListItemText primary="Meu perfil" />
         </ListItemButton>
 
         <ListItemButton

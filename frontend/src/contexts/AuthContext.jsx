@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { useNavigate } from 'react-router-dom'
 import api, { EVENTO_SESSAO_EXPIRADA } from '../api/api'
 import { obterToken, removerToken, salvarToken } from '../api/token'
+import { consultarMeuUsuario } from '../api/usuarios'
 
 const AuthContext = createContext(null)
 
@@ -36,10 +37,10 @@ export function AuthProvider({ children }) {
       }
 
       try {
-        const resposta = await api.get('/api/auth/me')
+        const usuarioAtual = await consultarMeuUsuario()
 
         if (ativo) {
-          setUsuario(resposta.data)
+          setUsuario(usuarioAtual)
         }
       } catch (erro) {
         if (erro.response?.status === 401 || erro.response?.status === 403) {
@@ -79,6 +80,13 @@ export function AuthProvider({ children }) {
     navigate('/login', { replace: true })
   }, [navigate])
 
+  const atualizarUsuario = useCallback((usuarioAtualizado) => {
+    if (!usuarioAtualizado) return
+
+    const { id, nome, email, tipoUsuario } = usuarioAtualizado
+    setUsuario({ id, nome, email, tipoUsuario })
+  }, [])
+
   const valor = useMemo(
     () => ({
       usuario,
@@ -86,8 +94,9 @@ export function AuthProvider({ children }) {
       loading,
       login,
       logout,
+      atualizarUsuario,
     }),
-    [usuario, loading, login, logout],
+    [usuario, loading, login, logout, atualizarUsuario],
   )
 
   return <AuthContext.Provider value={valor}>{children}</AuthContext.Provider>

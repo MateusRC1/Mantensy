@@ -13,6 +13,7 @@ const HistoricoManutencoesPage = lazy(() => import('../pages/HistoricoManutencoe
 const HistoricoQuilometragemPage = lazy(() => import('../pages/HistoricoQuilometragemPage'))
 const IndicadoresProprietarioPage = lazy(() => import('../pages/IndicadoresProprietarioPage'))
 const LoginPage = lazy(() => import('../pages/LoginPage'))
+const MeuPerfilPage = lazy(() => import('../pages/MeuPerfilPage'))
 const MeusVeiculosPage = lazy(() => import('../pages/MeusVeiculosPage'))
 const NovaManutencaoEmpresaPage = lazy(() => import('../pages/NovaManutencaoEmpresaPage'))
 const ProprietarioHomePage = lazy(() => import('../pages/ProprietarioHomePage'))
@@ -55,6 +56,7 @@ export default function AppRoutes() {
         <Route element={<RotaProtegida tipoPermitido="PROPRIETARIO" />}>
           <Route path="/proprietario" element={<ProprietarioLayout />}>
             <Route index element={<ProprietarioHomePage />} />
+            <Route path="perfil" element={<MeuPerfilPage />} />
             <Route path="veiculos" element={<MeusVeiculosPage />} />
             <Route path="veiculos/:id" element={<VeiculoDetalhesPage />} />
             <Route path="veiculos/:id/manutencoes" element={<HistoricoManutencoesPage />} />
@@ -69,6 +71,7 @@ export default function AppRoutes() {
         <Route element={<RotaProtegida tipoPermitido="EMPRESA" />}>
           <Route path="/empresa" element={<EmpresaLayout />}>
             <Route index element={<EmpresaHomePage />} />
+            <Route path="perfil" element={<MeuPerfilPage />} />
             <Route path="registros" element={<RegistrosEnviadosEmpresaPage />} />
             <Route path="nova-manutencao" element={<NovaManutencaoEmpresaPage />} />
           </Route>

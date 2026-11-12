@@ -106,6 +106,37 @@ class UsuarioServiceTests {
 	}
 
 	@Test
+	void deveRemoverEspacosExternosAoAtualizarNome() {
+		Usuario usuario = criarUsuario();
+		UsuarioPerfilAtualizacaoRequest request = new UsuarioPerfilAtualizacaoRequest();
+		request.setNome("  Novo Nome  ");
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(usuario);
+		when(usuarioRepository.save(usuario)).thenReturn(usuario);
+
+		var response = usuarioService.atualizarPerfil(request);
+
+		assertEquals("Novo Nome", usuario.getNome());
+		assertEquals("Novo Nome", response.getNome());
+	}
+
+	@Test
+	void deveAtualizarNomeDaEmpresaSemAlterarIdentidadeTipoOuStatus() {
+		Usuario usuario = criarUsuario();
+		usuario.setTipoUsuario(TipoUsuario.EMPRESA);
+		UsuarioPerfilAtualizacaoRequest request = new UsuarioPerfilAtualizacaoRequest();
+		request.setNome("Responsável Atualizado");
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(usuario);
+		when(usuarioRepository.save(usuario)).thenReturn(usuario);
+
+		var response = usuarioService.atualizarPerfil(request);
+
+		assertEquals(1L, usuario.getId());
+		assertEquals("Responsável Atualizado", response.getNome());
+		assertSame(TipoUsuario.EMPRESA, usuario.getTipoUsuario());
+		assertEquals(true, usuario.getAtivo());
+	}
+
+	@Test
 	void deveAlterarEmailComSenhaAtualValidaENormalizacao() {
 		Usuario usuario = criarUsuario();
 		AlteracaoEmailRequest request = criarAlteracaoEmail(" Novo@Email.COM ", "senha-atual");

@@ -70,7 +70,7 @@ public class UsuarioService {
 	@Transactional
 	public UsuarioAutenticadoResponse atualizarPerfil(UsuarioPerfilAtualizacaoRequest request) {
 		Usuario usuario = usuarioAutenticadoService.getUsuario();
-		usuario.setNome(request.getNome());
+		usuario.setNome(request.getNome().trim());
 		return converterParaUsuarioAutenticadoResponse(usuarioRepository.save(usuario));
 	}
 

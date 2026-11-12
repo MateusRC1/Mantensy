@@ -178,6 +178,16 @@ public class TransferenciaVeiculoService {
 				.toList();
 	}
 
+	@Transactional(readOnly = true)
+	public List<TransferenciaVeiculoResponse> listarEnviadas() {
+		Usuario solicitante = usuarioAutenticadoService.getUsuario();
+
+		return transferenciaVeiculoRepository
+				.findBySolicitanteIdOrderByDataSolicitacaoDesc(solicitante.getId()).stream()
+				.map(this::converterParaResponse)
+				.toList();
+	}
+
 	private TransferenciaVeiculo buscarTransferenciaPendente(Long transferenciaId) {
 		TransferenciaVeiculo transferencia = transferenciaVeiculoRepository.findById(transferenciaId)
 				.orElseThrow(() -> new TransferenciaNaoEncontradaException(transferenciaId));
@@ -225,6 +235,8 @@ public class TransferenciaVeiculoService {
 		return new TransferenciaVeiculoResponse(
 				transferencia.getId(),
 				transferencia.getVeiculo().getId(),
+				transferencia.getVeiculo().getMarca(),
+				transferencia.getVeiculo().getModelo(),
 				transferencia.getVeiculo().getPlaca(),
 				transferencia.getSolicitante().getId(),
 				transferencia.getSolicitante().getNome(),

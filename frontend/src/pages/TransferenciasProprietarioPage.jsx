@@ -1,23 +1,39 @@
-import { useCallback, useEffect, useState } from 'react'
-import { Alert, Box, Button, Container, Paper, Skeleton, Snackbar, Stack, Typography } from '@mui/material'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  Alert,
+  Box,
+  Button,
+  Container,
+  Paper,
+  Skeleton,
+  Snackbar,
+  Stack,
+  Tab,
+  Tabs,
+  Typography,
+} from '@mui/material'
 import {
   aceitarTransferencia,
+  cancelarTransferencia,
+  listarTransferenciasEnviadas,
   listarTransferenciasRecebidas,
   recusarTransferencia,
 } from '../api/transferencias'
 import ConfirmacaoTransferenciaDialog from '../components/transferencias/ConfirmacaoTransferenciaDialog'
+import TransferenciaEnviadaCard from '../components/transferencias/TransferenciaEnviadaCard'
 import TransferenciaRecebidaCard from '../components/transferencias/TransferenciaRecebidaCard'
 
-function ListaCarregando() {
+function ListaCarregando({ tipo }) {
   return (
     <Box
-      aria-label="Carregando transferências"
+      aria-label={`Carregando transferências ${tipo}`}
       sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' }, gap: 3 }}
     >
       {[1, 2].map((item) => (
         <Paper key={item} variant="outlined" sx={{ p: 3 }}>
           <Stack spacing={1.5}>
             <Skeleton variant="text" width="55%" height={34} />
+            <Skeleton variant="text" width="30%" />
             <Skeleton variant="rounded" width={160} height={26} />
             <Skeleton variant="text" width="45%" />
             <Skeleton variant="text" width="70%" />
@@ -35,30 +51,98 @@ function obterMensagemErroListagem(falha) {
   return falha.response.status === 401 ? '' : 'Não foi possível carregar as transferências.'
 }
 
+function EstadoListagem({ carregando, erro, itens, tipo, aoTentarNovamente, renderizarItem }) {
+  if (carregando) return <ListaCarregando tipo={tipo} />
+
+  if (erro) {
+    return (
+      <Alert
+        severity="error"
+        action={
+          <Button color="inherit" size="small" onClick={aoTentarNovamente}>
+            Tentar novamente
+          </Button>
+        }
+      >
+        {erro}
+      </Alert>
+    )
+  }
+
+  if (itens.length === 0) {
+    return (
+      <Paper variant="outlined" sx={{ py: { xs: 5, sm: 7 }, px: 3, textAlign: 'center' }}>
+        <Typography variant="h6" fontWeight={800}>
+          {tipo === 'recebidas'
+            ? 'Você não possui transferências aguardando sua resposta.'
+            : 'Você ainda não realizou solicitações de transferência.'}
+        </Typography>
+      </Paper>
+    )
+  }
+
+  return (
+    <Box
+      sx={{
+        display: 'grid',
+        gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' },
+        gap: 3,
+      }}
+    >
+      {itens.map(renderizarItem)}
+    </Box>
+  )
+}
+
 export default function TransferenciasProprietarioPage() {
-  const [transferencias, setTransferencias] = useState([])
-  const [carregando, setCarregando] = useState(true)
-  const [erro, setErro] = useState('')
+  const [abaAtiva, setAbaAtiva] = useState(0)
+  const [recebidas, setRecebidas] = useState([])
+  const [carregandoRecebidas, setCarregandoRecebidas] = useState(true)
+  const [erroRecebidas, setErroRecebidas] = useState('')
+  const [enviadas, setEnviadas] = useState([])
+  const [carregandoEnviadas, setCarregandoEnviadas] = useState(true)
+  const [erroEnviadas, setErroEnviadas] = useState('')
   const [confirmacao, setConfirmacao] = useState(null)
   const [mensagemSucesso, setMensagemSucesso] = useState('')
+  const enviadasSolicitadasRef = useRef(false)
 
-  const carregarTransferencias = useCallback(async () => {
-    setCarregando(true)
-    setErro('')
+  const carregarRecebidas = useCallback(async () => {
+    setCarregandoRecebidas(true)
+    setErroRecebidas('')
 
     try {
       const resposta = await listarTransferenciasRecebidas()
-      setTransferencias(Array.isArray(resposta) ? resposta : [])
+      setRecebidas(Array.isArray(resposta) ? resposta : [])
     } catch (falha) {
-      setErro(obterMensagemErroListagem(falha))
+      setErroRecebidas(obterMensagemErroListagem(falha))
     } finally {
-      setCarregando(false)
+      setCarregandoRecebidas(false)
+    }
+  }, [])
+
+  const carregarEnviadas = useCallback(async () => {
+    setCarregandoEnviadas(true)
+    setErroEnviadas('')
+
+    try {
+      const resposta = await listarTransferenciasEnviadas()
+      setEnviadas(Array.isArray(resposta) ? resposta : [])
+    } catch (falha) {
+      setErroEnviadas(obterMensagemErroListagem(falha))
+    } finally {
+      setCarregandoEnviadas(false)
     }
   }, [])
 
   useEffect(() => {
-    carregarTransferencias()
-  }, [carregarTransferencias])
+    carregarRecebidas()
+  }, [carregarRecebidas])
+
+  useEffect(() => {
+    if (abaAtiva !== 1 || enviadasSolicitadasRef.current) return
+    enviadasSolicitadasRef.current = true
+    carregarEnviadas()
+  }, [abaAtiva, carregarEnviadas])
 
   function abrirConfirmacao(transferencia, acao) {
     setConfirmacao({ transferencia, acao })
@@ -68,84 +152,117 @@ export default function TransferenciasProprietarioPage() {
     if (confirmacao.acao === 'aceitar') {
       return aceitarTransferencia(confirmacao.transferencia.id)
     }
-    return recusarTransferencia(confirmacao.transferencia.id)
+    if (confirmacao.acao === 'recusar') {
+      return recusarTransferencia(confirmacao.transferencia.id)
+    }
+    return cancelarTransferencia(confirmacao.transferencia.id)
   }
 
   async function concluirResposta() {
     const acao = confirmacao.acao
-    await carregarTransferencias()
+
+    if (acao === 'cancelar') {
+      await carregarEnviadas()
+    } else {
+      await carregarRecebidas()
+    }
+
     setConfirmacao(null)
-    setMensagemSucesso(
-      acao === 'aceitar' ? 'Transferência aceita com sucesso.' : 'Transferência recusada.',
-    )
+    setMensagemSucesso({
+      aceitar: 'Transferência aceita com sucesso.',
+      recusar: 'Transferência recusada.',
+      cancelar: 'Transferência cancelada.',
+    }[acao])
   }
 
   const aceitando = confirmacao?.acao === 'aceitar'
+  const recusando = confirmacao?.acao === 'recusar'
 
   return (
     <Container maxWidth="lg" sx={{ py: { xs: 3, sm: 5 } }}>
-      <Stack spacing={4}>
+      <Stack spacing={3}>
         <Box>
           <Typography component="h1" variant="h4" fontWeight={800}>
             Transferências
           </Typography>
           <Typography color="text.secondary" sx={{ mt: 0.5 }}>
-            Analise os veículos que outros proprietários enviaram para você.
+            Acompanhe as transferências recebidas e enviadas.
           </Typography>
         </Box>
 
-        {carregando && <ListaCarregando />}
-
-        {!carregando && erro && (
-          <Alert
-            severity="error"
-            action={
-              <Button color="inherit" size="small" onClick={carregarTransferencias}>
-                Tentar novamente
-              </Button>
-            }
+        <Paper variant="outlined" sx={{ overflow: 'hidden' }}>
+          <Tabs
+            value={abaAtiva}
+            onChange={(_, valor) => setAbaAtiva(valor)}
+            variant="fullWidth"
+            aria-label="Tipos de transferência"
           >
-            {erro}
-          </Alert>
-        )}
+            <Tab id="aba-transferencias-recebidas" aria-controls="painel-transferencias-recebidas" label="Recebidas" />
+            <Tab id="aba-transferencias-enviadas" aria-controls="painel-transferencias-enviadas" label="Enviadas" />
+          </Tabs>
+        </Paper>
 
-        {!carregando && !erro && transferencias.length === 0 && (
-          <Paper variant="outlined" sx={{ py: { xs: 5, sm: 7 }, px: 3, textAlign: 'center' }}>
-            <Typography variant="h6" fontWeight={800}>
-              Você não possui transferências aguardando sua resposta.
-            </Typography>
-          </Paper>
-        )}
+        <Box
+          role="tabpanel"
+          id="painel-transferencias-recebidas"
+          aria-labelledby="aba-transferencias-recebidas"
+          hidden={abaAtiva !== 0}
+        >
+          {abaAtiva === 0 && (
+            <EstadoListagem
+              carregando={carregandoRecebidas}
+              erro={erroRecebidas}
+              itens={recebidas}
+              tipo="recebidas"
+              aoTentarNovamente={carregarRecebidas}
+              renderizarItem={(transferencia) => (
+                <TransferenciaRecebidaCard
+                  key={transferencia.id}
+                  transferencia={transferencia}
+                  aoAceitar={(item) => abrirConfirmacao(item, 'aceitar')}
+                  aoRecusar={(item) => abrirConfirmacao(item, 'recusar')}
+                />
+              )}
+            />
+          )}
+        </Box>
 
-        {!carregando && !erro && transferencias.length > 0 && (
-          <Box
-            sx={{
-              display: 'grid',
-              gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' },
-              gap: 3,
-            }}
-          >
-            {transferencias.map((transferencia) => (
-              <TransferenciaRecebidaCard
-                key={transferencia.id}
-                transferencia={transferencia}
-                aoAceitar={(item) => abrirConfirmacao(item, 'aceitar')}
-                aoRecusar={(item) => abrirConfirmacao(item, 'recusar')}
-              />
-            ))}
-          </Box>
-        )}
+        <Box
+          role="tabpanel"
+          id="painel-transferencias-enviadas"
+          aria-labelledby="aba-transferencias-enviadas"
+          hidden={abaAtiva !== 1}
+        >
+          {abaAtiva === 1 && (
+            <EstadoListagem
+              carregando={carregandoEnviadas}
+              erro={erroEnviadas}
+              itens={enviadas}
+              tipo="enviadas"
+              aoTentarNovamente={carregarEnviadas}
+              renderizarItem={(transferencia) => (
+                <TransferenciaEnviadaCard
+                  key={transferencia.id}
+                  transferencia={transferencia}
+                  aoCancelar={(item) => abrirConfirmacao(item, 'cancelar')}
+                />
+              )}
+            />
+          )}
+        </Box>
       </Stack>
 
       <ConfirmacaoTransferenciaDialog
         aberto={Boolean(confirmacao)}
-        titulo={aceitando ? 'Aceitar transferência' : 'Recusar transferência'}
+        titulo={aceitando ? 'Aceitar transferência' : recusando ? 'Recusar transferência' : 'Cancelar transferência'}
         descricao={
           aceitando
             ? 'Ao aceitar, você passará a ser o proprietário deste veículo no Mantensy e terá acesso ao seu histórico.'
-            : 'Ao recusar, o veículo permanecerá com o proprietário atual.'
+            : recusando
+              ? 'Ao recusar, o veículo permanecerá com o proprietário atual.'
+              : 'Ao cancelar, o veículo continuará vinculado à sua conta e o destinatário não poderá mais aceitar esta solicitação.'
         }
-        textoConfirmar={aceitando ? 'Aceitar transferência' : 'Recusar transferência'}
+        textoConfirmar={aceitando ? 'Aceitar transferência' : recusando ? 'Recusar transferência' : 'Cancelar transferência'}
         corConfirmar={aceitando ? 'primary' : 'error'}
         aoConfirmar={processarConfirmacao}
         aoFechar={() => setConfirmacao(null)}

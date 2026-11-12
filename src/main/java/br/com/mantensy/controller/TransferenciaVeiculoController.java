@@ -60,4 +60,9 @@ public class TransferenciaVeiculoController {
 	public List<TransferenciaVeiculoResponse> listarPendentesEnviadas() {
 		return transferenciaVeiculoService.listarPendentesEnviadas();
 	}
+
+	@GetMapping("/enviadas")
+	public List<TransferenciaVeiculoResponse> listarEnviadas() {
+		return transferenciaVeiculoService.listarEnviadas();
+	}
 }

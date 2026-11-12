@@ -56,6 +56,22 @@ const DESCRICOES_STATUS_REGISTRO = {
   RECUSADO: 'Recusado pelo proprietário.',
 }
 
+const STATUS_TRANSFERENCIA = {
+  PENDENTE: 'Aguardando resposta',
+  ACEITA: 'Aceita',
+  RECUSADA: 'Recusada',
+  CANCELADA: 'Cancelada',
+  EXPIRADA: 'Expirada',
+}
+
+const CORES_STATUS_TRANSFERENCIA = {
+  PENDENTE: 'warning',
+  ACEITA: 'success',
+  RECUSADA: 'error',
+  CANCELADA: 'default',
+  EXPIRADA: 'default',
+}
+
 const TIPOS_ALERTA = {
   MANUTENCAO_PROXIMA: 'Manutenção próxima',
   MANUTENCAO_VENCIDA: 'Manutenção vencida',
@@ -170,6 +186,14 @@ export function obterCorStatusRegistro(status) {
 
 export function apresentarDescricaoStatusRegistro(status) {
   return DESCRICOES_STATUS_REGISTRO[status] || 'Situação não informada.'
+}
+
+export function apresentarStatusTransferencia(status) {
+  return STATUS_TRANSFERENCIA[status] || 'Status não informado'
+}
+
+export function obterCorStatusTransferencia(status) {
+  return CORES_STATUS_TRANSFERENCIA[status] || 'default'
 }
 
 export function apresentarEmpresaRegistro(registro) {

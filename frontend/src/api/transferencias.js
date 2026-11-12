@@ -10,8 +10,13 @@ export async function listarTransferenciasRecebidas() {
   return resposta.data
 }
 
-export async function listarTransferenciasEnviadas() {
+export async function listarTransferenciasPendentesEnviadas() {
   const resposta = await api.get('/api/transferencias/pendentes/enviadas')
+  return resposta.data
+}
+
+export async function listarTransferenciasEnviadas() {
+  const resposta = await api.get('/api/transferencias/enviadas')
   return resposta.data
 }
 

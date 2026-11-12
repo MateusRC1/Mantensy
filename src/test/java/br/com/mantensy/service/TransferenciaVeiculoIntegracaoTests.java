@@ -145,6 +145,9 @@ class TransferenciaVeiculoIntegracaoTests {
 		TransferenciaVeiculoResponse resposta = transferenciaVeiculoService.aceitar(transferencia.getId());
 
 		assertEquals(StatusTransferencia.ACEITA, resposta.getStatus());
+		assertEquals("Volkswagen", resposta.getMarcaVeiculo());
+		assertEquals("Polo", resposta.getModeloVeiculo());
+		assertEquals(veiculo.getPlaca(), resposta.getPlacaVeiculo());
 		assertEquals(veiculo.getId(), registroVeiculoRepository.findById(registroHistorico.getId())
 				.orElseThrow().getVeiculo().getId());
 

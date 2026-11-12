@@ -409,6 +409,9 @@ class ConfiguracaoSegurancaTests {
 		mockMvc.perform(get("/api/transferencias/pendentes/enviadas").with(jwtProprietario()))
 				.andExpect(status().isOk());
 
+		mockMvc.perform(get("/api/transferencias/enviadas").with(jwtProprietario()))
+				.andExpect(status().isOk());
+
 		mockMvc.perform(get("/api/alertas/meus").with(jwtProprietario()))
 				.andExpect(status().isOk());
 
@@ -434,6 +437,9 @@ class ConfiguracaoSegurancaTests {
 				.andExpect(status().isForbidden());
 
 		mockMvc.perform(get("/api/transferencias/pendentes/enviadas").with(jwtEmpresa()))
+				.andExpect(status().isForbidden());
+
+		mockMvc.perform(get("/api/transferencias/enviadas").with(jwtEmpresa()))
 				.andExpect(status().isForbidden());
 
 		mockMvc.perform(patch("/api/transferencias/15/aceitar").with(jwtEmpresa()))

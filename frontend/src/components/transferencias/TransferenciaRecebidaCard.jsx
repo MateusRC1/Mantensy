@@ -1,5 +1,9 @@
 import { Box, Button, Card, CardActions, CardContent, Chip, Stack, Typography } from '@mui/material'
-import { formatarDataHora } from '../../utils/formatadores'
+import {
+  apresentarStatusTransferencia,
+  formatarDataHora,
+  obterCorStatusTransferencia,
+} from '../../utils/formatadores'
 
 export default function TransferenciaRecebidaCard({ transferencia, aoAceitar, aoRecusar }) {
   return (
@@ -8,9 +12,17 @@ export default function TransferenciaRecebidaCard({ transferencia, aoAceitar, ao
         <Stack spacing={2}>
           <Box>
             <Typography component="h2" variant="h6" fontWeight={800}>
-              Veículo {transferencia.placaVeiculo}
+              {transferencia.marcaVeiculo} {transferencia.modeloVeiculo}
             </Typography>
-            <Chip label="Transferência recebida" color="info" size="small" sx={{ mt: 1, fontWeight: 700 }} />
+            <Typography color="text.secondary" sx={{ mt: 0.25 }}>
+              {transferencia.placaVeiculo}
+            </Typography>
+            <Chip
+              label={apresentarStatusTransferencia(transferencia.status)}
+              color={obterCorStatusTransferencia(transferencia.status)}
+              size="small"
+              sx={{ mt: 1.5, fontWeight: 700 }}
+            />
           </Box>
 
           <Box>

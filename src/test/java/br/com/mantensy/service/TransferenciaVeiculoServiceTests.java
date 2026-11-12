@@ -100,6 +100,9 @@ class TransferenciaVeiculoServiceTests {
 		assertEquals(30L, response.getId());
 		assertEquals(StatusTransferencia.PENDENTE, response.getStatus());
 		assertNull(response.getDataResposta());
+		assertEquals("Volkswagen", response.getMarcaVeiculo());
+		assertEquals("Polo", response.getModeloVeiculo());
+		assertEquals("ABC1D23", response.getPlacaVeiculo());
 		assertEquals(destinatario.getId(), response.getDestinatarioId());
 		verify(passwordEncoder).matches("senha-confirmacao", solicitante.getSenhaHash());
 		verify(usuarioRepository).findByEmail("destinatario@email.com");
@@ -417,6 +420,39 @@ class TransferenciaVeiculoServiceTests {
 		assertEquals(solicitanteId, response.getFirst().getSolicitanteId());
 	}
 
+	@Test
+	void deveListarTodasAsTransferenciasEnviadasPeloUsuarioAutenticado() {
+		TransferenciaVeiculo pendente = criarTransferenciaPendente();
+		List<TransferenciaVeiculo> transferencias = List.of(
+				pendente,
+				criarTransferencia(31L, criarVeiculo(11L), pendente.getSolicitante(),
+						pendente.getDestinatario(), StatusTransferencia.ACEITA),
+				criarTransferencia(32L, criarVeiculo(12L), pendente.getSolicitante(),
+						pendente.getDestinatario(), StatusTransferencia.RECUSADA),
+				criarTransferencia(33L, criarVeiculo(13L), pendente.getSolicitante(),
+						pendente.getDestinatario(), StatusTransferencia.CANCELADA),
+				criarTransferencia(34L, criarVeiculo(14L), pendente.getSolicitante(),
+						pendente.getDestinatario(), StatusTransferencia.EXPIRADA));
+		Long solicitanteId = pendente.getSolicitante().getId();
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(pendente.getSolicitante());
+		when(transferenciaVeiculoRepository
+				.findBySolicitanteIdOrderByDataSolicitacaoDesc(solicitanteId))
+				.thenReturn(transferencias);
+
+		List<TransferenciaVeiculoResponse> response = transferenciaVeiculoService.listarEnviadas();
+
+		assertEquals(
+				List.of(
+						StatusTransferencia.PENDENTE,
+						StatusTransferencia.ACEITA,
+						StatusTransferencia.RECUSADA,
+						StatusTransferencia.CANCELADA,
+						StatusTransferencia.EXPIRADA),
+				response.stream().map(TransferenciaVeiculoResponse::getStatus).toList());
+		verify(transferenciaVeiculoRepository)
+				.findBySolicitanteIdOrderByDataSolicitacaoDesc(solicitanteId);
+	}
+
 	private void prepararSolicitacaoValida(
 			Veiculo veiculo,
 			Usuario solicitante,
@@ -453,6 +489,8 @@ class TransferenciaVeiculoServiceTests {
 	private Veiculo criarVeiculo(Long id) {
 		Veiculo veiculo = new Veiculo();
 		veiculo.setId(id);
+		veiculo.setMarca("Volkswagen");
+		veiculo.setModelo("Polo");
 		veiculo.setPlaca("ABC1D23");
 		return veiculo;
 	}

@@ -15,7 +15,7 @@ import {
 import { Link, useParams } from 'react-router-dom'
 import { listarAlertasPorVeiculo } from '../api/alertas'
 import { listarRegistrosPorVeiculo } from '../api/registros'
-import { cancelarTransferencia, listarTransferenciasEnviadas } from '../api/transferencias'
+import { cancelarTransferencia, listarTransferenciasPendentesEnviadas } from '../api/transferencias'
 import { buscarVeiculoPorId, listarHistoricoQuilometragem } from '../api/veiculos'
 import AlertasVeiculo from '../components/alertas/AlertasVeiculo'
 import HistoricoManutencoes from '../components/registros/HistoricoManutencoes'
@@ -171,7 +171,7 @@ export default function VeiculoDetalhesPage() {
     setErroTransferencia('')
 
     try {
-      const resposta = await listarTransferenciasEnviadas()
+      const resposta = await listarTransferenciasPendentesEnviadas()
       const transferencias = Array.isArray(resposta) ? resposta : []
       setTransferenciaPendente(
         transferencias.find((transferencia) => String(transferencia.veiculoId) === String(id)) || null,

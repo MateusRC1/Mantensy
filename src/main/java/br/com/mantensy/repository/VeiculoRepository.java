@@ -14,6 +14,8 @@ public interface VeiculoRepository extends JpaRepository<Veiculo, Long> {
 
 	boolean existsByPlaca(String placa);
 
+	boolean existsByPlacaAndIdNot(String placa, Long id);
+
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select v from Veiculo v where v.id = :id")
 	Optional<Veiculo> findByIdParaAtualizacao(@Param("id") Long id);

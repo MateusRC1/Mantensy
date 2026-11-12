@@ -1,25 +1,27 @@
 package br.com.mantensy.dto;
 
+import br.com.mantensy.dto.validation.AnoVeiculoValido;
+import br.com.mantensy.dto.validation.PlacaValida;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.PositiveOrZero;
+import jakarta.validation.constraints.Size;
 
 public class VeiculoCadastroRequest {
 
 	@NotBlank(message = "A placa é obrigatória")
-	@Pattern(
-			regexp = "(?i)^[A-Z]{3}-?(?:[0-9]{4}|[0-9][A-Z][0-9]{2})$",
-			message = "Placa inválida"
-	)
+	@PlacaValida
 	private String placa;
 
 	@NotBlank(message = "A marca é obrigatória")
+	@Size(max = 255, message = "A marca deve possuir no máximo 255 caracteres")
 	private String marca;
 
 	@NotBlank(message = "O modelo é obrigatório")
+	@Size(max = 255, message = "O modelo deve possuir no máximo 255 caracteres")
 	private String modelo;
 
+	@AnoVeiculoValido
 	private Integer ano;
 
 	@NotNull(message = "A quilometragem atual é obrigatória")

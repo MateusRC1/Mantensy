@@ -1,8 +1,10 @@
 package br.com.mantensy.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -16,12 +18,17 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import br.com.mantensy.dto.VeiculoAtualizacaoRequest;
 import br.com.mantensy.dto.VeiculoCadastroRequest;
 import br.com.mantensy.entity.PropriedadeVeiculo;
 import br.com.mantensy.entity.Usuario;
 import br.com.mantensy.entity.Veiculo;
 import br.com.mantensy.enums.TipoUsuario;
 import br.com.mantensy.exception.AcessoNegadoException;
+import br.com.mantensy.exception.AnoVeiculoInvalidoException;
+import br.com.mantensy.exception.PlacaInvalidaException;
+import br.com.mantensy.exception.PlacaJaCadastradaException;
+import br.com.mantensy.exception.VeiculoNaoEncontradoException;
 import br.com.mantensy.repository.PropriedadeVeiculoRepository;
 import br.com.mantensy.repository.VeiculoRepository;
 
@@ -138,6 +145,172 @@ class VeiculoServiceTests {
 		assertThrows(AcessoNegadoException.class, () -> veiculoService.buscarPorId(veiculo.getId()));
 	}
 
+	@Test
+	void deveAtualizarSomenteDadosCadastraisDaMesmaEntidade() {
+		Usuario proprietario = criarProprietario(1L);
+		Veiculo veiculo = criarVeiculo(10L);
+		Integer quilometragemAnterior = veiculo.getQuilometragemAtual();
+		VeiculoAtualizacaoRequest request = criarAtualizacaoRequest();
+		prepararAtualizacao(veiculo, proprietario);
+		when(veiculoRepository.save(veiculo)).thenReturn(veiculo);
+
+		var response = veiculoService.atualizar(veiculo.getId(), request);
+
+		assertEquals(10L, response.getId());
+		assertEquals("Toyota", response.getMarca());
+		assertEquals("Corolla", response.getModelo());
+		assertEquals("DEF2G34", response.getPlaca());
+		assertEquals(2024, response.getAno());
+		assertEquals(quilometragemAnterior, response.getQuilometragemAtual());
+		verify(veiculoRepository).findByIdParaAtualizacao(veiculo.getId());
+		verify(veiculoRepository).existsByPlacaAndIdNot("DEF2G34", veiculo.getId());
+		verify(veiculoRepository).save(veiculo);
+		verify(registroQuilometragemService, never()).registrarInicial(any());
+	}
+
+	@Test
+	void devePermitirManterMesmaPlaca() {
+		Usuario proprietario = criarProprietario(1L);
+		Veiculo veiculo = criarVeiculo(10L);
+		VeiculoAtualizacaoRequest request = criarAtualizacaoRequest();
+		request.setPlaca("abc-1d23");
+		prepararAtualizacao(veiculo, proprietario);
+		when(veiculoRepository.save(veiculo)).thenReturn(veiculo);
+
+		var response = veiculoService.atualizar(veiculo.getId(), request);
+
+		assertEquals("ABC1D23", response.getPlaca());
+		verify(veiculoRepository).existsByPlacaAndIdNot("ABC1D23", veiculo.getId());
+	}
+
+	@Test
+	void devePermitirRemoverAno() {
+		Usuario proprietario = criarProprietario(1L);
+		Veiculo veiculo = criarVeiculo(10L);
+		VeiculoAtualizacaoRequest request = criarAtualizacaoRequest();
+		request.setAno(null);
+		prepararAtualizacao(veiculo, proprietario);
+		when(veiculoRepository.save(veiculo)).thenReturn(veiculo);
+
+		var response = veiculoService.atualizar(veiculo.getId(), request);
+
+		assertNull(response.getAno());
+	}
+
+	@Test
+	void deveRejeitarPlacaPertencenteAOutroVeiculo() {
+		Usuario proprietario = criarProprietario(1L);
+		Veiculo veiculo = criarVeiculo(10L);
+		VeiculoAtualizacaoRequest request = criarAtualizacaoRequest();
+		prepararAtualizacao(veiculo, proprietario);
+		when(veiculoRepository.existsByPlacaAndIdNot("DEF2G34", veiculo.getId())).thenReturn(true);
+
+		assertThrows(
+				PlacaJaCadastradaException.class,
+				() -> veiculoService.atualizar(veiculo.getId(), request));
+		verify(veiculoRepository, never()).save(any());
+	}
+
+	@Test
+	void deveRejeitarPlacaInvalidaMesmoEmChamadaDiretaAoService() {
+		Usuario proprietario = criarProprietario(1L);
+		Veiculo veiculo = criarVeiculo(10L);
+		VeiculoAtualizacaoRequest request = criarAtualizacaoRequest();
+		request.setPlaca("DEF/2G34");
+		prepararAtualizacao(veiculo, proprietario);
+
+		assertThrows(
+				PlacaInvalidaException.class,
+				() -> veiculoService.atualizar(veiculo.getId(), request));
+		verify(veiculoRepository, never()).save(any());
+	}
+
+	@Test
+	void deveRejeitarAnoForaDoIntervaloMesmoEmChamadaDiretaAoService() {
+		Usuario proprietario = criarProprietario(1L);
+		Veiculo veiculo = criarVeiculo(10L);
+		VeiculoAtualizacaoRequest request = criarAtualizacaoRequest();
+		request.setAno(1885);
+		prepararAtualizacao(veiculo, proprietario);
+
+		assertThrows(
+				AnoVeiculoInvalidoException.class,
+				() -> veiculoService.atualizar(veiculo.getId(), request));
+		verify(veiculoRepository, never()).save(any());
+	}
+
+	@Test
+	void deveRejeitarAtualizacaoDeVeiculoInexistente() {
+		Usuario proprietario = criarProprietario(1L);
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(proprietario);
+		when(veiculoRepository.findByIdParaAtualizacao(99L)).thenReturn(Optional.empty());
+
+		assertThrows(
+				VeiculoNaoEncontradoException.class,
+				() -> veiculoService.atualizar(99L, criarAtualizacaoRequest()));
+	}
+
+	@Test
+	void deveRejeitarAtualizacaoPorOutroProprietario() {
+		Usuario usuarioAutenticado = criarProprietario(1L);
+		Usuario proprietarioAtual = criarProprietario(2L);
+		Veiculo veiculo = criarVeiculo(10L);
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(usuarioAutenticado);
+		when(veiculoRepository.findByIdParaAtualizacao(veiculo.getId())).thenReturn(Optional.of(veiculo));
+		when(propriedadeVeiculoRepository.findByVeiculoIdAndDataFimIsNull(veiculo.getId()))
+				.thenReturn(Optional.of(criarPropriedade(proprietarioAtual, veiculo)));
+
+		assertThrows(
+				AcessoNegadoException.class,
+				() -> veiculoService.atualizar(veiculo.getId(), criarAtualizacaoRequest()));
+		verify(veiculoRepository, never()).save(any());
+	}
+
+	@Test
+	void deveRejeitarAtualizacaoPeloAntigoProprietario() {
+		Usuario antigoProprietario = criarProprietario(1L);
+		Usuario proprietarioAtual = criarProprietario(2L);
+		Veiculo veiculo = criarVeiculo(10L);
+		PropriedadeVeiculo propriedadeAntiga = criarPropriedade(antigoProprietario, veiculo);
+		propriedadeAntiga.setDataFim(java.time.LocalDateTime.now().minusDays(1));
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(antigoProprietario);
+		when(veiculoRepository.findByIdParaAtualizacao(veiculo.getId())).thenReturn(Optional.of(veiculo));
+		when(propriedadeVeiculoRepository.findByVeiculoIdAndDataFimIsNull(veiculo.getId()))
+				.thenReturn(Optional.of(criarPropriedade(proprietarioAtual, veiculo)));
+
+		assertThrows(
+				AcessoNegadoException.class,
+				() -> veiculoService.atualizar(veiculo.getId(), criarAtualizacaoRequest()));
+	}
+
+	@Test
+	void deveRejeitarAtualizacaoPorEmpresa() {
+		Usuario empresa = new Usuario();
+		empresa.setId(1L);
+		empresa.setTipoUsuario(TipoUsuario.EMPRESA);
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(empresa);
+
+		assertThrows(
+				AcessoNegadoException.class,
+				() -> veiculoService.atualizar(10L, criarAtualizacaoRequest()));
+		verify(veiculoRepository, never()).findByIdParaAtualizacao(any());
+	}
+
+	@Test
+	void deveRejeitarVeiculoSemPropriedadeAtual() {
+		Usuario proprietario = criarProprietario(1L);
+		Veiculo veiculo = criarVeiculo(10L);
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(proprietario);
+		when(veiculoRepository.findByIdParaAtualizacao(veiculo.getId())).thenReturn(Optional.of(veiculo));
+		when(propriedadeVeiculoRepository.findByVeiculoIdAndDataFimIsNull(veiculo.getId()))
+				.thenReturn(Optional.empty());
+
+		assertThrows(
+				AcessoNegadoException.class,
+				() -> veiculoService.atualizar(veiculo.getId(), criarAtualizacaoRequest()));
+		verify(veiculoRepository, never()).save(any());
+	}
+
 	private VeiculoCadastroRequest criarRequest() {
 		VeiculoCadastroRequest request = new VeiculoCadastroRequest();
 		request.setPlaca("abc-1d23");
@@ -146,6 +319,22 @@ class VeiculoServiceTests {
 		request.setAno(2022);
 		request.setQuilometragemAtual(12345);
 		return request;
+	}
+
+	private VeiculoAtualizacaoRequest criarAtualizacaoRequest() {
+		VeiculoAtualizacaoRequest request = new VeiculoAtualizacaoRequest();
+		request.setMarca(" Toyota ");
+		request.setModelo(" Corolla ");
+		request.setPlaca("def-2g34");
+		request.setAno(2024);
+		return request;
+	}
+
+	private void prepararAtualizacao(Veiculo veiculo, Usuario proprietario) {
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(proprietario);
+		when(veiculoRepository.findByIdParaAtualizacao(veiculo.getId())).thenReturn(Optional.of(veiculo));
+		when(propriedadeVeiculoRepository.findByVeiculoIdAndDataFimIsNull(veiculo.getId()))
+				.thenReturn(Optional.of(criarPropriedade(proprietario, veiculo)));
 	}
 
 	private Usuario criarProprietario(Long id) {

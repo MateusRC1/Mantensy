@@ -136,6 +136,18 @@ public class TratadorGlobalExcecoes {
 		return ResponseEntity.status(status).body(resposta);
 	}
 
+	@ExceptionHandler({PlacaInvalidaException.class, AnoVeiculoInvalidoException.class})
+	public ResponseEntity<RespostaErro> tratarDadosInvalidosDoVeiculo(RuntimeException exception) {
+		HttpStatus status = HttpStatus.BAD_REQUEST;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Requisição inválida",
+				exception.getMessage(),
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
 	@ExceptionHandler(UsuarioNaoEhProprietarioException.class)
 	public ResponseEntity<RespostaErro> tratarUsuarioNaoEhProprietario(
 			UsuarioNaoEhProprietarioException exception) {

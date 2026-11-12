@@ -2,17 +2,18 @@ package br.com.mantensy.service;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Locale;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import br.com.mantensy.dto.VeiculoAtualizacaoRequest;
 import br.com.mantensy.dto.VeiculoCadastroRequest;
 import br.com.mantensy.dto.VeiculoResponse;
 import br.com.mantensy.entity.PropriedadeVeiculo;
 import br.com.mantensy.entity.Usuario;
 import br.com.mantensy.entity.Veiculo;
 import br.com.mantensy.enums.TipoUsuario;
+import br.com.mantensy.exception.AcessoNegadoException;
 import br.com.mantensy.exception.PlacaJaCadastradaException;
 import br.com.mantensy.exception.UsuarioNaoEhProprietarioException;
 import br.com.mantensy.exception.VeiculoNaoEncontradoException;
@@ -48,7 +49,8 @@ public class VeiculoService {
 			throw new UsuarioNaoEhProprietarioException(proprietario.getId());
 		}
 
-		String placaNormalizada = normalizarPlaca(request.getPlaca());
+		String placaNormalizada = NormalizadorPlaca.normalizar(request.getPlaca());
+		ValidadorAnoVeiculo.validar(request.getAno());
 
 		if (veiculoRepository.existsByPlaca(placaNormalizada)) {
 			throw new PlacaJaCadastradaException();
@@ -56,8 +58,8 @@ public class VeiculoService {
 
 		Veiculo veiculo = new Veiculo();
 		veiculo.setPlaca(placaNormalizada);
-		veiculo.setMarca(request.getMarca());
-		veiculo.setModelo(request.getModelo());
+		veiculo.setMarca(request.getMarca().trim());
+		veiculo.setModelo(request.getModelo().trim());
 		veiculo.setAno(request.getAno());
 		veiculo.setQuilometragemAtual(request.getQuilometragemAtual());
 
@@ -94,10 +96,31 @@ public class VeiculoService {
 				.toList();
 	}
 
-	private String normalizarPlaca(String placa) {
-		return placa.replace("-", "")
-				.replace(" ", "")
-				.toUpperCase(Locale.ROOT);
+	@Transactional
+	public VeiculoResponse atualizar(Long id, VeiculoAtualizacaoRequest request) {
+		Usuario proprietario = usuarioAutenticadoService.getUsuario();
+		if (proprietario.getTipoUsuario() != TipoUsuario.PROPRIETARIO) {
+			throw new AcessoNegadoException();
+		}
+
+		Veiculo veiculo = veiculoRepository.findByIdParaAtualizacao(id)
+				.orElseThrow(() -> new VeiculoNaoEncontradoException(id));
+		PropriedadeVeiculo propriedadeAtual = autorizacaoVeiculoService
+				.validarProprietarioAtual(id, proprietario);
+
+		String placaNormalizada = NormalizadorPlaca.normalizar(request.getPlaca());
+		ValidadorAnoVeiculo.validar(request.getAno());
+		if (veiculoRepository.existsByPlacaAndIdNot(placaNormalizada, id)) {
+			throw new PlacaJaCadastradaException();
+		}
+
+		veiculo.setMarca(request.getMarca().trim());
+		veiculo.setModelo(request.getModelo().trim());
+		veiculo.setPlaca(placaNormalizada);
+		veiculo.setAno(request.getAno());
+		Veiculo veiculoSalvo = veiculoRepository.save(veiculo);
+
+		return converterParaResponse(veiculoSalvo, propriedadeAtual.getUsuario().getId());
 	}
 
 	private VeiculoResponse converterParaResponse(Veiculo veiculo, Long proprietarioId) {

@@ -38,6 +38,7 @@ import br.com.mantensy.dto.LoginResponse;
 import br.com.mantensy.dto.RegistroVeiculoAprovacaoRequest;
 import br.com.mantensy.dto.UsuarioAutenticadoResponse;
 import br.com.mantensy.dto.UsuarioResponse;
+import br.com.mantensy.dto.VeiculoResponse;
 import br.com.mantensy.enums.TipoUsuario;
 import br.com.mantensy.exception.AlertaResolucaoDuplicadoException;
 import br.com.mantensy.exception.ItemResolucaoDuplicadoException;
@@ -706,6 +707,34 @@ class ConfiguracaoSegurancaTests {
 				.andExpect(status().isForbidden())
 				.andExpect(jsonPath("$.mensagem")
 						.value("Você não possui permissão para acessar este recurso."));
+	}
+
+	@Test
+	void devePermitirSomenteProprietarioEditarVeiculo() throws Exception {
+		when(veiculoService.atualizar(any(), any())).thenReturn(new VeiculoResponse(
+				10L, "ABC1D23", "Honda", "Civic", 2022, 10000, 1L));
+		String corpo = """
+				{
+				  "marca": "Honda",
+				  "modelo": "Civic",
+				  "placa": "ABC1D23",
+				  "ano": 2022
+				}
+				""";
+
+		mockMvc.perform(patch("/api/veiculos/10")
+				.with(jwtProprietario())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(corpo))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value(10))
+				.andExpect(jsonPath("$.placa").value("ABC1D23"));
+
+		mockMvc.perform(patch("/api/veiculos/10")
+				.with(jwtEmpresa())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(corpo))
+				.andExpect(status().isForbidden());
 	}
 
 	@Test

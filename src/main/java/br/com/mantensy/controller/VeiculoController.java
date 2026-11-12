@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import br.com.mantensy.dto.AtualizacaoQuilometragemRequest;
 import br.com.mantensy.dto.EncerramentoPropriedadeRequest;
 import br.com.mantensy.dto.RegistroQuilometragemResponse;
+import br.com.mantensy.dto.VeiculoAtualizacaoRequest;
 import br.com.mantensy.dto.VeiculoCadastroRequest;
 import br.com.mantensy.dto.VeiculoResponse;
 import br.com.mantensy.service.RegistroQuilometragemService;
@@ -55,6 +56,13 @@ public class VeiculoController {
 	@GetMapping("/meus")
 	public List<VeiculoResponse> listarMeus() {
 		return veiculoService.listarMeus();
+	}
+
+	@PatchMapping("/{id}")
+	public VeiculoResponse atualizar(
+			@PathVariable Long id,
+			@Valid @RequestBody VeiculoAtualizacaoRequest request) {
+		return veiculoService.atualizar(id, request);
 	}
 
 	@PatchMapping("/{id}/quilometragem")

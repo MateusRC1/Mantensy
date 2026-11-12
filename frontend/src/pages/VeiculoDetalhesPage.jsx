@@ -26,6 +26,7 @@ import AutorizacaoOficinaDialog from '../components/veiculos/AutorizacaoOficinaD
 import AtualizarQuilometragemDialog from '../components/veiculos/AtualizarQuilometragemDialog'
 import EncerrarPropriedadeDialog from '../components/veiculos/EncerrarPropriedadeDialog'
 import HistoricoQuilometragem from '../components/veiculos/HistoricoQuilometragem'
+import VeiculoEdicaoDialog from '../components/veiculos/VeiculoEdicaoDialog'
 import { formatarQuilometragem } from '../utils/formatadores'
 
 function DetalhesCarregando() {
@@ -119,6 +120,7 @@ export default function VeiculoDetalhesPage() {
   const [dialogAutorizacaoAberto, setDialogAutorizacaoAberto] = useState(false)
   const [dialogTransferenciaAberto, setDialogTransferenciaAberto] = useState(false)
   const [dialogEncerramentoAberto, setDialogEncerramentoAberto] = useState(false)
+  const [dialogEdicaoAberto, setDialogEdicaoAberto] = useState(false)
   const [confirmacaoCancelamentoAberta, setConfirmacaoCancelamentoAberta] = useState(false)
   const [transferenciaPendente, setTransferenciaPendente] = useState(null)
   const [carregandoTransferencia, setCarregandoTransferencia] = useState(false)
@@ -246,6 +248,12 @@ export default function VeiculoDetalhesPage() {
     setMensagemSucesso('Quilometragem atualizada com sucesso.')
     carregarHistorico()
     carregarAlertas()
+  }
+
+  function concluirEdicao(veiculoAtualizado) {
+    setVeiculo(veiculoAtualizado)
+    setDialogEdicaoAberto(false)
+    setMensagemSucesso('Veículo atualizado com sucesso.')
   }
 
   function abrirCadastroRegistro(alerta = null) {
@@ -397,6 +405,9 @@ export default function VeiculoDetalhesPage() {
                     <Button variant="outlined" onClick={() => setDialogQuilometragemAberto(true)}>
                       Atualizar quilometragem
                     </Button>
+                    <Button variant="outlined" onClick={() => setDialogEdicaoAberto(true)}>
+                      Editar veículo
+                    </Button>
                     {!transferenciaPendente && (
                       <Button
                         variant="outlined"
@@ -490,6 +501,13 @@ export default function VeiculoDetalhesPage() {
               veiculo={veiculo}
               aoFechar={() => setDialogEncerramentoAberto(false)}
               aoEncerrar={concluirEncerramentoPropriedade}
+            />
+
+            <VeiculoEdicaoDialog
+              aberto={dialogEdicaoAberto}
+              veiculo={veiculo}
+              aoFechar={() => setDialogEdicaoAberto(false)}
+              aoAtualizar={concluirEdicao}
             />
 
             <ConfirmacaoTransferenciaDialog

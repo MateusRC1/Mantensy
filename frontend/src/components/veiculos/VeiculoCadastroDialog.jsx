@@ -13,6 +13,13 @@ import {
 } from '@mui/material'
 import { useTheme } from '@mui/material/styles'
 import { cadastrarVeiculo } from '../../api/veiculos'
+import {
+  ANO_MINIMO_VEICULO,
+  normalizarPlacaVisual,
+  obterAnoMaximoVeiculo,
+  TAMANHO_MAXIMO_TEXTO_VEICULO,
+  validarDadosCadastraisVeiculo,
+} from '../../utils/validacoesVeiculo'
 
 const DADOS_INICIAIS = {
   placa: '',
@@ -23,15 +30,7 @@ const DADOS_INICIAIS = {
 }
 
 function validar(dados) {
-  const erros = {}
-
-  if (!dados.placa.trim()) erros.placa = 'A placa é obrigatória.'
-  if (!dados.marca.trim()) erros.marca = 'A marca é obrigatória.'
-  if (!dados.modelo.trim()) erros.modelo = 'O modelo é obrigatório.'
-
-  if (dados.ano !== '' && !/^\d+$/.test(dados.ano)) {
-    erros.ano = 'Informe um ano válido.'
-  }
+  const erros = validarDadosCadastraisVeiculo(dados)
 
   if (dados.quilometragemAtual === '') {
     erros.quilometragemAtual = 'A quilometragem atual é obrigatória.'
@@ -132,7 +131,7 @@ export default function VeiculoCadastroDialog({ aberto, aoFechar, aoCadastrar })
           <TextField
             label="Placa"
             value={dados.placa}
-            onChange={(evento) => alterarCampo('placa', evento.target.value.toUpperCase())}
+            onChange={(evento) => alterarCampo('placa', normalizarPlacaVisual(evento.target.value))}
             error={Boolean(erros.placa)}
             helperText={erros.placa}
             autoComplete="off"
@@ -146,6 +145,7 @@ export default function VeiculoCadastroDialog({ aberto, aoFechar, aoCadastrar })
             onChange={(evento) => alterarCampo('marca', evento.target.value)}
             error={Boolean(erros.marca)}
             helperText={erros.marca}
+            slotProps={{ htmlInput: { maxLength: TAMANHO_MAXIMO_TEXTO_VEICULO } }}
             autoComplete="off"
             required
             disabled={enviando}
@@ -156,6 +156,7 @@ export default function VeiculoCadastroDialog({ aberto, aoFechar, aoCadastrar })
             onChange={(evento) => alterarCampo('modelo', evento.target.value)}
             error={Boolean(erros.modelo)}
             helperText={erros.modelo}
+            slotProps={{ htmlInput: { maxLength: TAMANHO_MAXIMO_TEXTO_VEICULO } }}
             autoComplete="off"
             required
             disabled={enviando}
@@ -167,7 +168,13 @@ export default function VeiculoCadastroDialog({ aberto, aoFechar, aoCadastrar })
             onChange={(evento) => alterarCampo('ano', evento.target.value)}
             error={Boolean(erros.ano)}
             helperText={erros.ano || 'Opcional'}
-            slotProps={{ htmlInput: { min: 0, step: 1 } }}
+            slotProps={{
+              htmlInput: {
+                min: ANO_MINIMO_VEICULO,
+                max: obterAnoMaximoVeiculo(),
+                step: 1,
+              },
+            }}
             disabled={enviando}
           />
           <TextField

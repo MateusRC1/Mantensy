@@ -11,6 +11,8 @@ public class RegistroVeiculoResponse {
 
 	private final Long id;
 	private final Long veiculoId;
+	private final String marcaVeiculo;
+	private final String modeloVeiculo;
 	private final String placaVeiculo;
 	private final Long usuarioRegistradorId;
 	private final Long empresaId;
@@ -25,7 +27,8 @@ public class RegistroVeiculoResponse {
 	private final LocalDateTime dataRespostaProprietario;
 	private final List<ItemRegistroResponse> itens;
 
-	public RegistroVeiculoResponse(Long id, Long veiculoId, String placaVeiculo,
+	public RegistroVeiculoResponse(Long id, Long veiculoId, String marcaVeiculo,
+			String modeloVeiculo, String placaVeiculo,
 			Long usuarioRegistradorId, Long empresaId,
 			String nomeFantasiaEmpresa,
 			TipoRegistro tipo, LocalDateTime data, Integer quilometragem, Double valorTotal,
@@ -33,6 +36,8 @@ public class RegistroVeiculoResponse {
 			LocalDateTime dataRespostaProprietario, List<ItemRegistroResponse> itens) {
 		this.id = id;
 		this.veiculoId = veiculoId;
+		this.marcaVeiculo = marcaVeiculo;
+		this.modeloVeiculo = modeloVeiculo;
 		this.placaVeiculo = placaVeiculo;
 		this.usuarioRegistradorId = usuarioRegistradorId;
 		this.empresaId = empresaId;
@@ -54,6 +59,14 @@ public class RegistroVeiculoResponse {
 
 	public Long getVeiculoId() {
 		return veiculoId;
+	}
+
+	public String getMarcaVeiculo() {
+		return marcaVeiculo;
+	}
+
+	public String getModeloVeiculo() {
+		return modeloVeiculo;
 	}
 
 	public String getPlacaVeiculo() {

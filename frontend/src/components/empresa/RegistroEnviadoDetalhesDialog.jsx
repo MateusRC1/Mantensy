@@ -31,6 +31,10 @@ export default function RegistroEnviadoDetalhesDialog({ registro, aberto, aoFech
 
   const itens = Array.isArray(registro.itens) ? registro.itens : []
   const observacao = registro.observacao?.trim()
+  const marcaModelo = [registro.marcaVeiculo, registro.modeloVeiculo]
+    .map((valor) => valor?.trim())
+    .filter(Boolean)
+    .join(' ')
 
   return (
     <Dialog open={aberto} onClose={aoFechar} fullWidth maxWidth="md" fullScreen={telaPequena}>
@@ -39,11 +43,14 @@ export default function RegistroEnviadoDetalhesDialog({ registro, aberto, aoFech
         <Stack spacing={3}>
           <Box>
             <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" spacing={1.5}>
-              <Box>
+              <Box sx={{ minWidth: 0 }}>
                 <Typography variant="caption" color="text.secondary">
                   Veículo
                 </Typography>
-                <Typography component="h2" variant="h5" fontWeight={800}>
+                <Typography component="h2" variant="h5" fontWeight={800} sx={{ overflowWrap: 'anywhere' }}>
+                  {marcaModelo || 'Veículo não identificado'}
+                </Typography>
+                <Typography color="text.secondary" fontWeight={700} sx={{ overflowWrap: 'anywhere' }}>
                   {registro.placaVeiculo || 'Placa não informada'}
                 </Typography>
                 <Typography color="text.secondary" sx={{ mt: 0.5 }}>

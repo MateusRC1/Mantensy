@@ -537,6 +537,8 @@ public class RegistroVeiculoService {
 		return new RegistroVeiculoResponse(
 				registro.getId(),
 				registro.getVeiculo().getId(),
+				registro.getVeiculo().getMarca(),
+				registro.getVeiculo().getModelo(),
 				registro.getVeiculo().getPlaca(),
 				registro.getUsuarioRegistrador().getId(),
 				empresaId,

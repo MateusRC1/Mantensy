@@ -600,6 +600,9 @@ class RegistroVeiculoServiceTests {
 
 		assertEquals(1, respostas.size());
 		assertEquals(StatusRegistroVeiculo.PENDENTE_APROVACAO, respostas.getFirst().getStatus());
+		assertEquals("Honda", respostas.getFirst().getMarcaVeiculo());
+		assertEquals("Civic", respostas.getFirst().getModeloVeiculo());
+		assertEquals("ABC1D23", respostas.getFirst().getPlacaVeiculo());
 	}
 
 	@Test
@@ -937,6 +940,8 @@ class RegistroVeiculoServiceTests {
 		Veiculo veiculo = new Veiculo();
 		veiculo.setId(id);
 		veiculo.setPlaca("ABC1D23");
+		veiculo.setMarca("Honda");
+		veiculo.setModelo("Civic");
 		veiculo.setQuilometragemAtual(quilometragemAtual);
 		return veiculo;
 	}

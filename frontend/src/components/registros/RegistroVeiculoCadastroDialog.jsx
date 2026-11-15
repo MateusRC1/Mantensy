@@ -16,6 +16,7 @@ import {
   useTheme,
 } from '@mui/material'
 import { cadastrarRegistro } from '../../api/registros'
+import { obterCombustiveisPermitidos } from '../../constants/produtosRegistro'
 import { formatarMoeda } from '../../utils/formatadores'
 import RegistroItemForm, { tipoPermiteIntervalos } from './RegistroItemForm'
 
@@ -148,11 +149,14 @@ export default function RegistroVeiculoCadastroDialog({
   function alterarCampo(campo, valor) {
     setFormulario((atual) => {
       if (campo === 'tipo') {
+        const mudouRegraDoItem =
+          atual.tipo !== valor && (atual.tipo === 'ABASTECIMENTO' || valor === 'ABASTECIMENTO')
         return {
           ...atual,
           tipo: valor,
           itens: atual.itens.map((item) => ({
             ...item,
+            nomeItem: mudouRegraDoItem ? '' : item.nomeItem,
             alertasResolvidosIds: permiteResolverAlertas(valor) ? item.alertasResolvidosIds : [],
             intervaloKm: tipoPermiteIntervalos(valor) ? item.intervaloKm : '',
             intervaloMeses: tipoPermiteIntervalos(valor) ? item.intervaloMeses : '',
@@ -161,7 +165,7 @@ export default function RegistroVeiculoCadastroDialog({
       }
       return { ...atual, [campo]: valor }
     })
-    setErros((atual) => ({ ...atual, [campo]: '' }))
+    setErros((atual) => (campo === 'tipo' ? { itens: [] } : { ...atual, [campo]: '' }))
     setErroEnvio('')
   }
 
@@ -194,9 +198,14 @@ export default function RegistroVeiculoCadastroDialog({
   function validar() {
     const novosErros = { itens: [] }
     const quilometragem = Number(formulario.quilometragem)
+    const combustiveisPermitidos = obterCombustiveisPermitidos(veiculo?.tipoCombustivel)
 
     if (!formulario.tipo) novosErros.tipo = 'Selecione o tipo do registro.'
     if (!formulario.data) novosErros.data = 'Informe a data e a hora.'
+    if (formulario.tipo === 'ABASTECIMENTO' && !veiculo?.tipoCombustivel) {
+      novosErros.abastecimento =
+        'Este veículo ainda não possui um tipo de combustível informado. Atualize os dados do veículo antes de registrar um abastecimento.'
+    }
 
     if (formulario.quilometragem === '' || !Number.isInteger(quilometragem) || quilometragem < 0) {
       novosErros.quilometragem = 'Informe uma quilometragem inteira, igual ou maior que zero.'
@@ -212,7 +221,16 @@ export default function RegistroVeiculoCadastroDialog({
       const intervaloKm = inteiroPositivoOuVazio(item.intervaloKm)
       const intervaloMeses = inteiroPositivoOuVazio(item.intervaloMeses)
 
-      if (!item.nomeItem.trim()) errosItem.nomeItem = 'Informe o nome do item.'
+      if (!item.nomeItem.trim()) {
+        errosItem.nomeItem = formulario.tipo === 'ABASTECIMENTO'
+          ? 'Selecione o combustível.'
+          : 'Informe o nome do item.'
+      } else if (
+        formulario.tipo === 'ABASTECIMENTO' &&
+        !combustiveisPermitidos.includes(item.nomeItem)
+      ) {
+        errosItem.nomeItem = 'Selecione um combustível compatível com o veículo.'
+      }
       if (!Number.isFinite(quantidade) || quantidade <= 0) {
         errosItem.quantidade = 'A quantidade deve ser maior que zero.'
       }
@@ -241,6 +259,7 @@ export default function RegistroVeiculoCadastroDialog({
       !novosErros.tipo &&
       !novosErros.data &&
       !novosErros.quilometragem &&
+      !novosErros.abastecimento &&
       novosErros.itens.every((errosItem) => Object.keys(errosItem).length === 0)
     )
   }
@@ -299,6 +318,7 @@ export default function RegistroVeiculoCadastroDialog({
 
   const alertasDisponiveis = permiteResolverAlertas(formulario.tipo) ? alertas : []
   const exibirIntervalos = tipoPermiteIntervalos(formulario.tipo)
+  const abastecimentoSemCombustivel = formulario.tipo === 'ABASTECIMENTO' && !veiculo?.tipoCombustivel
 
   return (
     <Dialog
@@ -313,6 +333,12 @@ export default function RegistroVeiculoCadastroDialog({
       <DialogContent dividers>
         <Stack spacing={3}>
           {erroEnvio && <Alert severity="error">{erroEnvio}</Alert>}
+
+          {abastecimentoSemCombustivel && (
+            <Alert severity="warning">
+              Este veículo ainda não possui um tipo de combustível informado. Atualize os dados do veículo antes de registrar um abastecimento.
+            </Alert>
+          )}
 
           <Box
             sx={{
@@ -386,6 +412,8 @@ export default function RegistroVeiculoCadastroDialog({
                 item={item}
                 erros={erros.itens[indice]}
                 alertas={alertasDisponiveis}
+                tipoRegistro={formulario.tipo}
+                tipoCombustivel={veiculo?.tipoCombustivel}
                 exibirIntervalos={exibirIntervalos}
                 alertasSelecionadosEmOutrosItens={formulario.itens
                   .filter((outroItem) => outroItem.chave !== item.chave)

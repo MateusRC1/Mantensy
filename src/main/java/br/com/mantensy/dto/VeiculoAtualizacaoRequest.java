@@ -2,7 +2,9 @@ package br.com.mantensy.dto;
 
 import br.com.mantensy.dto.validation.AnoVeiculoValido;
 import br.com.mantensy.dto.validation.PlacaValida;
+import br.com.mantensy.enums.TipoCombustivel;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 public class VeiculoAtualizacaoRequest {
@@ -21,6 +23,9 @@ public class VeiculoAtualizacaoRequest {
 
 	@AnoVeiculoValido
 	private Integer ano;
+
+	@NotNull(message = "O tipo de combustível é obrigatório")
+	private TipoCombustivel tipoCombustivel;
 
 	public VeiculoAtualizacaoRequest() {
 	}
@@ -55,5 +60,13 @@ public class VeiculoAtualizacaoRequest {
 
 	public void setAno(Integer ano) {
 		this.ano = ano;
+	}
+
+	public TipoCombustivel getTipoCombustivel() {
+		return tipoCombustivel;
+	}
+
+	public void setTipoCombustivel(TipoCombustivel tipoCombustivel) {
+		this.tipoCombustivel = tipoCombustivel;
 	}
 }

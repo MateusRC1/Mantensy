@@ -1,4 +1,5 @@
 import {
+  Autocomplete,
   Box,
   Button,
   FormControl,
@@ -12,6 +13,10 @@ import {
   TextField,
   Typography,
 } from '@mui/material'
+import {
+  obterCombustiveisPermitidos,
+  obterSugestoesPorTipoRegistro,
+} from '../../constants/produtosRegistro'
 import { apresentarTipoAlerta } from '../../utils/formatadores'
 
 export function tipoPermiteIntervalos(tipo) {
@@ -24,6 +29,8 @@ export default function RegistroItemForm({
   erros = {},
   alertas = [],
   alertasSelecionadosEmOutrosItens = [],
+  tipoRegistro,
+  tipoCombustivel,
   exibirIntervalos = true,
   podeRemover,
   desabilitado,
@@ -35,6 +42,9 @@ export default function RegistroItemForm({
     (alerta) =>
       alerta.id === alertaSelecionadoId || !alertasSelecionadosEmOutrosItens.includes(alerta.id),
   )
+  const abastecimento = tipoRegistro === 'ABASTECIMENTO'
+  const combustiveisPermitidos = obterCombustiveisPermitidos(tipoCombustivel)
+  const sugestoes = obterSugestoesPorTipoRegistro(tipoRegistro)
 
   function alterarCampo(campo, valor) {
     aoAlterar(item.chave, campo, valor)
@@ -54,16 +64,46 @@ export default function RegistroItemForm({
           )}
         </Stack>
 
-        <TextField
-          label="Nome do item"
-          value={item.nomeItem}
-          onChange={(evento) => alterarCampo('nomeItem', evento.target.value)}
-          error={Boolean(erros.nomeItem)}
-          helperText={erros.nomeItem}
-          disabled={desabilitado}
-          required
-          fullWidth
-        />
+        {abastecimento ? (
+          <TextField
+            select
+            label="Combustível"
+            value={item.nomeItem}
+            onChange={(evento) => alterarCampo('nomeItem', evento.target.value)}
+            error={Boolean(erros.nomeItem)}
+            helperText={erros.nomeItem}
+            disabled={desabilitado || combustiveisPermitidos.length === 0}
+            required
+            fullWidth
+          >
+            <MenuItem value="" disabled>
+              Selecione o combustível
+            </MenuItem>
+            {combustiveisPermitidos.map((combustivel) => (
+              <MenuItem key={combustivel} value={combustivel}>
+                {combustivel}
+              </MenuItem>
+            ))}
+          </TextField>
+        ) : (
+          <Autocomplete
+            freeSolo
+            options={sugestoes}
+            inputValue={item.nomeItem}
+            onInputChange={(_, valor) => alterarCampo('nomeItem', valor)}
+            disabled={desabilitado}
+            fullWidth
+            renderInput={(parametros) => (
+              <TextField
+                {...parametros}
+                label="Nome do item"
+                error={Boolean(erros.nomeItem)}
+                helperText={erros.nomeItem || 'Escolha uma sugestão ou digite um item personalizado.'}
+                required
+              />
+            )}
+          />
+        )}
 
         <Box
           sx={{

@@ -39,6 +39,7 @@ import br.com.mantensy.dto.RegistroVeiculoAprovacaoRequest;
 import br.com.mantensy.dto.UsuarioAutenticadoResponse;
 import br.com.mantensy.dto.UsuarioResponse;
 import br.com.mantensy.dto.VeiculoResponse;
+import br.com.mantensy.enums.TipoCombustivel;
 import br.com.mantensy.enums.TipoUsuario;
 import br.com.mantensy.exception.AlertaResolucaoDuplicadoException;
 import br.com.mantensy.exception.ItemResolucaoDuplicadoException;
@@ -253,6 +254,7 @@ class ConfiguracaoSegurancaTests {
 						  "marca": "Honda",
 						  "modelo": "Civic",
 						  "ano": 2022,
+						  "tipoCombustivel": "FLEX",
 						  "quilometragemAtual": 10000
 						}
 						"""))
@@ -701,6 +703,7 @@ class ConfiguracaoSegurancaTests {
 						  "marca": "Honda",
 						  "modelo": "Civic",
 						  "ano": 2022,
+						  "tipoCombustivel": "FLEX",
 						  "quilometragemAtual": 10000
 						}
 						"""))
@@ -712,13 +715,14 @@ class ConfiguracaoSegurancaTests {
 	@Test
 	void devePermitirSomenteProprietarioEditarVeiculo() throws Exception {
 		when(veiculoService.atualizar(any(), any())).thenReturn(new VeiculoResponse(
-				10L, "ABC1D23", "Honda", "Civic", 2022, 10000, 1L));
+				10L, "ABC1D23", "Honda", "Civic", 2022, 10000, TipoCombustivel.FLEX, 1L));
 		String corpo = """
 				{
 				  "marca": "Honda",
 				  "modelo": "Civic",
 				  "placa": "ABC1D23",
-				  "ano": 2022
+				  "ano": 2022,
+				  "tipoCombustivel": "FLEX"
 				}
 				""";
 
@@ -728,13 +732,52 @@ class ConfiguracaoSegurancaTests {
 				.content(corpo))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.id").value(10))
-				.andExpect(jsonPath("$.placa").value("ABC1D23"));
+				.andExpect(jsonPath("$.placa").value("ABC1D23"))
+				.andExpect(jsonPath("$.tipoCombustivel").value("FLEX"));
 
 		mockMvc.perform(patch("/api/veiculos/10")
 				.with(jwtEmpresa())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(corpo))
 				.andExpect(status().isForbidden());
+	}
+
+	@Test
+	void deveRejeitarCadastroDeVeiculoSemTipoCombustivel() throws Exception {
+		mockMvc.perform(post("/api/veiculos")
+				.with(jwtProprietario())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{
+						  "placa": "ABC1D23",
+						  "marca": "Honda",
+						  "modelo": "Civic",
+						  "ano": 2022,
+						  "quilometragemAtual": 10000
+						}
+						"""))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.campos.tipoCombustivel")
+						.value("O tipo de combustível é obrigatório"));
+	}
+
+	@Test
+	void deveRejeitarTipoCombustivelInvalido() throws Exception {
+		mockMvc.perform(post("/api/veiculos")
+				.with(jwtProprietario())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{
+						  "placa": "ABC1D23",
+						  "marca": "Honda",
+						  "modelo": "Civic",
+						  "ano": 2022,
+						  "tipoCombustivel": "ELETRICO",
+						  "quilometragemAtual": 10000
+						}
+						"""))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.mensagem").value("Corpo da requisição inválido."));
 	}
 
 	@Test

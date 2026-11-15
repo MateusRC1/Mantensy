@@ -83,6 +83,14 @@ const MOTIVOS_ALERTA = {
   AMBOS: 'Quilometragem e tempo',
 }
 
+const ROTULOS_TIPO_COMBUSTIVEL = {
+  GASOLINA: 'Gasolina',
+  FLEX: 'Flex',
+  DIESEL: 'Diesel',
+}
+
+export const TIPOS_COMBUSTIVEL_VEICULO = Object.keys(ROTULOS_TIPO_COMBUSTIVEL)
+
 export function formatarQuilometragem(valor) {
   if (valor == null || valor === '') {
     return 'Quilometragem não informada'
@@ -244,4 +252,8 @@ export function apresentarTipoAlerta(tipo) {
 
 export function apresentarMotivoAlerta(motivo) {
   return MOTIVOS_ALERTA[motivo] || 'Critério não informado'
+}
+
+export function apresentarTipoCombustivel(tipoCombustivel) {
+  return ROTULOS_TIPO_COMBUSTIVEL[tipoCombustivel] || 'Não informado'
 }

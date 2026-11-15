@@ -10,6 +10,7 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import br.com.mantensy.enums.TipoCombustivel;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
@@ -98,6 +99,19 @@ class VeiculoRequestValidacaoTests {
 		assertTrue(campos.contains("modelo"));
 	}
 
+	@Test
+	void deveExigirTipoCombustivelNoCadastroENaAtualizacao() {
+		VeiculoCadastroRequest cadastro = criarCadastroValido();
+		cadastro.setTipoCombustivel(null);
+		assertTrue(validator.validate(cadastro).stream()
+				.anyMatch(violacao -> violacao.getPropertyPath().toString().equals("tipoCombustivel")));
+
+		VeiculoAtualizacaoRequest atualizacao = criarAtualizacaoValida();
+		atualizacao.setTipoCombustivel(null);
+		assertTrue(validator.validate(atualizacao).stream()
+				.anyMatch(violacao -> violacao.getPropertyPath().toString().equals("tipoCombustivel")));
+	}
+
 	private Set<String> camposInvalidos(VeiculoAtualizacaoRequest request) {
 		return validator.validate(request).stream()
 				.map(ConstraintViolation::getPropertyPath)
@@ -111,6 +125,7 @@ class VeiculoRequestValidacaoTests {
 		request.setModelo("Civic");
 		request.setPlaca("ABC1D23");
 		request.setAno(2022);
+		request.setTipoCombustivel(TipoCombustivel.FLEX);
 		return request;
 	}
 
@@ -120,6 +135,7 @@ class VeiculoRequestValidacaoTests {
 		request.setModelo("Civic");
 		request.setPlaca("ABC1D23");
 		request.setAno(2022);
+		request.setTipoCombustivel(TipoCombustivel.FLEX);
 		request.setQuilometragemAtual(1000);
 		return request;
 	}

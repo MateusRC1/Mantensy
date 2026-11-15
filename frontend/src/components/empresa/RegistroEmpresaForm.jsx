@@ -15,6 +15,7 @@ import {
   Typography,
 } from '@mui/material'
 import { cadastrarRegistro } from '../../api/registros'
+import { obterCombustiveisPermitidos } from '../../constants/produtosRegistro'
 import { formatarMoeda } from '../../utils/formatadores'
 import RegistroItemForm, { tipoPermiteIntervalos } from '../registros/RegistroItemForm'
 
@@ -91,6 +92,7 @@ function mensagemErroEnvio(falha) {
 
 export default function RegistroEmpresaForm({
   codigoAutorizacao,
+  veiculo,
   aoEnviar,
   aoInvalidarAutorizacao,
   aoAlterarProcessamento,
@@ -124,11 +126,14 @@ export default function RegistroEmpresaForm({
   function alterarCampo(campo, valor) {
     setFormulario((atual) => {
       if (campo === 'tipo') {
+        const mudouRegraDoItem =
+          atual.tipo !== valor && (atual.tipo === 'ABASTECIMENTO' || valor === 'ABASTECIMENTO')
         return {
           ...atual,
           tipo: valor,
           itens: atual.itens.map((item) => ({
             ...item,
+            nomeItem: mudouRegraDoItem ? '' : item.nomeItem,
             intervaloKm: tipoPermiteIntervalos(valor) ? item.intervaloKm : '',
             intervaloMeses: tipoPermiteIntervalos(valor) ? item.intervaloMeses : '',
           })),
@@ -136,7 +141,7 @@ export default function RegistroEmpresaForm({
       }
       return { ...atual, [campo]: valor }
     })
-    setErros((atual) => ({ ...atual, [campo]: '' }))
+    setErros((atual) => (campo === 'tipo' ? { itens: {} } : { ...atual, [campo]: '' }))
     setErroEnvio('')
   }
 
@@ -173,9 +178,14 @@ export default function RegistroEmpresaForm({
   function validarFormulario() {
     const novosErros = { itens: {} }
     const quilometragem = Number(formulario.quilometragem)
+    const combustiveisPermitidos = obterCombustiveisPermitidos(veiculo?.tipoCombustivel)
 
     if (!formulario.tipo) novosErros.tipo = 'Selecione o tipo do registro.'
     if (!formulario.data) novosErros.data = 'Informe a data e a hora.'
+    if (formulario.tipo === 'ABASTECIMENTO' && !veiculo?.tipoCombustivel) {
+      novosErros.abastecimento =
+        'O proprietário precisa informar o tipo de combustível do veículo antes que um abastecimento possa ser registrado.'
+    }
     if (formulario.quilometragem === '' || !Number.isInteger(quilometragem) || quilometragem < 0) {
       novosErros.quilometragem = 'Informe uma quilometragem inteira, igual ou maior que zero.'
     }
@@ -187,7 +197,16 @@ export default function RegistroEmpresaForm({
       const intervaloKm = inteiroPositivoOuVazio(item.intervaloKm)
       const intervaloMeses = inteiroPositivoOuVazio(item.intervaloMeses)
 
-      if (!item.nomeItem.trim()) errosItem.nomeItem = 'Informe o nome do item.'
+      if (!item.nomeItem.trim()) {
+        errosItem.nomeItem = formulario.tipo === 'ABASTECIMENTO'
+          ? 'Selecione o combustível.'
+          : 'Informe o nome do item.'
+      } else if (
+        formulario.tipo === 'ABASTECIMENTO' &&
+        !combustiveisPermitidos.includes(item.nomeItem)
+      ) {
+        errosItem.nomeItem = 'Selecione um combustível compatível com o veículo.'
+      }
       if (!Number.isFinite(quantidade) || quantidade <= 0) {
         errosItem.quantidade = 'A quantidade deve ser maior que zero.'
       }
@@ -207,6 +226,7 @@ export default function RegistroEmpresaForm({
       !novosErros.tipo &&
       !novosErros.data &&
       !novosErros.quilometragem &&
+      !novosErros.abastecimento &&
       Object.values(novosErros.itens).every((errosItem) => Object.keys(errosItem).length === 0)
     )
   }
@@ -217,6 +237,8 @@ export default function RegistroEmpresaForm({
     setErroEnvio('')
     if (validarFormulario()) setConfirmacaoAberta(true)
   }
+
+  const abastecimentoSemCombustivel = formulario.tipo === 'ABASTECIMENTO' && !veiculo?.tipoCombustivel
 
   function fecharConfirmacao() {
     if (!enviandoRef.current) setConfirmacaoAberta(false)
@@ -284,6 +306,12 @@ export default function RegistroEmpresaForm({
           </Box>
 
           {erroEnvio && <Alert severity="error">{erroEnvio}</Alert>}
+
+          {abastecimentoSemCombustivel && (
+            <Alert severity="warning">
+              O proprietário precisa informar o tipo de combustível do veículo antes que um abastecimento possa ser registrado.
+            </Alert>
+          )}
 
           <Box
             sx={{
@@ -357,6 +385,8 @@ export default function RegistroEmpresaForm({
                 item={item}
                 erros={erros.itens?.[item.chave]}
                 alertas={[]}
+                tipoRegistro={formulario.tipo}
+                tipoCombustivel={veiculo?.tipoCombustivel}
                 exibirIntervalos={tipoPermiteIntervalos(formulario.tipo)}
                 podeRemover={formulario.itens.length > 1}
                 desabilitado={enviando}

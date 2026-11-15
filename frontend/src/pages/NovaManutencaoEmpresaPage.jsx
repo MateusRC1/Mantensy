@@ -13,6 +13,7 @@ import {
 import { Link as RouterLink } from 'react-router-dom'
 import { validarCodigoAutorizacao } from '../api/autorizacoesOficina'
 import RegistroEmpresaForm from '../components/empresa/RegistroEmpresaForm'
+import { apresentarTipoCombustivel } from '../utils/formatadores'
 
 const MENSAGEM_CODIGO_INVALIDO = 'Código de autorização inválido ou expirado.'
 
@@ -173,6 +174,9 @@ export default function NovaManutencaoEmpresaPage() {
                       Ano {veiculo.ano}
                     </Typography>
                   )}
+                  <Typography color="text.secondary" sx={{ mt: 0.5 }}>
+                    Combustível: {apresentarTipoCombustivel(veiculo.tipoCombustivel)}
+                  </Typography>
                 </Box>
                 <Button variant="outlined" onClick={usarOutroCodigo} disabled={enviandoRegistro}>
                   Usar outro código
@@ -182,6 +186,7 @@ export default function NovaManutencaoEmpresaPage() {
 
             <RegistroEmpresaForm
               codigoAutorizacao={codigo}
+              veiculo={veiculo}
               aoEnviar={tratarRegistroEnviado}
               aoInvalidarAutorizacao={tratarAutorizacaoInvalida}
               aoAlterarProcessamento={setEnviandoRegistro}

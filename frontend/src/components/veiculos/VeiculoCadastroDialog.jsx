@@ -7,12 +7,18 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  FormControl,
+  FormHelperText,
+  InputLabel,
+  MenuItem,
+  Select,
   Stack,
   TextField,
   useMediaQuery,
 } from '@mui/material'
 import { useTheme } from '@mui/material/styles'
 import { cadastrarVeiculo } from '../../api/veiculos'
+import { apresentarTipoCombustivel, TIPOS_COMBUSTIVEL_VEICULO } from '../../utils/formatadores'
 import {
   ANO_MINIMO_VEICULO,
   normalizarPlacaVisual,
@@ -26,6 +32,7 @@ const DADOS_INICIAIS = {
   marca: '',
   modelo: '',
   ano: '',
+  tipoCombustivel: '',
   quilometragemAtual: '',
 }
 
@@ -87,6 +94,7 @@ export default function VeiculoCadastroDialog({ aberto, aoFechar, aoCadastrar })
       marca: dados.marca.trim(),
       modelo: dados.modelo.trim(),
       ano: dados.ano === '' ? null : Number(dados.ano),
+      tipoCombustivel: dados.tipoCombustivel,
       quilometragemAtual: Number(dados.quilometragemAtual),
     }
 
@@ -177,6 +185,26 @@ export default function VeiculoCadastroDialog({ aberto, aoFechar, aoCadastrar })
             }}
             disabled={enviando}
           />
+          <FormControl required error={Boolean(erros.tipoCombustivel)} disabled={enviando}>
+            <InputLabel id="cadastro-tipo-combustivel-label">Combustível</InputLabel>
+            <Select
+              labelId="cadastro-tipo-combustivel-label"
+              id="cadastro-tipo-combustivel"
+              value={dados.tipoCombustivel}
+              label="Combustível"
+              onChange={(evento) => alterarCampo('tipoCombustivel', evento.target.value)}
+            >
+              <MenuItem value="" disabled>
+                Selecione o combustível
+              </MenuItem>
+              {TIPOS_COMBUSTIVEL_VEICULO.map((tipo) => (
+                <MenuItem key={tipo} value={tipo}>
+                  {apresentarTipoCombustivel(tipo)}
+                </MenuItem>
+              ))}
+            </Select>
+            {erros.tipoCombustivel && <FormHelperText>{erros.tipoCombustivel}</FormHelperText>}
+          </FormControl>
           <TextField
             label="Quilometragem atual"
             type="number"

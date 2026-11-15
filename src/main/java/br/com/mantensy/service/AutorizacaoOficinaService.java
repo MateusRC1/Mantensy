@@ -118,7 +118,8 @@ public class AutorizacaoOficinaService {
 				veiculo.getMarca(),
 				veiculo.getModelo(),
 				veiculo.getPlaca(),
-				veiculo.getAno());
+				veiculo.getAno(),
+				veiculo.getTipoCombustivel());
 	}
 
 	@Transactional

@@ -32,6 +32,7 @@ import br.com.mantensy.entity.Empresa;
 import br.com.mantensy.entity.PropriedadeVeiculo;
 import br.com.mantensy.entity.Usuario;
 import br.com.mantensy.entity.Veiculo;
+import br.com.mantensy.enums.TipoCombustivel;
 import br.com.mantensy.enums.TipoUsuario;
 import br.com.mantensy.exception.AcessoNegadoException;
 import br.com.mantensy.exception.CodigoAutorizacaoInvalidoException;
@@ -230,6 +231,7 @@ class AutorizacaoOficinaServiceTests {
 		assertEquals("Polo", response.modelo());
 		assertEquals("ABC1D23", response.placa());
 		assertEquals(2022, response.ano());
+		assertEquals(TipoCombustivel.FLEX, response.tipoCombustivel());
 		assertNull(autorizacao.getDataUtilizacao());
 		verify(autorizacaoOficinaRepository, never()).save(any());
 	}
@@ -367,6 +369,7 @@ class AutorizacaoOficinaServiceTests {
 		veiculo.setModelo("Polo");
 		veiculo.setPlaca("ABC1D23");
 		veiculo.setAno(2022);
+		veiculo.setTipoCombustivel(TipoCombustivel.FLEX);
 		return veiculo;
 	}
 

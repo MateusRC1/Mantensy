@@ -362,6 +362,21 @@ public class TratadorGlobalExcecoes {
 		return ResponseEntity.status(status).body(resposta);
 	}
 
+	@ExceptionHandler({
+			ProdutoAbastecimentoInvalidoException.class,
+			TipoCombustivelVeiculoNaoInformadoException.class
+	})
+	public ResponseEntity<RespostaErro> tratarProdutoAbastecimentoInvalido(RuntimeException exception) {
+		HttpStatus status = HttpStatus.BAD_REQUEST;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Requisição inválida",
+				exception.getMessage(),
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
 	@ExceptionHandler(TransferenciaNaoEncontradaException.class)
 	public ResponseEntity<RespostaErro> tratarTransferenciaNaoEncontrada(
 			TransferenciaNaoEncontradaException exception) {

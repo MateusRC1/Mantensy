@@ -7,12 +7,18 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  FormControl,
+  FormHelperText,
+  InputLabel,
+  MenuItem,
+  Select,
   Stack,
   TextField,
   useMediaQuery,
 } from '@mui/material'
 import { useTheme } from '@mui/material/styles'
 import { atualizarVeiculo } from '../../api/veiculos'
+import { apresentarTipoCombustivel, TIPOS_COMBUSTIVEL_VEICULO } from '../../utils/formatadores'
 import {
   ANO_MINIMO_VEICULO,
   normalizarPlacaVisual,
@@ -26,6 +32,7 @@ const DADOS_VAZIOS = {
   modelo: '',
   placa: '',
   ano: '',
+  tipoCombustivel: '',
 }
 
 export default function VeiculoEdicaoDialog({ aberto, veiculo, aoFechar, aoAtualizar }) {
@@ -45,6 +52,7 @@ export default function VeiculoEdicaoDialog({ aberto, veiculo, aoFechar, aoAtual
       modelo: veiculo?.modelo || '',
       placa: veiculo?.placa || '',
       ano: veiculo?.ano == null ? '' : String(veiculo.ano),
+      tipoCombustivel: veiculo?.tipoCombustivel || '',
     })
     setErros({})
     setErroGeral('')
@@ -81,6 +89,7 @@ export default function VeiculoEdicaoDialog({ aberto, veiculo, aoFechar, aoAtual
       modelo: dados.modelo.trim(),
       placa: dados.placa.trim(),
       ano: dados.ano === '' ? null : Number(dados.ano),
+      tipoCombustivel: dados.tipoCombustivel,
     }
 
     try {
@@ -173,6 +182,26 @@ export default function VeiculoEdicaoDialog({ aberto, veiculo, aoFechar, aoAtual
             }}
             disabled={enviando}
           />
+          <FormControl required error={Boolean(erros.tipoCombustivel)} disabled={enviando}>
+            <InputLabel id="edicao-tipo-combustivel-label">Combustível</InputLabel>
+            <Select
+              labelId="edicao-tipo-combustivel-label"
+              id="edicao-tipo-combustivel"
+              value={dados.tipoCombustivel}
+              label="Combustível"
+              onChange={(evento) => alterarCampo('tipoCombustivel', evento.target.value)}
+            >
+              <MenuItem value="" disabled>
+                Selecione o combustível
+              </MenuItem>
+              {TIPOS_COMBUSTIVEL_VEICULO.map((tipo) => (
+                <MenuItem key={tipo} value={tipo}>
+                  {apresentarTipoCombustivel(tipo)}
+                </MenuItem>
+              ))}
+            </Select>
+            {erros.tipoCombustivel && <FormHelperText>{erros.tipoCombustivel}</FormHelperText>}
+          </FormControl>
         </Stack>
       </DialogContent>
       <DialogActions sx={{ p: 2.5 }}>

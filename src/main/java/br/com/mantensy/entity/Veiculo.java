@@ -1,7 +1,10 @@
 package br.com.mantensy.entity;
 
+import br.com.mantensy.enums.TipoCombustivel;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -25,6 +28,10 @@ public class Veiculo {
 	private String modelo;
 
 	private Integer ano;
+
+	@Enumerated(EnumType.STRING)
+	@Column(name = "tipo_combustivel")
+	private TipoCombustivel tipoCombustivel;
 
 	@Column(name = "quilometragem_atual", nullable = false)
 	private Integer quilometragemAtual;
@@ -70,6 +77,14 @@ public class Veiculo {
 
 	public void setAno(Integer ano) {
 		this.ano = ano;
+	}
+
+	public TipoCombustivel getTipoCombustivel() {
+		return tipoCombustivel;
+	}
+
+	public void setTipoCombustivel(TipoCombustivel tipoCombustivel) {
+		this.tipoCombustivel = tipoCombustivel;
 	}
 
 	public Integer getQuilometragemAtual() {

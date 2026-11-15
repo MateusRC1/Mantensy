@@ -61,6 +61,7 @@ public class VeiculoService {
 		veiculo.setMarca(request.getMarca().trim());
 		veiculo.setModelo(request.getModelo().trim());
 		veiculo.setAno(request.getAno());
+		veiculo.setTipoCombustivel(request.getTipoCombustivel());
 		veiculo.setQuilometragemAtual(request.getQuilometragemAtual());
 
 		Veiculo veiculoSalvo = veiculoRepository.save(veiculo);
@@ -118,6 +119,7 @@ public class VeiculoService {
 		veiculo.setModelo(request.getModelo().trim());
 		veiculo.setPlaca(placaNormalizada);
 		veiculo.setAno(request.getAno());
+		veiculo.setTipoCombustivel(request.getTipoCombustivel());
 		Veiculo veiculoSalvo = veiculoRepository.save(veiculo);
 
 		return converterParaResponse(veiculoSalvo, propriedadeAtual.getUsuario().getId());
@@ -131,6 +133,7 @@ public class VeiculoService {
 				veiculo.getModelo(),
 				veiculo.getAno(),
 				veiculo.getQuilometragemAtual(),
+				veiculo.getTipoCombustivel(),
 				proprietarioId);
 	}
 }

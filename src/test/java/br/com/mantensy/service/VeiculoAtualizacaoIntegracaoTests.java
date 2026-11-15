@@ -37,6 +37,7 @@ import br.com.mantensy.enums.OrigemRegistro;
 import br.com.mantensy.enums.StatusAlerta;
 import br.com.mantensy.enums.StatusRegistroVeiculo;
 import br.com.mantensy.enums.TipoAlerta;
+import br.com.mantensy.enums.TipoCombustivel;
 import br.com.mantensy.enums.TipoRegistro;
 import br.com.mantensy.enums.TipoUsuario;
 import br.com.mantensy.repository.AlertaRepository;
@@ -138,6 +139,7 @@ class VeiculoAtualizacaoIntegracaoTests {
 		assertEquals(veiculoId, response.getId());
 		assertEquals(42_000, response.getQuilometragemAtual());
 		assertEquals(placa("VDD"), response.getPlaca());
+		assertEquals(TipoCombustivel.DIESEL, response.getTipoCombustivel());
 		assertEquals(veiculoId, veiculoRepository.findById(veiculoId).orElseThrow().getId());
 		assertNotNull(registroVeiculoRepository.findById(registroId).orElseThrow());
 		assertNotNull(itemRegistroRepository.findById(itemId).orElseThrow());
@@ -214,6 +216,7 @@ class VeiculoAtualizacaoIntegracaoTests {
 		veiculo.setMarca("Honda");
 		veiculo.setModelo("Civic");
 		veiculo.setAno(2022);
+		veiculo.setTipoCombustivel(TipoCombustivel.GASOLINA);
 		veiculo.setQuilometragemAtual(quilometragem);
 		veiculo = veiculoRepository.saveAndFlush(veiculo);
 		veiculos.add(veiculo);
@@ -273,6 +276,7 @@ class VeiculoAtualizacaoIntegracaoTests {
 		request.setModelo(modelo);
 		request.setPlaca(placa(prefixoPlaca));
 		request.setAno(ano);
+		request.setTipoCombustivel(TipoCombustivel.DIESEL);
 		return request;
 	}
 

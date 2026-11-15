@@ -1,6 +1,6 @@
 import { Box, Button, Card, CardActions, CardContent, Chip, Stack, Typography } from '@mui/material'
 import { Link } from 'react-router-dom'
-import { formatarQuilometragem } from '../../utils/formatadores'
+import { apresentarTipoCombustivel, formatarQuilometragem } from '../../utils/formatadores'
 
 export default function VeiculoCard({ veiculo }) {
   return (
@@ -20,6 +20,9 @@ export default function VeiculoCard({ veiculo }) {
                 Ano: {veiculo.ano}
               </Typography>
             )}
+            <Typography variant="body2" color="text.secondary">
+              Combustível: {apresentarTipoCombustivel(veiculo.tipoCombustivel)}
+            </Typography>
             <Typography variant="h6" color="secondary.main" fontWeight={800}>
               {formatarQuilometragem(veiculo.quilometragemAtual)}
             </Typography>

@@ -14,6 +14,8 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -23,6 +25,7 @@ import br.com.mantensy.dto.VeiculoCadastroRequest;
 import br.com.mantensy.entity.PropriedadeVeiculo;
 import br.com.mantensy.entity.Usuario;
 import br.com.mantensy.entity.Veiculo;
+import br.com.mantensy.enums.TipoCombustivel;
 import br.com.mantensy.enums.TipoUsuario;
 import br.com.mantensy.exception.AcessoNegadoException;
 import br.com.mantensy.exception.AnoVeiculoInvalidoException;
@@ -80,11 +83,33 @@ class VeiculoServiceTests {
 		verify(registroQuilometragemService).registrarInicial(veiculoCaptor.capture());
 		assertEquals(10L, veiculoCaptor.getValue().getId());
 		assertEquals(12345, veiculoCaptor.getValue().getQuilometragemAtual());
+		assertEquals(TipoCombustivel.FLEX, veiculoCaptor.getValue().getTipoCombustivel());
 
 		ArgumentCaptor<PropriedadeVeiculo> propriedadeCaptor = ArgumentCaptor.forClass(PropriedadeVeiculo.class);
 		verify(propriedadeVeiculoRepository).save(propriedadeCaptor.capture());
 		assertEquals(proprietario, propriedadeCaptor.getValue().getUsuario());
 		assertEquals(veiculoCaptor.getValue(), propriedadeCaptor.getValue().getVeiculo());
+	}
+
+	@ParameterizedTest
+	@EnumSource(TipoCombustivel.class)
+	void deveCadastrarERetornarCadaTipoCombustivel(TipoCombustivel tipoCombustivel) {
+		Usuario proprietario = criarProprietario(1L);
+		VeiculoCadastroRequest request = criarRequest();
+		request.setTipoCombustivel(tipoCombustivel);
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(proprietario);
+		when(veiculoRepository.save(any(Veiculo.class))).thenAnswer(invocacao -> {
+			Veiculo veiculo = invocacao.getArgument(0);
+			veiculo.setId(10L);
+			return veiculo;
+		});
+
+		var response = veiculoService.cadastrar(request);
+
+		assertEquals(tipoCombustivel, response.getTipoCombustivel());
+		ArgumentCaptor<Veiculo> veiculoCaptor = ArgumentCaptor.forClass(Veiculo.class);
+		verify(veiculoRepository).save(veiculoCaptor.capture());
+		assertEquals(tipoCombustivel, veiculoCaptor.getValue().getTipoCombustivel());
 	}
 
 	@Test
@@ -161,6 +186,7 @@ class VeiculoServiceTests {
 		assertEquals("Corolla", response.getModelo());
 		assertEquals("DEF2G34", response.getPlaca());
 		assertEquals(2024, response.getAno());
+		assertEquals(TipoCombustivel.DIESEL, response.getTipoCombustivel());
 		assertEquals(quilometragemAnterior, response.getQuilometragemAtual());
 		verify(veiculoRepository).findByIdParaAtualizacao(veiculo.getId());
 		verify(veiculoRepository).existsByPlacaAndIdNot("DEF2G34", veiculo.getId());
@@ -195,6 +221,36 @@ class VeiculoServiceTests {
 		var response = veiculoService.atualizar(veiculo.getId(), request);
 
 		assertNull(response.getAno());
+	}
+
+	@Test
+	void devePermitirAtualizarCombustivelDeVeiculoAntigo() {
+		Usuario proprietario = criarProprietario(1L);
+		Veiculo veiculo = criarVeiculo(10L);
+		veiculo.setTipoCombustivel(null);
+		VeiculoAtualizacaoRequest request = criarAtualizacaoRequest();
+		request.setTipoCombustivel(TipoCombustivel.FLEX);
+		prepararAtualizacao(veiculo, proprietario);
+		when(veiculoRepository.save(veiculo)).thenReturn(veiculo);
+
+		var response = veiculoService.atualizar(veiculo.getId(), request);
+
+		assertEquals(TipoCombustivel.FLEX, response.getTipoCombustivel());
+	}
+
+	@Test
+	void deveConsultarVeiculoAntigoSemTipoCombustivel() {
+		Usuario proprietario = criarProprietario(1L);
+		Veiculo veiculo = criarVeiculo(10L);
+		veiculo.setTipoCombustivel(null);
+		when(veiculoRepository.findById(veiculo.getId())).thenReturn(Optional.of(veiculo));
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(proprietario);
+		when(propriedadeVeiculoRepository.findByVeiculoIdAndDataFimIsNull(veiculo.getId()))
+				.thenReturn(Optional.of(criarPropriedade(proprietario, veiculo)));
+
+		var response = veiculoService.buscarPorId(veiculo.getId());
+
+		assertNull(response.getTipoCombustivel());
 	}
 
 	@Test
@@ -317,6 +373,7 @@ class VeiculoServiceTests {
 		request.setMarca("Honda");
 		request.setModelo("Civic");
 		request.setAno(2022);
+		request.setTipoCombustivel(TipoCombustivel.FLEX);
 		request.setQuilometragemAtual(12345);
 		return request;
 	}
@@ -327,6 +384,7 @@ class VeiculoServiceTests {
 		request.setModelo(" Corolla ");
 		request.setPlaca("def-2g34");
 		request.setAno(2024);
+		request.setTipoCombustivel(TipoCombustivel.DIESEL);
 		return request;
 	}
 
@@ -351,6 +409,7 @@ class VeiculoServiceTests {
 		veiculo.setMarca("Honda");
 		veiculo.setModelo("Civic");
 		veiculo.setAno(2022);
+		veiculo.setTipoCombustivel(TipoCombustivel.GASOLINA);
 		veiculo.setQuilometragemAtual(12345);
 		return veiculo;
 	}

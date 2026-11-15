@@ -17,12 +17,15 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
@@ -44,6 +47,7 @@ import br.com.mantensy.entity.Veiculo;
 import br.com.mantensy.enums.OrigemRegistro;
 import br.com.mantensy.enums.StatusAlerta;
 import br.com.mantensy.enums.StatusRegistroVeiculo;
+import br.com.mantensy.enums.TipoCombustivel;
 import br.com.mantensy.enums.TipoRegistro;
 import br.com.mantensy.enums.TipoUsuario;
 import br.com.mantensy.exception.AcessoNegadoException;
@@ -56,12 +60,14 @@ import br.com.mantensy.exception.EmpresaNaoEncontradaParaUsuarioException;
 import br.com.mantensy.exception.ItemResolucaoDuplicadoException;
 import br.com.mantensy.exception.ItemResolucaoInvalidoException;
 import br.com.mantensy.exception.IntervaloAbastecimentoNaoPermitidoException;
+import br.com.mantensy.exception.ProdutoAbastecimentoInvalidoException;
 import br.com.mantensy.exception.QuilometragemInvalidaException;
 import br.com.mantensy.exception.RegistroDesatualizadoException;
 import br.com.mantensy.exception.RegistroEmpresaProprietarioAlteradoException;
 import br.com.mantensy.exception.RegistroJaProcessadoException;
 import br.com.mantensy.exception.ResolucaoAlertaEmpresaNaoPermitidaException;
 import br.com.mantensy.exception.ResolucaoAlertaNaoPermitidaException;
+import br.com.mantensy.exception.TipoCombustivelVeiculoNaoInformadoException;
 import br.com.mantensy.repository.EmpresaRepository;
 import br.com.mantensy.repository.ItemRegistroRepository;
 import br.com.mantensy.repository.PropriedadeVeiculoRepository;
@@ -152,6 +158,7 @@ class RegistroVeiculoServiceTests {
 		request.setCodigoAutorizacao("K7M4P2XR");
 		if (tipo == TipoRegistro.ABASTECIMENTO) {
 			request.getItens().forEach(item -> {
+				item.setNomeItem("Gasolina Comum");
 				item.setIntervaloKm(null);
 				item.setIntervaloMeses(null);
 			});
@@ -806,6 +813,170 @@ class RegistroVeiculoServiceTests {
 		verify(autorizacaoOficinaService, never()).marcarUtilizada(autorizacao, empresa);
 	}
 
+	@ParameterizedTest
+	@MethodSource("combustiveisPermitidos")
+	void devePermitirCombustivelCompativelNoRegistroDoProprietario(
+			TipoCombustivel tipoCombustivel,
+			String produto) {
+		Veiculo veiculo = criarVeiculo(10L, 50000);
+		veiculo.setTipoCombustivel(tipoCombustivel);
+		Usuario proprietario = criarUsuario(1L, TipoUsuario.PROPRIETARIO);
+		RegistroVeiculoCadastroRequest request = criarAbastecimentoRequest(veiculo.getId(), produto);
+		prepararCadastro(veiculo, proprietario);
+		prepararPersistencia();
+
+		RegistroVeiculoResponse response = registroVeiculoService.cadastrar(request);
+
+		assertEquals(StatusRegistroVeiculo.APROVADO, response.getStatus());
+		assertEquals(produto, response.getItens().getFirst().getNomeItem());
+		verify(registroVeiculoRepository).save(any(RegistroVeiculo.class));
+	}
+
+	@ParameterizedTest
+	@MethodSource("combustiveisIncompativeis")
+	void deveRejeitarCombustivelIncompativelNoRegistroDoProprietario(
+			TipoCombustivel tipoCombustivel,
+			String produto) {
+		Veiculo veiculo = criarVeiculo(10L, 50000);
+		veiculo.setTipoCombustivel(tipoCombustivel);
+		Usuario proprietario = criarUsuario(1L, TipoUsuario.PROPRIETARIO);
+		RegistroVeiculoCadastroRequest request = criarAbastecimentoRequest(veiculo.getId(), produto);
+		prepararCadastro(veiculo, proprietario);
+
+		assertThrows(ProdutoAbastecimentoInvalidoException.class,
+				() -> registroVeiculoService.cadastrar(request));
+		verify(registroVeiculoRepository, never()).save(any());
+		verify(itemRegistroRepository, never()).saveAll(anyList());
+	}
+
+	@Test
+	void deveRejeitarAbastecimentoDeVeiculoSemTipoCombustivel() {
+		Veiculo veiculo = criarVeiculo(10L, 50000);
+		veiculo.setTipoCombustivel(null);
+		Usuario proprietario = criarUsuario(1L, TipoUsuario.PROPRIETARIO);
+		RegistroVeiculoCadastroRequest request = criarAbastecimentoRequest(
+				veiculo.getId(),
+				"Gasolina Comum");
+		prepararCadastro(veiculo, proprietario);
+
+		assertThrows(TipoCombustivelVeiculoNaoInformadoException.class,
+				() -> registroVeiculoService.cadastrar(request));
+		verify(registroVeiculoRepository, never()).save(any());
+	}
+
+	@Test
+	void deveRejeitarTextoArbitrarioEmAbastecimento() {
+		Veiculo veiculo = criarVeiculo(10L, 50000);
+		Usuario proprietario = criarUsuario(1L, TipoUsuario.PROPRIETARIO);
+		RegistroVeiculoCadastroRequest request = criarAbastecimentoRequest(
+				veiculo.getId(),
+				"Combustível personalizado");
+		prepararCadastro(veiculo, proprietario);
+
+		assertThrows(ProdutoAbastecimentoInvalidoException.class,
+				() -> registroVeiculoService.cadastrar(request));
+		verify(registroVeiculoRepository, never()).save(any());
+	}
+
+	@Test
+	void devePersistirDescricaoPadronizadaDoCombustivel() {
+		Veiculo veiculo = criarVeiculo(10L, 50000);
+		Usuario proprietario = criarUsuario(1L, TipoUsuario.PROPRIETARIO);
+		RegistroVeiculoCadastroRequest request = criarAbastecimentoRequest(
+				veiculo.getId(),
+				"  gasolina comum  ");
+		prepararCadastro(veiculo, proprietario);
+		prepararPersistencia();
+
+		RegistroVeiculoResponse response = registroVeiculoService.cadastrar(request);
+
+		assertEquals("Gasolina Comum", response.getItens().getFirst().getNomeItem());
+	}
+
+	@Test
+	void deveAplicarValidacaoDeCombustivelNoRegistroEmpresarial() {
+		Veiculo veiculo = criarVeiculo(10L, 50000);
+		veiculo.setTipoCombustivel(TipoCombustivel.DIESEL);
+		Usuario proprietario = criarUsuario(1L, TipoUsuario.PROPRIETARIO);
+		Usuario usuarioEmpresa = criarUsuario(2L, TipoUsuario.EMPRESA);
+		Empresa empresa = criarEmpresa(8L, usuarioEmpresa);
+		RegistroVeiculoCadastroRequest request = criarAbastecimentoRequest(null, "Diesel S500 (Comum)");
+		request.setCodigoAutorizacao("K7M4P2XR");
+		AutorizacaoOficina autorizacao = prepararCadastroEmpresa(
+				request, veiculo, proprietario, usuarioEmpresa, empresa);
+		prepararPersistencia();
+
+		RegistroVeiculoResponse response = registroVeiculoService.cadastrar(request);
+
+		assertEquals(StatusRegistroVeiculo.PENDENTE_APROVACAO, response.getStatus());
+		assertEquals("Diesel S500 (Comum)", response.getItens().getFirst().getNomeItem());
+		verify(autorizacaoOficinaService).marcarUtilizada(autorizacao, empresa);
+	}
+
+	@Test
+	void deveRejeitarCombustivelIncompativelNoRegistroEmpresarialSemConsumirAutorizacao() {
+		Veiculo veiculo = criarVeiculo(10L, 50000);
+		veiculo.setTipoCombustivel(TipoCombustivel.DIESEL);
+		Usuario proprietario = criarUsuario(1L, TipoUsuario.PROPRIETARIO);
+		Usuario usuarioEmpresa = criarUsuario(2L, TipoUsuario.EMPRESA);
+		Empresa empresa = criarEmpresa(8L, usuarioEmpresa);
+		RegistroVeiculoCadastroRequest request = criarAbastecimentoRequest(null, "Etanol");
+		request.setCodigoAutorizacao("K7M4P2XR");
+		AutorizacaoOficina autorizacao = prepararCadastroEmpresa(
+				request, veiculo, proprietario, usuarioEmpresa, empresa);
+
+		assertThrows(ProdutoAbastecimentoInvalidoException.class,
+				() -> registroVeiculoService.cadastrar(request));
+		verify(registroVeiculoRepository, never()).save(any());
+		verify(autorizacaoOficinaService, never()).marcarUtilizada(autorizacao, empresa);
+	}
+
+	@ParameterizedTest
+	@MethodSource("itensLivresPermitidos")
+	void deveManterNomeItemLivreParaManutencaoETrocaOleo(TipoRegistro tipo, String nomeItem) {
+		Veiculo veiculo = criarVeiculo(10L, 50000);
+		Usuario proprietario = criarUsuario(1L, TipoUsuario.PROPRIETARIO);
+		RegistroVeiculoCadastroRequest request = criarRequest(veiculo.getId(), 50000);
+		request.setTipo(tipo);
+		request.getItens().getFirst().setNomeItem(nomeItem);
+		prepararCadastro(veiculo, proprietario);
+		prepararPersistencia();
+
+		RegistroVeiculoResponse response = registroVeiculoService.cadastrar(request);
+
+		assertEquals(nomeItem, response.getItens().getFirst().getNomeItem());
+	}
+
+	private static Stream<Arguments> combustiveisPermitidos() {
+		return Stream.of(
+				Arguments.of(TipoCombustivel.GASOLINA, "Gasolina Comum"),
+				Arguments.of(TipoCombustivel.GASOLINA, "Gasolina Aditivada"),
+				Arguments.of(TipoCombustivel.GASOLINA, "Gasolina Premium"),
+				Arguments.of(TipoCombustivel.FLEX, "Gasolina Comum"),
+				Arguments.of(TipoCombustivel.FLEX, "Gasolina Aditivada"),
+				Arguments.of(TipoCombustivel.FLEX, "Gasolina Premium"),
+				Arguments.of(TipoCombustivel.FLEX, "Etanol"),
+				Arguments.of(TipoCombustivel.DIESEL, "Diesel S500 (Comum)"),
+				Arguments.of(TipoCombustivel.DIESEL, "Diesel S10"));
+	}
+
+	private static Stream<Arguments> combustiveisIncompativeis() {
+		return Stream.of(
+				Arguments.of(TipoCombustivel.GASOLINA, "Etanol"),
+				Arguments.of(TipoCombustivel.GASOLINA, "Diesel S10"),
+				Arguments.of(TipoCombustivel.FLEX, "Diesel S10"),
+				Arguments.of(TipoCombustivel.DIESEL, "Gasolina Comum"),
+				Arguments.of(TipoCombustivel.DIESEL, "Etanol"));
+	}
+
+	private static Stream<Arguments> itensLivresPermitidos() {
+		return Stream.of(
+				Arguments.of(TipoRegistro.MANUTENCAO, "Pastilha de freio"),
+				Arguments.of(TipoRegistro.MANUTENCAO, "Produto completamente personalizado"),
+				Arguments.of(TipoRegistro.TROCA_OLEO, "Óleo 5W-30 Sintético"),
+				Arguments.of(TipoRegistro.TROCA_OLEO, "Produto de óleo personalizado"));
+	}
+
 	private void prepararCadastro(Veiculo veiculo, Usuario proprietario) {
 		when(veiculoRepository.findByIdParaAtualizacao(veiculo.getId())).thenReturn(Optional.of(veiculo));
 		when(usuarioAutenticadoService.getUsuario()).thenReturn(proprietario);
@@ -864,6 +1035,16 @@ class RegistroVeiculoServiceTests {
 		request.setData(LocalDateTime.of(2026, 9, 20, 10, 0));
 		request.setQuilometragem(quilometragem);
 		request.setItens(List.of(criarItemRequest("Óleo do motor")));
+		return request;
+	}
+
+	private RegistroVeiculoCadastroRequest criarAbastecimentoRequest(Long veiculoId, String produto) {
+		RegistroVeiculoCadastroRequest request = criarRequest(veiculoId, 50000);
+		request.setTipo(TipoRegistro.ABASTECIMENTO);
+		ItemRegistroRequest item = request.getItens().getFirst();
+		item.setNomeItem(produto);
+		item.setIntervaloKm(null);
+		item.setIntervaloMeses(null);
 		return request;
 	}
 
@@ -943,6 +1124,7 @@ class RegistroVeiculoServiceTests {
 		veiculo.setMarca("Honda");
 		veiculo.setModelo("Civic");
 		veiculo.setQuilometragemAtual(quilometragemAtual);
+		veiculo.setTipoCombustivel(TipoCombustivel.FLEX);
 		return veiculo;
 	}
 

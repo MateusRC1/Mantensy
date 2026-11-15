@@ -26,6 +26,7 @@ import br.com.mantensy.entity.RegistroVeiculo;
 import br.com.mantensy.entity.Usuario;
 import br.com.mantensy.entity.Veiculo;
 import br.com.mantensy.enums.OrigemRegistro;
+import br.com.mantensy.enums.ProdutoAbastecimento;
 import br.com.mantensy.enums.StatusRegistroVeiculo;
 import br.com.mantensy.enums.TipoRegistro;
 import br.com.mantensy.enums.TipoUsuario;
@@ -37,12 +38,14 @@ import br.com.mantensy.exception.ItemResolucaoDuplicadoException;
 import br.com.mantensy.exception.ItemResolucaoInvalidoException;
 import br.com.mantensy.exception.IntervaloAbastecimentoNaoPermitidoException;
 import br.com.mantensy.exception.OrigemRegistroInvalidaException;
+import br.com.mantensy.exception.ProdutoAbastecimentoInvalidoException;
 import br.com.mantensy.exception.RegistroDesatualizadoException;
 import br.com.mantensy.exception.RegistroEmpresaProprietarioAlteradoException;
 import br.com.mantensy.exception.RegistroJaProcessadoException;
 import br.com.mantensy.exception.RegistroVeiculoNaoEncontradoException;
 import br.com.mantensy.exception.ResolucaoAlertaEmpresaNaoPermitidaException;
 import br.com.mantensy.exception.ResolucaoAlertaNaoPermitidaException;
+import br.com.mantensy.exception.TipoCombustivelVeiculoNaoInformadoException;
 import br.com.mantensy.exception.UsuarioNaoEhEmpresaException;
 import br.com.mantensy.exception.VeiculoNaoEncontradoException;
 import br.com.mantensy.exception.VeiculoObrigatorioRegistroException;
@@ -99,6 +102,7 @@ public class RegistroVeiculoService {
 		registroQuilometragemService.validarQuilometragem(veiculo, request.getQuilometragem());
 		validarResolucaoNoCadastro(identificacao.origem(), request.getTipo(), request.getItens());
 		validarAlertasDuplicados(request.getItens());
+		validarProdutosAbastecimento(request.getTipo(), veiculo, request.getItens());
 
 		RegistroVeiculo registro = criarRegistro(request, veiculo, usuarioRegistrador, identificacao);
 		RegistroVeiculo registroSalvo = registroVeiculoRepository.save(registro);
@@ -419,6 +423,29 @@ public class RegistroVeiculoService {
 				.anyMatch(item -> item.getIntervaloKm() != null || item.getIntervaloMeses() != null);
 		if (possuiIntervalo) {
 			throw new IntervaloAbastecimentoNaoPermitidoException();
+		}
+	}
+
+	private void validarProdutosAbastecimento(
+			TipoRegistro tipo,
+			Veiculo veiculo,
+			List<ItemRegistroRequest> itens) {
+		if (tipo != TipoRegistro.ABASTECIMENTO) {
+			return;
+		}
+
+		if (veiculo.getTipoCombustivel() == null) {
+			throw new TipoCombustivelVeiculoNaoInformadoException();
+		}
+
+		for (ItemRegistroRequest item : itens) {
+			ProdutoAbastecimento produto = ProdutoAbastecimento
+					.localizarPorDescricao(item.getNomeItem())
+					.orElseThrow(ProdutoAbastecimentoInvalidoException::new);
+			if (!produto.permitidoPara(veiculo.getTipoCombustivel())) {
+				throw new ProdutoAbastecimentoInvalidoException();
+			}
+			item.setNomeItem(produto.getDescricao());
 		}
 	}
 

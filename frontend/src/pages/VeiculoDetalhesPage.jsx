@@ -27,7 +27,7 @@ import AtualizarQuilometragemDialog from '../components/veiculos/AtualizarQuilom
 import EncerrarPropriedadeDialog from '../components/veiculos/EncerrarPropriedadeDialog'
 import HistoricoQuilometragem from '../components/veiculos/HistoricoQuilometragem'
 import VeiculoEdicaoDialog from '../components/veiculos/VeiculoEdicaoDialog'
-import { formatarQuilometragem } from '../utils/formatadores'
+import { apresentarTipoCombustivel, formatarQuilometragem } from '../utils/formatadores'
 
 function DetalhesCarregando() {
   return (
@@ -339,6 +339,9 @@ export default function VeiculoDetalhesPage() {
                       Ano {veiculo.ano}
                     </Typography>
                   )}
+                  <Typography color="text.secondary" sx={{ mt: veiculo.ano == null ? 1 : 0.5 }}>
+                    Combustível: {apresentarTipoCombustivel(veiculo.tipoCombustivel)}
+                  </Typography>
                 </Box>
 
                 <Divider />

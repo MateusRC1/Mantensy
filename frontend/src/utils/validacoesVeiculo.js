@@ -42,5 +42,9 @@ export function validarDadosCadastraisVeiculo(dados) {
     }
   }
 
+  if (!dados.tipoCombustivel) {
+    erros.tipoCombustivel = 'Selecione o tipo de combustível.'
+  }
+
   return erros
 }

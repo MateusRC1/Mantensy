@@ -10,6 +10,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.LocalDateTime;
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -34,12 +37,16 @@ import br.com.mantensy.controller.TransferenciaVeiculoController;
 import br.com.mantensy.controller.UsuarioController;
 import br.com.mantensy.controller.VeiculoController;
 import br.com.mantensy.dto.CadastroPublicoResponse;
+import br.com.mantensy.dto.HistoricoManutencoesEmpresaResponse;
+import br.com.mantensy.dto.ItemHistoricoManutencaoEmpresaResponse;
 import br.com.mantensy.dto.LoginResponse;
+import br.com.mantensy.dto.RegistroHistoricoManutencaoEmpresaResponse;
 import br.com.mantensy.dto.RegistroVeiculoAprovacaoRequest;
 import br.com.mantensy.dto.UsuarioAutenticadoResponse;
 import br.com.mantensy.dto.UsuarioResponse;
 import br.com.mantensy.dto.VeiculoResponse;
 import br.com.mantensy.enums.TipoCombustivel;
+import br.com.mantensy.enums.TipoRegistro;
 import br.com.mantensy.enums.TipoUsuario;
 import br.com.mantensy.exception.AlertaResolucaoDuplicadoException;
 import br.com.mantensy.exception.ItemResolucaoDuplicadoException;
@@ -53,6 +60,7 @@ import br.com.mantensy.service.AutorizacaoOficinaService;
 import br.com.mantensy.service.CadastroPublicoService;
 import br.com.mantensy.service.EmpresaService;
 import br.com.mantensy.service.EncerramentoPropriedadeService;
+import br.com.mantensy.service.HistoricoManutencaoEmpresaService;
 import br.com.mantensy.service.IndicadorProprietarioService;
 import br.com.mantensy.service.RegistroQuilometragemService;
 import br.com.mantensy.service.RegistroVeiculoService;
@@ -115,6 +123,9 @@ class ConfiguracaoSegurancaTests {
 
 	@MockitoBean
 	private AutorizacaoOficinaService autorizacaoOficinaService;
+
+	@MockitoBean
+	private HistoricoManutencaoEmpresaService historicoManutencaoEmpresaService;
 
 	@MockitoBean
 	private IndicadorProprietarioService indicadorProprietarioService;
@@ -834,6 +845,54 @@ class ConfiguracaoSegurancaTests {
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"codigo\":\"K7M4P2XR\"}"))
 				.andExpect(status().isForbidden());
+	}
+
+	@Test
+	void deveProtegerHistoricoAutorizadoERetornarSomenteCamposPermitidos() throws Exception {
+		HistoricoManutencoesEmpresaResponse response = new HistoricoManutencoesEmpresaResponse(List.of(
+				new RegistroHistoricoManutencaoEmpresaResponse(
+						LocalDateTime.of(2026, 11, 10, 19, 30, 25),
+						72_500,
+						TipoRegistro.MANUTENCAO,
+						List.of(new ItemHistoricoManutencaoEmpresaResponse("Pastilha de freio", 1.0)))));
+		when(historicoManutencaoEmpresaService.consultar("K7M4P2XR")).thenReturn(response);
+
+		mockMvc.perform(post("/api/autorizacoes-oficina/historico")
+				.with(jwtEmpresa())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"codigo\":\"K7M4P2XR\"}"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.registros.length()").value(1))
+				.andExpect(jsonPath("$.registros[0].data").value("2026-11-10T19:30:25"))
+				.andExpect(jsonPath("$.registros[0].quilometragem").value(72500))
+				.andExpect(jsonPath("$.registros[0].tipo").value("MANUTENCAO"))
+				.andExpect(jsonPath("$.registros[0].itens[0].nomeItem").value("Pastilha de freio"))
+				.andExpect(jsonPath("$.registros[0].itens[0].quantidade").value(1.0))
+				.andExpect(jsonPath("$.registros[0].id").doesNotExist())
+				.andExpect(jsonPath("$.registros[0].valorTotal").doesNotExist())
+				.andExpect(jsonPath("$.registros[0].empresa").doesNotExist())
+				.andExpect(jsonPath("$.registros[0].origem").doesNotExist())
+				.andExpect(jsonPath("$.registros[0].observacao").doesNotExist())
+				.andExpect(jsonPath("$.registros[0].itens[0].id").doesNotExist())
+				.andExpect(jsonPath("$.registros[0].itens[0].valorUnitario").doesNotExist())
+				.andExpect(jsonPath("$.registros[0].itens[0].intervaloKm").doesNotExist());
+
+		mockMvc.perform(post("/api/autorizacoes-oficina/historico")
+				.with(jwtProprietario())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"codigo\":\"K7M4P2XR\"}"))
+				.andExpect(status().isForbidden());
+
+		mockMvc.perform(post("/api/autorizacoes-oficina/historico")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"codigo\":\"K7M4P2XR\"}"))
+				.andExpect(status().isUnauthorized());
+
+		mockMvc.perform(post("/api/autorizacoes-oficina/historico")
+				.with(jwtEmpresa())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"codigo\":\" \"}"))
+				.andExpect(status().isBadRequest());
 	}
 
 	@Test

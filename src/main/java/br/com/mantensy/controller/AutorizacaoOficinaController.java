@@ -11,8 +11,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 import br.com.mantensy.dto.AutorizacaoOficinaGeradaResponse;
 import br.com.mantensy.dto.AutorizacaoOficinaValidacaoRequest;
+import br.com.mantensy.dto.HistoricoManutencoesEmpresaResponse;
 import br.com.mantensy.dto.VeiculoAutorizadoResponse;
 import br.com.mantensy.service.AutorizacaoOficinaService;
+import br.com.mantensy.service.HistoricoManutencaoEmpresaService;
 import jakarta.validation.Valid;
 
 @RestController
@@ -20,9 +22,13 @@ import jakarta.validation.Valid;
 public class AutorizacaoOficinaController {
 
 	private final AutorizacaoOficinaService autorizacaoOficinaService;
+	private final HistoricoManutencaoEmpresaService historicoManutencaoEmpresaService;
 
-	public AutorizacaoOficinaController(AutorizacaoOficinaService autorizacaoOficinaService) {
+	public AutorizacaoOficinaController(
+			AutorizacaoOficinaService autorizacaoOficinaService,
+			HistoricoManutencaoEmpresaService historicoManutencaoEmpresaService) {
 		this.autorizacaoOficinaService = autorizacaoOficinaService;
+		this.historicoManutencaoEmpresaService = historicoManutencaoEmpresaService;
 	}
 
 	@PostMapping("/veiculos/{veiculoId}/autorizacoes-oficina")
@@ -37,5 +43,12 @@ public class AutorizacaoOficinaController {
 	public VeiculoAutorizadoResponse validar(
 			@Valid @RequestBody AutorizacaoOficinaValidacaoRequest request) {
 		return autorizacaoOficinaService.validar(request.getCodigo());
+	}
+
+	@PostMapping("/autorizacoes-oficina/historico")
+	@PreAuthorize("hasRole('EMPRESA')")
+	public HistoricoManutencoesEmpresaResponse consultarHistorico(
+			@Valid @RequestBody AutorizacaoOficinaValidacaoRequest request) {
+		return historicoManutencaoEmpresaService.consultar(request.getCodigo());
 	}
 }

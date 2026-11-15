@@ -11,7 +11,11 @@ import {
   Typography,
 } from '@mui/material'
 import { Link as RouterLink } from 'react-router-dom'
-import { validarCodigoAutorizacao } from '../api/autorizacoesOficina'
+import {
+  consultarHistoricoAutorizado,
+  validarCodigoAutorizacao,
+} from '../api/autorizacoesOficina'
+import HistoricoManutencoesEmpresa from '../components/empresa/HistoricoManutencoesEmpresa'
 import RegistroEmpresaForm from '../components/empresa/RegistroEmpresaForm'
 import { apresentarTipoCombustivel } from '../utils/formatadores'
 
@@ -27,12 +31,42 @@ function mensagemErro(falha) {
 
 export default function NovaManutencaoEmpresaPage() {
   const validandoRef = useRef(false)
+  const consultaHistoricoIdRef = useRef(0)
   const [codigo, setCodigo] = useState('')
   const [veiculo, setVeiculo] = useState(null)
+  const [historico, setHistorico] = useState([])
+  const [carregandoHistorico, setCarregandoHistorico] = useState(false)
+  const [erroHistorico, setErroHistorico] = useState(false)
   const [validando, setValidando] = useState(false)
   const [enviandoRegistro, setEnviandoRegistro] = useState(false)
   const [registroEnviado, setRegistroEnviado] = useState(false)
   const [erro, setErro] = useState('')
+
+  function limparHistorico() {
+    consultaHistoricoIdRef.current += 1
+    setHistorico([])
+    setCarregandoHistorico(false)
+    setErroHistorico(false)
+  }
+
+  async function carregarHistorico(codigoAutorizacao) {
+    const consultaId = consultaHistoricoIdRef.current + 1
+    consultaHistoricoIdRef.current = consultaId
+    setHistorico([])
+    setCarregandoHistorico(true)
+    setErroHistorico(false)
+
+    try {
+      const resposta = await consultarHistoricoAutorizado(codigoAutorizacao)
+      if (consultaHistoricoIdRef.current !== consultaId) return
+      setHistorico(Array.isArray(resposta.registros) ? resposta.registros : [])
+    } catch {
+      if (consultaHistoricoIdRef.current !== consultaId) return
+      setErroHistorico(true)
+    } finally {
+      if (consultaHistoricoIdRef.current === consultaId) setCarregandoHistorico(false)
+    }
+  }
 
   async function localizarVeiculo(evento) {
     evento.preventDefault()
@@ -45,6 +79,8 @@ export default function NovaManutencaoEmpresaPage() {
     }
 
     validandoRef.current = true
+    limparHistorico()
+    setVeiculo(null)
     setValidando(true)
     setErro('')
 
@@ -52,6 +88,7 @@ export default function NovaManutencaoEmpresaPage() {
       const resposta = await validarCodigoAutorizacao(codigoNormalizado)
       setCodigo(codigoNormalizado)
       setVeiculo(resposta)
+      carregarHistorico(codigoNormalizado)
     } catch (falha) {
       setVeiculo(null)
       setErro(mensagemErro(falha))
@@ -66,6 +103,7 @@ export default function NovaManutencaoEmpresaPage() {
     validandoRef.current = false
     setCodigo('')
     setVeiculo(null)
+    limparHistorico()
     setErro('')
     setValidando(false)
   }
@@ -73,6 +111,7 @@ export default function NovaManutencaoEmpresaPage() {
   function tratarAutorizacaoInvalida(mensagem) {
     setCodigo('')
     setVeiculo(null)
+    limparHistorico()
     setEnviandoRegistro(false)
     setErro(mensagem)
   }
@@ -80,6 +119,7 @@ export default function NovaManutencaoEmpresaPage() {
   async function tratarRegistroEnviado() {
     setCodigo('')
     setVeiculo(null)
+    limparHistorico()
     setErro('')
     setRegistroEnviado(true)
     setEnviandoRegistro(false)
@@ -89,11 +129,12 @@ export default function NovaManutencaoEmpresaPage() {
     setRegistroEnviado(false)
     setCodigo('')
     setVeiculo(null)
+    limparHistorico()
     setErro('')
   }
 
   return (
-    <Container component="main" maxWidth="md" sx={{ py: { xs: 3, sm: 5 } }}>
+    <Container component="main" maxWidth="lg" sx={{ py: { xs: 3, sm: 5 } }}>
       <Stack spacing={3}>
         <Box>
           <Typography component="h1" variant="h4" fontWeight={800}>
@@ -184,13 +225,28 @@ export default function NovaManutencaoEmpresaPage() {
               </Stack>
             </Paper>
 
-            <RegistroEmpresaForm
-              codigoAutorizacao={codigo}
-              veiculo={veiculo}
-              aoEnviar={tratarRegistroEnviado}
-              aoInvalidarAutorizacao={tratarAutorizacaoInvalida}
-              aoAlterarProcessamento={setEnviandoRegistro}
-            />
+            <Box
+              sx={{
+                display: 'grid',
+                gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 3fr) minmax(320px, 2fr)' },
+                gap: 3,
+                alignItems: 'start',
+              }}
+            >
+              <RegistroEmpresaForm
+                codigoAutorizacao={codigo}
+                veiculo={veiculo}
+                aoEnviar={tratarRegistroEnviado}
+                aoInvalidarAutorizacao={tratarAutorizacaoInvalida}
+                aoAlterarProcessamento={setEnviandoRegistro}
+              />
+              <HistoricoManutencoesEmpresa
+                registros={historico}
+                carregando={carregandoHistorico}
+                erro={erroHistorico}
+                aoTentarNovamente={() => carregarHistorico(codigo)}
+              />
+            </Box>
           </Stack>
         )}
       </Stack>

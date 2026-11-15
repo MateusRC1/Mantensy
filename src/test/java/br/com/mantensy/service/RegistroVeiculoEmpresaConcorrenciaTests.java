@@ -3,6 +3,7 @@ package br.com.mantensy.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDateTime;
@@ -23,6 +24,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import br.com.mantensy.dto.HistoricoManutencoesEmpresaResponse;
 import br.com.mantensy.dto.ItemRegistroRequest;
 import br.com.mantensy.dto.RegistroVeiculoAprovacaoRequest;
 import br.com.mantensy.dto.RegistroVeiculoCadastroRequest;
@@ -57,6 +59,9 @@ class RegistroVeiculoEmpresaConcorrenciaTests {
 
 	@Autowired
 	private RegistroVeiculoService registroVeiculoService;
+
+	@Autowired
+	private HistoricoManutencaoEmpresaService historicoManutencaoEmpresaService;
 
 	@Autowired
 	private UsuarioRepository usuarioRepository;
@@ -215,6 +220,54 @@ class RegistroVeiculoEmpresaConcorrenciaTests {
 		List<RegistroVeiculo> registros = registroVeiculoRepository.findByEmpresaIdOrderByDataDesc(empresa.getId());
 		assertEquals(1, registros.size());
 		assertEquals(StatusRegistroVeiculo.PENDENTE_APROVACAO, registros.getFirst().getStatus());
+		AutorizacaoOficina autorizacaoAtualizada = autorizacaoOficinaRepository.findById(autorizacao.getId())
+				.orElseThrow();
+		assertNotNull(autorizacaoAtualizada.getDataUtilizacao());
+		assertEquals(empresa.getId(), autorizacaoAtualizada.getEmpresaUtilizadora().getId());
+	}
+
+	@Test
+	void consultaConcorrenteComConsumoNaoDeveCorromperAutorizacao() throws Exception {
+		CountDownLatch requisicoesProntas = new CountDownLatch(2);
+		CountDownLatch iniciar = new CountDownLatch(1);
+		ExecutorService executor = Executors.newFixedThreadPool(2);
+
+		Callable<Object> consulta = () -> {
+			requisicoesProntas.countDown();
+			iniciar.await(5, TimeUnit.SECONDS);
+			try {
+				return historicoManutencaoEmpresaService.consultar(CODIGO);
+			}
+			catch (RuntimeException exception) {
+				return exception;
+			}
+		};
+		Callable<Object> consumo = () -> {
+			requisicoesProntas.countDown();
+			iniciar.await(5, TimeUnit.SECONDS);
+			return registroVeiculoService.cadastrar(criarRequest());
+		};
+
+		try {
+			Future<Object> resultadoConsulta = executor.submit(consulta);
+			Future<Object> resultadoConsumo = executor.submit(consumo);
+			requisicoesProntas.await(5, TimeUnit.SECONDS);
+			iniciar.countDown();
+
+			Object consultaFinal = resultadoConsulta.get(10, TimeUnit.SECONDS);
+			Object consumoFinal = resultadoConsumo.get(10, TimeUnit.SECONDS);
+
+			assertInstanceOf(RegistroVeiculoResponse.class, consumoFinal);
+			assertTrue(
+					consultaFinal instanceof HistoricoManutencoesEmpresaResponse
+							|| consultaFinal instanceof CodigoAutorizacaoInvalidoException);
+		}
+		finally {
+			executor.shutdownNow();
+		}
+
+		List<RegistroVeiculo> registros = registroVeiculoRepository.findByEmpresaIdOrderByDataDesc(empresa.getId());
+		assertEquals(1, registros.size());
 		AutorizacaoOficina autorizacaoAtualizada = autorizacaoOficinaRepository.findById(autorizacao.getId())
 				.orElseThrow();
 		assertNotNull(autorizacaoAtualizada.getDataUtilizacao());

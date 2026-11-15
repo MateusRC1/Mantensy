@@ -11,6 +11,8 @@ public interface ItemRegistroRepository extends JpaRepository<ItemRegistro, Long
 
 	List<ItemRegistro> findByRegistroId(Long registroId);
 
+	List<ItemRegistro> findByRegistroIdInOrderByRegistroIdAscIdAsc(List<Long> registroIds);
+
 	List<ItemRegistro> findByRegistroVeiculoIdAndRegistroStatus(
 			Long veiculoId,
 			StatusRegistroVeiculo status);

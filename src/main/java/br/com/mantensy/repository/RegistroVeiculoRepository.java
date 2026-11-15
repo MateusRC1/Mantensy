@@ -1,6 +1,7 @@
 package br.com.mantensy.repository;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -10,6 +11,7 @@ import org.springframework.data.repository.query.Param;
 
 import br.com.mantensy.entity.RegistroVeiculo;
 import br.com.mantensy.enums.StatusRegistroVeiculo;
+import br.com.mantensy.enums.TipoRegistro;
 
 public interface RegistroVeiculoRepository extends JpaRepository<RegistroVeiculo, Long> {
 
@@ -34,6 +36,11 @@ public interface RegistroVeiculoRepository extends JpaRepository<RegistroVeiculo
 	List<RegistroVeiculo> findByEmpresaIdAndStatusOrderByDataDesc(
 			Long empresaId,
 			StatusRegistroVeiculo status);
+
+	List<RegistroVeiculo> findTop6ByVeiculoIdAndStatusAndTipoInOrderByDataDescIdDesc(
+			Long veiculoId,
+			StatusRegistroVeiculo status,
+			Collection<TipoRegistro> tipos);
 
 	@Query("""
 			select r.tipo as tipo,

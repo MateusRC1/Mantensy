@@ -103,6 +103,16 @@ public class AutorizacaoOficinaService {
 
 	@Transactional(readOnly = true)
 	public VeiculoAutorizadoResponse validar(String codigoInformado) {
+		Veiculo veiculo = validarEObterVeiculo(codigoInformado);
+		return new VeiculoAutorizadoResponse(
+				veiculo.getMarca(),
+				veiculo.getModelo(),
+				veiculo.getPlaca(),
+				veiculo.getAno(),
+				veiculo.getTipoCombustivel());
+	}
+
+	Veiculo validarEObterVeiculo(String codigoInformado) {
 		Usuario usuario = usuarioAutenticadoService.getUsuario();
 		if (usuario.getTipoUsuario() != TipoUsuario.EMPRESA) {
 			throw new AcessoNegadoException();
@@ -113,13 +123,7 @@ public class AutorizacaoOficinaService {
 		AutorizacaoOficina autorizacao = localizarAutorizacao(codigo, codigoIdentificador);
 		validarAutorizacao(autorizacao, codigo, LocalDateTime.now());
 
-		Veiculo veiculo = autorizacao.getVeiculo();
-		return new VeiculoAutorizadoResponse(
-				veiculo.getMarca(),
-				veiculo.getModelo(),
-				veiculo.getPlaca(),
-				veiculo.getAno(),
-				veiculo.getTipoCombustivel());
+		return autorizacao.getVeiculo();
 	}
 
 	@Transactional

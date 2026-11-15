@@ -36,6 +36,7 @@ import br.com.mantensy.enums.TipoCombustivel;
 import br.com.mantensy.enums.TipoUsuario;
 import br.com.mantensy.exception.AcessoNegadoException;
 import br.com.mantensy.exception.CodigoAutorizacaoInvalidoException;
+import br.com.mantensy.exception.UsuarioNaoAutenticadoException;
 import br.com.mantensy.repository.AutorizacaoOficinaCandidata;
 import br.com.mantensy.repository.AutorizacaoOficinaRepository;
 import br.com.mantensy.repository.PropriedadeVeiculoRepository;
@@ -234,6 +235,35 @@ class AutorizacaoOficinaServiceTests {
 		assertEquals(TipoCombustivel.FLEX, response.tipoCombustivel());
 		assertNull(autorizacao.getDataUtilizacao());
 		verify(autorizacaoOficinaRepository, never()).save(any());
+	}
+
+	@Test
+	void devePermitirQueDuasEmpresasConsultemOMesmoCodigoSemVinculoOuConsumo() {
+		Veiculo veiculo = criarVeiculo();
+		Usuario proprietario = criarUsuario(1L, TipoUsuario.PROPRIETARIO);
+		Usuario primeiraEmpresa = criarUsuario(2L, TipoUsuario.EMPRESA);
+		Usuario segundaEmpresa = criarUsuario(3L, TipoUsuario.EMPRESA);
+		AutorizacaoOficina autorizacao = criarAutorizacao("K7M4P2XR", veiculo, proprietario);
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(primeiraEmpresa, segundaEmpresa);
+		when(autorizacaoOficinaRepository.findByCodigoIdentificador(autorizacao.getCodigoIdentificador()))
+				.thenReturn(Optional.of(autorizacao));
+		prepararProprietarioAtual(veiculo, proprietario);
+
+		assertEquals(veiculo, service.validarEObterVeiculo("K7M4P2XR"));
+		assertEquals(veiculo, service.validarEObterVeiculo("K7M4P2XR"));
+
+		assertNull(autorizacao.getDataUtilizacao());
+		assertNull(autorizacao.getEmpresaUtilizadora());
+		verify(autorizacaoOficinaRepository, never()).save(any());
+	}
+
+	@Test
+	void deveRejeitarUsuarioInativoAntesDeConsultarAutorizacao() {
+		when(usuarioAutenticadoService.getUsuario()).thenThrow(new UsuarioNaoAutenticadoException());
+
+		assertThrows(UsuarioNaoAutenticadoException.class,
+				() -> service.validarEObterVeiculo("K7M4P2XR"));
+		verify(autorizacaoOficinaRepository, never()).findByCodigoIdentificador(any());
 	}
 
 	@Test

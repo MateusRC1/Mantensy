@@ -15,6 +15,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import br.com.mantensy.entity.Notificacao;
+import br.com.mantensy.entity.Alerta;
 import br.com.mantensy.entity.Usuario;
 import br.com.mantensy.enums.CanalNotificacao;
 import br.com.mantensy.enums.EventoNotificacao;
@@ -71,5 +72,27 @@ class NotificacaoServiceTests {
 		assertEquals(EventoNotificacao.CONFIRMACAO_ALTERACAO_EMAIL, alteracao.getEvento());
 		assertEquals("CONFIRMACAO_ALTERACAO_EMAIL:15:EMAIL:1", alteracao.getChaveIdempotencia());
 		assertEquals("novo@email.com", alteracao.getDestino());
+	}
+
+	@Test
+	void deveRegistrarAlertaComChaveDeterministicaERelacionamento() {
+		Clock clock = Clock.fixed(Instant.parse("2026-11-20T20:00:00Z"), ZoneOffset.UTC);
+		NotificacaoService service = new NotificacaoService(notificacaoRepository, clock);
+		Usuario usuario = new Usuario();
+		usuario.setId(15L);
+		Alerta alerta = new Alerta();
+		alerta.setId(42L);
+		when(notificacaoRepository.save(org.mockito.ArgumentMatchers.any()))
+				.thenAnswer(invocacao -> invocacao.getArgument(0));
+
+		Notificacao notificacao = service.registrarAlerta(
+				usuario,
+				alerta,
+				EventoNotificacao.ALERTA_PROXIMO);
+
+		assertEquals("ALERTA:42:ALERTA_PROXIMO:EMAIL", notificacao.getChaveIdempotencia());
+		assertEquals(alerta, notificacao.getAlerta());
+		assertEquals(usuario, notificacao.getUsuarioDestinatario());
+		assertNull(notificacao.getDestino());
 	}
 }

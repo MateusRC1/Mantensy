@@ -6,6 +6,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.Properties;
+import java.time.LocalDate;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -71,6 +72,95 @@ class ServicoEmailSmtpTests {
 		assertTrue(conteudo.contains("alterar o e-mail da sua conta"));
 		assertTrue(conteudo.contains("/confirmar-email?token=BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"));
 		assertTrue(conteudo.contains("ignore esta mensagem"));
+	}
+
+	@Test
+	void deveMontarEmailDeAlertaProximoSomenteComDadosDeQuilometragem() throws Exception {
+		MimeMessage mensagem = new MimeMessage(Session.getInstance(new Properties()));
+		when(mailSender.createMimeMessage()).thenReturn(mensagem);
+		ServicoEmailSmtp service = new ServicoEmailSmtp(
+				mailSender,
+				"no-reply@mantensy.local",
+				"http://localhost:5173");
+
+		service.enviarAlertaProximo(new DadosEmailAlerta(
+				"usuario@email.com",
+				"Ana",
+				"Toyota",
+				"Corolla",
+				"ABC1D23",
+				"Óleo do motor",
+				br.com.mantensy.enums.MotivoAlerta.QUILOMETRAGEM,
+				60000,
+				59500,
+				LocalDate.of(2026, 12, 20)));
+
+		assertEquals("Mantensy — Manutenção próxima", mensagem.getSubject());
+		String conteudo = extrairConteudo(mensagem.getContent());
+		assertTrue(conteudo.contains("Toyota"));
+		assertTrue(conteudo.contains("Corolla"));
+		assertTrue(conteudo.contains("ABC1D23"));
+		assertTrue(conteudo.contains("Óleo do motor"));
+		assertTrue(conteudo.contains("60000 km"));
+		assertTrue(conteudo.contains("59500 km"));
+		assertTrue(!conteudo.contains("20/12/2026"));
+		assertTrue(!conteudo.toLowerCase().contains("valor"));
+	}
+
+	@Test
+	void deveMontarEmailVencidoComQuilometragemEDataQuandoMotivoAmbos() throws Exception {
+		MimeMessage mensagem = new MimeMessage(Session.getInstance(new Properties()));
+		when(mailSender.createMimeMessage()).thenReturn(mensagem);
+		ServicoEmailSmtp service = new ServicoEmailSmtp(
+				mailSender,
+				"no-reply@mantensy.local",
+				"http://localhost:5173");
+
+		service.enviarAlertaVencido(new DadosEmailAlerta(
+				"usuario@email.com",
+				"Ana",
+				"Toyota",
+				"Corolla",
+				"ABC1D23",
+				"Correia dentada",
+				br.com.mantensy.enums.MotivoAlerta.AMBOS,
+				60000,
+				61000,
+				LocalDate.of(2026, 11, 20)));
+
+		assertEquals("Mantensy — Manutenção vencida", mensagem.getSubject());
+		String conteudo = extrairConteudo(mensagem.getContent());
+		assertTrue(conteudo.contains("atingiu ou ultrapassou"));
+		assertTrue(conteudo.contains("60000 km"));
+		assertTrue(conteudo.contains("61000 km"));
+		assertTrue(conteudo.contains("20/11/2026"));
+	}
+
+	@Test
+	void motivoTempoDeveMostrarDataSemDadosDeQuilometragem() throws Exception {
+		MimeMessage mensagem = new MimeMessage(Session.getInstance(new Properties()));
+		when(mailSender.createMimeMessage()).thenReturn(mensagem);
+		ServicoEmailSmtp service = new ServicoEmailSmtp(
+				mailSender,
+				"no-reply@mantensy.local",
+				"http://localhost:5173");
+
+		service.enviarAlertaProximo(new DadosEmailAlerta(
+				"usuario@email.com",
+				"Ana",
+				"Toyota",
+				"Corolla",
+				"ABC1D23",
+				"Fluido de freio",
+				br.com.mantensy.enums.MotivoAlerta.TEMPO,
+				60000,
+				59500,
+				LocalDate.of(2026, 12, 20)));
+
+		String conteudo = extrairConteudo(mensagem.getContent());
+		assertTrue(conteudo.contains("20/12/2026"));
+		assertTrue(!conteudo.contains("60000 km"));
+		assertTrue(!conteudo.contains("59500 km"));
 	}
 
 	private String extrairConteudo(Object parte) throws Exception {

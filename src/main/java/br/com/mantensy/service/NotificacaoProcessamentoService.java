@@ -10,6 +10,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import br.com.mantensy.entity.Notificacao;
+import br.com.mantensy.entity.Alerta;
+import br.com.mantensy.entity.ItemRegistro;
+import br.com.mantensy.entity.Veiculo;
 import br.com.mantensy.enums.StatusNotificacao;
 import br.com.mantensy.repository.NotificacaoRepository;
 
@@ -55,6 +58,7 @@ public class NotificacaoProcessamentoService {
 				PageRequest.of(0, tamanhoLote));
 
 		notificacoes.forEach(notificacao -> {
+			inicializarDadosDoAlerta(notificacao);
 			notificacao.setStatus(StatusNotificacao.PROCESSANDO);
 			notificacao.setDataProcessamento(agora);
 			notificacao.setDataUltimaTentativa(agora);
@@ -64,6 +68,23 @@ public class NotificacaoProcessamentoService {
 		});
 
 		return notificacoes;
+	}
+
+	private void inicializarDadosDoAlerta(Notificacao notificacao) {
+		Alerta alerta = notificacao.getAlerta();
+		if (alerta == null) {
+			return;
+		}
+		ItemRegistro item = alerta.getItemOrigem();
+		Veiculo veiculo = item.getRegistro().getVeiculo();
+		alerta.getMotivo();
+		item.getNomeItem();
+		item.getQuilometragemLimite();
+		item.getDataLimite();
+		veiculo.getMarca();
+		veiculo.getModelo();
+		veiculo.getPlaca();
+		veiculo.getQuilometragemAtual();
 	}
 
 	@Transactional

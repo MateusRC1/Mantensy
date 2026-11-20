@@ -9,10 +9,13 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 
 @Entity
-@Table(name = "item_registro")
+@Table(name = "item_registro", indexes = {
+		@Index(name = "idx_item_registro_data_limite", columnList = "data_limite")
+})
 public class ItemRegistro {
 
 	@Id

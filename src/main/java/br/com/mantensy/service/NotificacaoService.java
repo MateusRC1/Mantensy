@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import br.com.mantensy.entity.Alerta;
 import br.com.mantensy.entity.Notificacao;
 import br.com.mantensy.entity.Usuario;
 import br.com.mantensy.enums.CanalNotificacao;
@@ -52,6 +53,30 @@ public class NotificacaoService {
 				emailDestino);
 	}
 
+	@Transactional(propagation = Propagation.MANDATORY)
+	public Notificacao registrarAlerta(
+			Usuario usuario,
+			Alerta alerta,
+			EventoNotificacao evento) {
+		if (evento != EventoNotificacao.ALERTA_PROXIMO
+				&& evento != EventoNotificacao.ALERTA_VENCIDO) {
+			throw new IllegalArgumentException("Evento informado não pertence a um alerta.");
+		}
+		if (alerta.getId() == null) {
+			throw new IllegalStateException("O alerta deve estar persistido antes da notificação.");
+		}
+
+		Notificacao notificacao = criarNotificacao(
+				usuario,
+				evento,
+				CanalNotificacao.EMAIL,
+				null);
+		notificacao.setAlerta(alerta);
+		notificacao.setChaveIdempotencia(
+				"ALERTA:" + alerta.getId() + ":" + evento.name() + ":EMAIL");
+		return notificacaoRepository.save(notificacao);
+	}
+
 	private Notificacao registrar(
 			Usuario usuario,
 			EventoNotificacao evento,
@@ -61,6 +86,16 @@ public class NotificacaoService {
 				usuario.getId(),
 				evento,
 				canal) + 1;
+		Notificacao notificacao = criarNotificacao(usuario, evento, canal, destino);
+		notificacao.setChaveIdempotencia(criarChave(evento, usuario.getId(), canal, versao));
+		return notificacaoRepository.save(notificacao);
+	}
+
+	private Notificacao criarNotificacao(
+			Usuario usuario,
+			EventoNotificacao evento,
+			CanalNotificacao canal,
+			String destino) {
 		Notificacao notificacao = new Notificacao();
 		notificacao.setUsuarioDestinatario(usuario);
 		notificacao.setEvento(evento);
@@ -69,8 +104,7 @@ public class NotificacaoService {
 		notificacao.setDataCriacao(LocalDateTime.now(clock));
 		notificacao.setTentativas(0);
 		notificacao.setDestino(destino);
-		notificacao.setChaveIdempotencia(criarChave(evento, usuario.getId(), canal, versao));
-		return notificacaoRepository.save(notificacao);
+		return notificacao;
 	}
 
 	private String criarChave(

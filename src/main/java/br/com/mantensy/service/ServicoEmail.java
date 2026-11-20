@@ -13,4 +13,8 @@ public interface ServicoEmail {
 			String nomeDestinatario,
 			String token,
 			long validadeHoras);
+
+	void enviarAlertaProximo(DadosEmailAlerta dados);
+
+	void enviarAlertaVencido(DadosEmailAlerta dados);
 }

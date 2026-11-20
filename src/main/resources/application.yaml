@@ -53,3 +53,6 @@ mantensy:
   alertas:
     antecedencia-km: 1000
     antecedencia-dias: 30
+    scheduler:
+      cron: ${MANTENSY_ALERTAS_CRON:0 0 3 * * *}
+      lote: ${MANTENSY_ALERTAS_BATCH_SIZE:100}

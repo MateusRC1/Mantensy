@@ -3,7 +3,11 @@ package br.com.mantensy.service;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
+import br.com.mantensy.entity.Alerta;
+import br.com.mantensy.entity.ItemRegistro;
 import br.com.mantensy.entity.Notificacao;
+import br.com.mantensy.entity.Usuario;
+import br.com.mantensy.entity.Veiculo;
 import br.com.mantensy.enums.CanalNotificacao;
 import br.com.mantensy.enums.EventoNotificacao;
 import br.com.mantensy.exception.FalhaPermanenteNotificacaoException;
@@ -56,6 +60,47 @@ public class ProcessadorEmail implements ProcessadorNotificacao {
 			return;
 		}
 
+		if (notificacao.getEvento() == EventoNotificacao.ALERTA_PROXIMO
+				|| notificacao.getEvento() == EventoNotificacao.ALERTA_VENCIDO) {
+			processarAlerta(notificacao);
+			return;
+		}
+
 		throw new FalhaPermanenteNotificacaoException("Evento de e-mail ainda não suportado.");
+	}
+
+	private void processarAlerta(Notificacao notificacao) {
+		Usuario usuario = notificacao.getUsuarioDestinatario();
+		if (!Boolean.TRUE.equals(usuario.getAtivo())) {
+			throw new FalhaPermanenteNotificacaoException("Destinatário inativo.");
+		}
+		if (!usuario.isEmailEfetivamenteVerificado()) {
+			throw new FalhaPermanenteNotificacaoException("E-mail do destinatário não confirmado.");
+		}
+		Alerta alerta = notificacao.getAlerta();
+		if (alerta == null) {
+			throw new FalhaPermanenteNotificacaoException("Notificação de alerta sem alerta associado.");
+		}
+
+		ItemRegistro item = alerta.getItemOrigem();
+		Veiculo veiculo = item.getRegistro().getVeiculo();
+		DadosEmailAlerta dados = new DadosEmailAlerta(
+				usuario.getEmail(),
+				usuario.getNome(),
+				veiculo.getMarca(),
+				veiculo.getModelo(),
+				veiculo.getPlaca(),
+				item.getNomeItem(),
+				alerta.getMotivo(),
+				item.getQuilometragemLimite(),
+				veiculo.getQuilometragemAtual(),
+				item.getDataLimite());
+
+		if (notificacao.getEvento() == EventoNotificacao.ALERTA_PROXIMO) {
+			servicoEmail.enviarAlertaProximo(dados);
+		}
+		else {
+			servicoEmail.enviarAlertaVencido(dados);
+		}
 	}
 }

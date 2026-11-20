@@ -27,7 +27,8 @@ import jakarta.persistence.UniqueConstraint;
 				@Index(
 						name = "idx_notificacao_processamento",
 						columnList = "status,data_proxima_tentativa,data_criacao"),
-				@Index(name = "idx_notificacao_usuario", columnList = "usuario_destinatario_id")
+				@Index(name = "idx_notificacao_usuario", columnList = "usuario_destinatario_id"),
+				@Index(name = "idx_notificacao_alerta", columnList = "alerta_id")
 		})
 public class Notificacao {
 
@@ -38,6 +39,10 @@ public class Notificacao {
 	@ManyToOne(optional = false)
 	@JoinColumn(name = "usuario_destinatario_id", nullable = false)
 	private Usuario usuarioDestinatario;
+
+	@ManyToOne
+	@JoinColumn(name = "alerta_id")
+	private Alerta alerta;
 
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false, length = 60)
@@ -95,6 +100,14 @@ public class Notificacao {
 
 	public void setUsuarioDestinatario(Usuario usuarioDestinatario) {
 		this.usuarioDestinatario = usuarioDestinatario;
+	}
+
+	public Alerta getAlerta() {
+		return alerta;
+	}
+
+	public void setAlerta(Alerta alerta) {
+		this.alerta = alerta;
 	}
 
 	public EventoNotificacao getEvento() {

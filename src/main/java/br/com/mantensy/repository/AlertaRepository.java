@@ -12,6 +12,10 @@ public interface AlertaRepository extends JpaRepository<Alerta, Long> {
 
 	Optional<Alerta> findByItemOrigemIdAndStatus(Long itemOrigemId, StatusAlerta status);
 
+	Optional<Alerta> findByItemOrigemId(Long itemOrigemId);
+
+	List<Alerta> findByItemOrigemIdIn(List<Long> itemOrigemIds);
+
 	boolean existsByItemOrigemIdAndStatus(Long itemOrigemId, StatusAlerta status);
 
 	List<Alerta> findByItemOrigemRegistroVeiculoIdAndStatusOrderByDataGeracaoDesc(

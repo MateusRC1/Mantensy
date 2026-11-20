@@ -35,11 +35,17 @@ class CadastroPublicoServiceTests {
 	@Mock
 	private EmpresaService empresaService;
 
+	@Mock
+	private NotificacaoService notificacaoService;
+
 	private CadastroPublicoService cadastroPublicoService;
 
 	@BeforeEach
 	void configurar() {
-		cadastroPublicoService = new CadastroPublicoService(usuarioService, empresaService);
+		cadastroPublicoService = new CadastroPublicoService(
+				usuarioService,
+				empresaService,
+				notificacaoService);
 	}
 
 	@Test
@@ -51,7 +57,8 @@ class CadastroPublicoServiceTests {
 				request.getNome(),
 				"usuario@email.com",
 				request.getSenha(),
-				TipoUsuario.PROPRIETARIO)).thenReturn(usuario);
+				TipoUsuario.PROPRIETARIO,
+				false)).thenReturn(usuario);
 		when(usuarioService.converterParaResponse(usuario)).thenReturn(criarUsuarioResponse(usuario));
 
 		var response = cadastroPublicoService.cadastrar(request);
@@ -59,6 +66,7 @@ class CadastroPublicoServiceTests {
 		assertEquals(TipoUsuario.PROPRIETARIO, response.getUsuario().getTipoUsuario());
 		assertNull(response.getEmpresa());
 		verifyNoInteractions(empresaService);
+		verify(notificacaoService).registrarConfirmacaoCadastro(usuario);
 	}
 
 	@Test
@@ -73,7 +81,8 @@ class CadastroPublicoServiceTests {
 				org.mockito.ArgumentMatchers.any(),
 				org.mockito.ArgumentMatchers.any(),
 				org.mockito.ArgumentMatchers.any(),
-				org.mockito.ArgumentMatchers.any());
+				org.mockito.ArgumentMatchers.any(),
+				org.mockito.ArgumentMatchers.anyBoolean());
 		verifyNoInteractions(empresaService);
 	}
 
@@ -97,7 +106,8 @@ class CadastroPublicoServiceTests {
 				request.getNome(),
 				"usuario@email.com",
 				request.getSenha(),
-				TipoUsuario.EMPRESA)).thenReturn(usuario);
+				TipoUsuario.EMPRESA,
+				false)).thenReturn(usuario);
 		when(empresaService.criar(
 				usuario,
 				request.getRazaoSocial(),
@@ -112,6 +122,7 @@ class CadastroPublicoServiceTests {
 		assertEquals(TipoUsuario.EMPRESA, response.getUsuario().getTipoUsuario());
 		assertEquals("11222333000181", response.getEmpresa().getCnpj());
 		assertEquals(usuario.getId(), response.getEmpresa().getUsuarioId());
+		verify(notificacaoService).registrarConfirmacaoCadastro(usuario);
 	}
 
 	@Test
@@ -127,7 +138,8 @@ class CadastroPublicoServiceTests {
 				org.mockito.ArgumentMatchers.any(),
 				org.mockito.ArgumentMatchers.any(),
 				org.mockito.ArgumentMatchers.any(),
-				org.mockito.ArgumentMatchers.any());
+				org.mockito.ArgumentMatchers.any(),
+				org.mockito.ArgumentMatchers.anyBoolean());
 	}
 
 	@Test
@@ -143,7 +155,8 @@ class CadastroPublicoServiceTests {
 				org.mockito.ArgumentMatchers.any(),
 				org.mockito.ArgumentMatchers.any(),
 				org.mockito.ArgumentMatchers.any(),
-				org.mockito.ArgumentMatchers.any());
+				org.mockito.ArgumentMatchers.any(),
+				org.mockito.ArgumentMatchers.anyBoolean());
 	}
 
 	@Test

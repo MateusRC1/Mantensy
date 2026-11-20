@@ -44,7 +44,8 @@ public class UsuarioService {
 				request.getNome(),
 				emailNormalizado,
 				request.getSenha(),
-				request.getTipoUsuario());
+				request.getTipoUsuario(),
+				true);
 		return converterParaResponse(usuarioSalvo);
 	}
 
@@ -56,13 +57,19 @@ public class UsuarioService {
 		return emailNormalizado;
 	}
 
-	Usuario criar(String nome, String emailNormalizado, String senha, TipoUsuario tipoUsuario) {
+	Usuario criar(
+			String nome,
+			String emailNormalizado,
+			String senha,
+			TipoUsuario tipoUsuario,
+			boolean emailVerificado) {
 		Usuario usuario = new Usuario();
 		usuario.setNome(nome);
 		usuario.setEmail(emailNormalizado);
 		usuario.setSenhaHash(passwordEncoder.encode(senha));
 		usuario.setTipoUsuario(tipoUsuario);
 		usuario.setAtivo(true);
+		usuario.setEmailVerificado(emailVerificado);
 
 		return usuarioRepository.save(usuario);
 	}

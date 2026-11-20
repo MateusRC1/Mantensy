@@ -49,6 +49,7 @@ import br.com.mantensy.enums.TipoCombustivel;
 import br.com.mantensy.enums.TipoRegistro;
 import br.com.mantensy.enums.TipoUsuario;
 import br.com.mantensy.exception.AlertaResolucaoDuplicadoException;
+import br.com.mantensy.exception.EmailNaoVerificadoException;
 import br.com.mantensy.exception.ItemResolucaoDuplicadoException;
 import br.com.mantensy.exception.RegistroDesatualizadoException;
 import br.com.mantensy.exception.SenhaAtualInvalidaException;
@@ -65,6 +66,7 @@ import br.com.mantensy.service.IndicadorProprietarioService;
 import br.com.mantensy.service.RegistroQuilometragemService;
 import br.com.mantensy.service.RegistroVeiculoService;
 import br.com.mantensy.service.TransferenciaVeiculoService;
+import br.com.mantensy.service.TokenConfirmacaoEmailService;
 import br.com.mantensy.service.UsuarioService;
 import br.com.mantensy.service.VeiculoService;
 
@@ -93,6 +95,9 @@ class ConfiguracaoSegurancaTests {
 
 	@MockitoBean
 	private AuthService authService;
+
+	@MockitoBean
+	private TokenConfirmacaoEmailService tokenConfirmacaoEmailService;
 
 	@MockitoBean
 	private CadastroPublicoService cadastroPublicoService;
@@ -239,6 +244,27 @@ class ConfiguracaoSegurancaTests {
 						"""))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.tipoToken").value("Bearer"));
+	}
+
+	@Test
+	void devePermitirConfirmacaoDeEmailSemTokenJwt() throws Exception {
+		mockMvc.perform(post("/api/auth/confirmar-email")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"token\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}"))
+				.andExpect(status().isNoContent());
+	}
+
+	@Test
+	void deveRetornarCodigoEstavelQuandoEmailNaoEstaVerificado() throws Exception {
+		when(authService.autenticar(org.mockito.ArgumentMatchers.any()))
+				.thenThrow(new EmailNaoVerificadoException());
+
+		mockMvc.perform(post("/api/auth/login")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"email\":\"usuario@email.com\",\"senha\":\"senha-segura\"}"))
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.codigo").value("EMAIL_NAO_VERIFICADO"))
+				.andExpect(jsonPath("$.mensagem").value("Seu e-mail ainda não foi confirmado."));
 	}
 
 	@Test

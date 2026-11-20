@@ -9,6 +9,7 @@ const ProprietarioLayout = lazy(() => import('../layouts/ProprietarioLayout'))
 const EmpresaHomePage = lazy(() => import('../pages/EmpresaHomePage'))
 const AlertasProprietarioPage = lazy(() => import('../pages/AlertasProprietarioPage'))
 const CadastroPage = lazy(() => import('../pages/CadastroPage'))
+const ConfirmarEmailPage = lazy(() => import('../pages/ConfirmarEmailPage'))
 const HistoricoManutencoesPage = lazy(() => import('../pages/HistoricoManutencoesPage'))
 const HistoricoQuilometragemPage = lazy(() => import('../pages/HistoricoQuilometragemPage'))
 const IndicadoresProprietarioPage = lazy(() => import('../pages/IndicadoresProprietarioPage'))
@@ -52,6 +53,7 @@ export default function AppRoutes() {
       <Routes>
         <Route path="/login" element={<RotaLogin />} />
         <Route path="/cadastro" element={<CadastroPage />} />
+        <Route path="/confirmar-email" element={<ConfirmarEmailPage />} />
 
         <Route element={<RotaProtegida tipoPermitido="PROPRIETARIO" />}>
           <Route path="/proprietario" element={<ProprietarioLayout />}>

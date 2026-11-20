@@ -34,6 +34,9 @@ public class Usuario {
 	@Column(nullable = false)
 	private Boolean ativo;
 
+	@Column(name = "email_verificado")
+	private Boolean emailVerificado;
+
 	public Usuario() {
 	}
 
@@ -83,5 +86,17 @@ public class Usuario {
 
 	public void setAtivo(Boolean ativo) {
 		this.ativo = ativo;
+	}
+
+	public Boolean getEmailVerificado() {
+		return emailVerificado;
+	}
+
+	public void setEmailVerificado(Boolean emailVerificado) {
+		this.emailVerificado = emailVerificado;
+	}
+
+	public boolean isEmailEfetivamenteVerificado() {
+		return !Boolean.FALSE.equals(emailVerificado);
 	}
 }

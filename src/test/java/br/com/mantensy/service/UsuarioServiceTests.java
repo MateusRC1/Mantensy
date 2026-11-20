@@ -73,6 +73,7 @@ class UsuarioServiceTests {
 		assertEquals("hash", usuarioCaptor.getValue().getSenhaHash());
 		assertEquals(TipoUsuario.PROPRIETARIO, usuarioCaptor.getValue().getTipoUsuario());
 		assertEquals(true, usuarioCaptor.getValue().getAtivo());
+		assertEquals(true, usuarioCaptor.getValue().getEmailVerificado());
 	}
 
 	@Test

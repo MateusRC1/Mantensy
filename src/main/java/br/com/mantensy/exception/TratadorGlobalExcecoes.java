@@ -63,6 +63,33 @@ public class TratadorGlobalExcecoes {
 		return ResponseEntity.status(status).body(resposta);
 	}
 
+	@ExceptionHandler(EmailNaoVerificadoException.class)
+	public ResponseEntity<RespostaErro> tratarEmailNaoVerificado(EmailNaoVerificadoException exception) {
+		HttpStatus status = HttpStatus.FORBIDDEN;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"E-mail não verificado",
+				exception.getMessage(),
+				Map.of(),
+				"EMAIL_NAO_VERIFICADO");
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
+	@ExceptionHandler(TokenConfirmacaoEmailInvalidoException.class)
+	public ResponseEntity<RespostaErro> tratarTokenConfirmacaoEmailInvalido(
+			TokenConfirmacaoEmailInvalidoException exception) {
+		HttpStatus status = HttpStatus.BAD_REQUEST;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Token inválido",
+				exception.getMessage(),
+				Map.of(),
+				"TOKEN_CONFIRMACAO_EMAIL_INVALIDO");
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
 	@ExceptionHandler(EmailJaCadastradoException.class)
 	public ResponseEntity<RespostaErro> tratarEmailJaCadastrado(EmailJaCadastradoException exception) {
 		HttpStatus status = HttpStatus.CONFLICT;

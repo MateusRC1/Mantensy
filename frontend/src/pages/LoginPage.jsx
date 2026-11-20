@@ -38,6 +38,11 @@ export default function LoginPage() {
     } catch (falha) {
       if (!falha.response) {
         setErro('Não foi possível conectar ao servidor.')
+      } else if (
+        falha.response.status === 403
+        && falha.response.data?.codigo === 'EMAIL_NAO_VERIFICADO'
+      ) {
+        setErro('Seu e-mail ainda não foi confirmado.')
       } else if (falha.response.status === 401) {
         setErro('E-mail ou senha inválidos.')
       } else {

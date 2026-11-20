@@ -68,6 +68,19 @@ class UsuarioAutenticadoServiceTests {
 		assertThrows(UsuarioNaoAutenticadoException.class, service::getUsuario);
 	}
 
+	@Test
+	void deveRejeitarUsuarioComEmailExplicitamenteNaoVerificadoMesmoComJwtValido() {
+		Usuario usuario = new Usuario();
+		usuario.setId(15L);
+		usuario.setAtivo(true);
+		usuario.setEmailVerificado(false);
+		when(usuarioRepository.findById(15L)).thenReturn(Optional.of(usuario));
+		SecurityContextHolder.getContext().setAuthentication(criarAutenticacao("15"));
+		UsuarioAutenticadoService service = new UsuarioAutenticadoService(usuarioRepository);
+
+		assertThrows(UsuarioNaoAutenticadoException.class, service::getUsuario);
+	}
+
 	private JwtAuthenticationToken criarAutenticacao(String subject) {
 		Instant agora = Instant.now();
 		Jwt jwt = Jwt.withTokenValue("token")

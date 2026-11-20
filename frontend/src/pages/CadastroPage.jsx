@@ -234,7 +234,7 @@ export default function CadastroPage() {
       navigate('/login', {
         replace: true,
         state: {
-          mensagemCadastro: 'Cadastro realizado com sucesso! Agora você já pode acessar sua conta.',
+          mensagemCadastro: 'Cadastro realizado com sucesso. Enviamos um link de confirmação para o seu e-mail.',
         },
       })
     } catch (falha) {

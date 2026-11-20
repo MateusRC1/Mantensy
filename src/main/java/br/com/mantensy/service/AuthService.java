@@ -9,6 +9,7 @@ import br.com.mantensy.dto.LoginResponse;
 import br.com.mantensy.dto.UsuarioAutenticadoResponse;
 import br.com.mantensy.entity.Usuario;
 import br.com.mantensy.exception.CredenciaisInvalidasException;
+import br.com.mantensy.exception.EmailNaoVerificadoException;
 import br.com.mantensy.repository.UsuarioRepository;
 
 @Service
@@ -41,6 +42,9 @@ public class AuthService {
 		if (!Boolean.TRUE.equals(usuario.getAtivo())
 				|| !passwordEncoder.matches(request.getSenha(), usuario.getSenhaHash())) {
 			throw new CredenciaisInvalidasException();
+		}
+		if (!usuario.isEmailEfetivamenteVerificado()) {
+			throw new EmailNaoVerificadoException();
 		}
 
 		String token = jwtService.gerarToken(usuario);

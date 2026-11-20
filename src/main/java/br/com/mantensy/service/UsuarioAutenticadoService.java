@@ -44,6 +44,9 @@ public class UsuarioAutenticadoService {
 		if (!Boolean.TRUE.equals(usuario.getAtivo())) {
 			throw new UsuarioNaoAutenticadoException();
 		}
+		if (!usuario.isEmailEfetivamenteVerificado()) {
+			throw new UsuarioNaoAutenticadoException();
+		}
 		return usuario;
 	}
 }

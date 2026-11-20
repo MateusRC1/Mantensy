@@ -12,8 +12,36 @@ spring:
     properties:
       hibernate:
         format_sql: true
+  mail:
+    host: ${MANTENSY_MAIL_HOST:localhost}
+    port: ${MANTENSY_MAIL_PORT:1025}
+    username: ${MANTENSY_MAIL_USERNAME:}
+    password: ${MANTENSY_MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: ${MANTENSY_MAIL_AUTH_ENABLED:false}
+          starttls:
+            enable: ${MANTENSY_MAIL_STARTTLS_ENABLED:false}
+          connectiontimeout: ${MANTENSY_MAIL_CONNECTION_TIMEOUT_MS:5000}
+          timeout: ${MANTENSY_MAIL_TIMEOUT_MS:5000}
+          writetimeout: ${MANTENSY_MAIL_WRITE_TIMEOUT_MS:5000}
 
 mantensy:
+  frontend-url: ${MANTENSY_FRONTEND_URL:http://localhost:5173}
+  mail:
+    enabled: ${MANTENSY_MAIL_ENABLED:true}
+    from: ${MANTENSY_MAIL_FROM:no-reply@mantensy.local}
+  confirmacao-email:
+    expiracao-horas: ${MANTENSY_EMAIL_CONFIRMATION_EXPIRATION_HOURS:24}
+  notificacoes:
+    worker:
+      habilitado: ${MANTENSY_NOTIFICATIONS_WORKER_ENABLED:true}
+      intervalo-ms: ${MANTENSY_NOTIFICATIONS_WORKER_INTERVAL_MS:5000}
+      lote: ${MANTENSY_NOTIFICATIONS_WORKER_BATCH_SIZE:10}
+      max-tentativas: ${MANTENSY_NOTIFICATIONS_MAX_ATTEMPTS:5}
+      timeout-processamento-ms: ${MANTENSY_NOTIFICATIONS_PROCESSING_TIMEOUT_MS:300000}
+      retry-atrasos-segundos: ${MANTENSY_NOTIFICATIONS_RETRY_DELAYS_SECONDS:60,300,900,3600}
   cors:
     allowed-origins: ${MANTENSY_CORS_ALLOWED_ORIGINS:http://localhost:5173}
   jwt:

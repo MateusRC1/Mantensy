@@ -21,6 +21,7 @@ import br.com.mantensy.dto.LoginResponse;
 import br.com.mantensy.entity.Usuario;
 import br.com.mantensy.enums.TipoUsuario;
 import br.com.mantensy.exception.CredenciaisInvalidasException;
+import br.com.mantensy.exception.EmailNaoVerificadoException;
 import br.com.mantensy.repository.UsuarioRepository;
 
 @ExtendWith(MockitoExtension.class)
@@ -67,6 +68,46 @@ class AuthServiceTests {
 		assertEquals(usuario.getNome(), response.getUsuario().getNome());
 		assertEquals(usuario.getEmail(), response.getUsuario().getEmail());
 		assertEquals(usuario.getTipoUsuario(), response.getUsuario().getTipoUsuario());
+	}
+
+	@Test
+	void deveAutenticarUsuarioLegadoComEmailVerificadoNulo() {
+		LoginRequest request = criarRequest();
+		Usuario usuario = criarUsuario(true);
+		when(usuarioRepository.findByEmail(request.getEmail())).thenReturn(Optional.of(usuario));
+		when(passwordEncoder.matches(request.getSenha(), usuario.getSenhaHash())).thenReturn(true);
+		when(jwtService.gerarToken(usuario)).thenReturn("token-assinado");
+
+		authService.autenticar(request);
+
+		verify(jwtService).gerarToken(usuario);
+	}
+
+	@Test
+	void deveImpedirLoginComEmailAindaNaoVerificado() {
+		LoginRequest request = criarRequest();
+		Usuario usuario = criarUsuario(true);
+		usuario.setEmailVerificado(false);
+		when(usuarioRepository.findByEmail(request.getEmail())).thenReturn(Optional.of(usuario));
+		when(passwordEncoder.matches(request.getSenha(), usuario.getSenhaHash())).thenReturn(true);
+
+		assertThrows(EmailNaoVerificadoException.class, () -> authService.autenticar(request));
+
+		verify(jwtService, never()).gerarToken(usuario);
+	}
+
+	@Test
+	void deveAutenticarUsuarioComEmailConfirmado() {
+		LoginRequest request = criarRequest();
+		Usuario usuario = criarUsuario(true);
+		usuario.setEmailVerificado(true);
+		when(usuarioRepository.findByEmail(request.getEmail())).thenReturn(Optional.of(usuario));
+		when(passwordEncoder.matches(request.getSenha(), usuario.getSenhaHash())).thenReturn(true);
+		when(jwtService.gerarToken(usuario)).thenReturn("token-assinado");
+
+		authService.autenticar(request);
+
+		verify(jwtService).gerarToken(usuario);
 	}
 
 	@Test

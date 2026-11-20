@@ -20,10 +20,15 @@ public class CadastroPublicoService {
 
 	private final UsuarioService usuarioService;
 	private final EmpresaService empresaService;
+	private final NotificacaoService notificacaoService;
 
-	public CadastroPublicoService(UsuarioService usuarioService, EmpresaService empresaService) {
+	public CadastroPublicoService(
+			UsuarioService usuarioService,
+			EmpresaService empresaService,
+			NotificacaoService notificacaoService) {
 		this.usuarioService = usuarioService;
 		this.empresaService = empresaService;
+		this.notificacaoService = notificacaoService;
 	}
 
 	@Transactional
@@ -44,7 +49,8 @@ public class CadastroPublicoService {
 				request.getNome(),
 				emailNormalizado,
 				request.getSenha(),
-				request.getTipoUsuario());
+				request.getTipoUsuario(),
+				false);
 
 		EmpresaResponse empresaResponse = null;
 		if (request.getTipoUsuario() == TipoUsuario.EMPRESA) {
@@ -56,6 +62,8 @@ public class CadastroPublicoService {
 					request.getTelefone());
 			empresaResponse = empresaService.converterParaResponse(empresa);
 		}
+
+		notificacaoService.registrarConfirmacaoCadastro(usuario);
 
 		return new CadastroPublicoResponse(
 				usuarioService.converterParaResponse(usuario),

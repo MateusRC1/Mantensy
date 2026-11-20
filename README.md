@@ -14,6 +14,7 @@ MANTENSY_MAIL_AUTH_ENABLED=false
 MANTENSY_MAIL_STARTTLS_ENABLED=false
 MANTENSY_MAIL_FROM=no-reply@mantensy.local
 MANTENSY_FRONTEND_URL=http://localhost:5173
+MANTENSY_EMAIL_CONFIRMATION_RESEND_SECONDS=60
 ```
 
 Os testes automatizados desabilitam o worker agendado e utilizam processadores simulados; eles não dependem de SMTP externo nem de acesso à internet.

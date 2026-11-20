@@ -95,7 +95,7 @@ function nomeTipoUsuario(tipoUsuario) {
 export default function MeuPerfilPage() {
   const { usuario, atualizarUsuario } = useAuth()
   const [nome, setNome] = useState(usuario?.nome || '')
-  const [email, setEmail] = useState(usuario?.email || '')
+  const [email, setEmail] = useState(usuario?.emailPendente || '')
   const [senhaEmail, setSenhaEmail] = useState('')
   const [senhas, setSenhas] = useState(SENHAS_INICIAIS)
   const [errosNome, setErrosNome] = useState({})
@@ -117,8 +117,8 @@ export default function MeuPerfilPage() {
   }, [usuario?.nome])
 
   useEffect(() => {
-    setEmail(usuario?.email || '')
-  }, [usuario?.email])
+    setEmail(usuario?.emailPendente || '')
+  }, [usuario?.emailPendente])
 
   async function salvarNome(evento) {
     evento.preventDefault()
@@ -175,14 +175,14 @@ export default function MeuPerfilPage() {
     setSalvandoEmail(true)
 
     try {
-      const usuarioAtualizado = await atualizarEmail({
+      const resposta = await atualizarEmail({
         novoEmail: emailNormalizado,
         senhaAtual: senhaEmail,
       })
-      atualizarUsuario(usuarioAtualizado)
-      setEmail(usuarioAtualizado.email)
+      atualizarUsuario(resposta.usuario)
+      setEmail(resposta.usuario.emailPendente || '')
       setSenhaEmail('')
-      setMensagemSucesso('E-mail atualizado com sucesso.')
+      setMensagemSucesso(resposta.mensagem)
     } catch (falha) {
       const campos = falha.response?.data?.campos
       if (campos) {
@@ -322,6 +322,11 @@ export default function MeuPerfilPage() {
                   </Typography>
                 </Box>
                 {erroEnvioEmail && <Alert severity="error">{erroEnvioEmail}</Alert>}
+                {usuario?.emailPendente && (
+                  <Alert severity="info">
+                    Novo e-mail aguardando confirmação: {usuario.emailPendente}
+                  </Alert>
+                )}
                 <Box
                   sx={{
                     display: 'grid',
@@ -330,7 +335,14 @@ export default function MeuPerfilPage() {
                   }}
                 >
                   <TextField
-                    label="E-mail"
+                    label="E-mail atual"
+                    type="email"
+                    value={usuario?.email || ''}
+                    fullWidth
+                    disabled
+                  />
+                  <TextField
+                    label="Novo e-mail"
                     type="email"
                     value={email}
                     onChange={(evento) => {
@@ -340,7 +352,7 @@ export default function MeuPerfilPage() {
                     }}
                     error={Boolean(errosEmail.email)}
                     helperText={errosEmail.email}
-                    autoComplete="email"
+                    autoComplete="new-email"
                     required
                     fullWidth
                     disabled={salvandoEmail}
@@ -368,7 +380,7 @@ export default function MeuPerfilPage() {
                   {salvandoEmail ? (
                     <CircularProgress size={22} color="inherit" aria-label="Salvando e-mail" />
                   ) : (
-                    'Salvar e-mail'
+                    'Enviar confirmação'
                   )}
                 </Button>
               </Stack>

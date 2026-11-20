@@ -12,6 +12,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import br.com.mantensy.entity.Notificacao;
+import br.com.mantensy.enums.CanalNotificacao;
+import br.com.mantensy.enums.EventoNotificacao;
 import br.com.mantensy.enums.StatusNotificacao;
 import jakarta.persistence.LockModeType;
 
@@ -20,6 +22,16 @@ public interface NotificacaoRepository extends JpaRepository<Notificacao, Long> 
 	boolean existsByChaveIdempotencia(String chaveIdempotencia);
 
 	List<Notificacao> findByUsuarioDestinatarioId(Long usuarioId);
+
+	Optional<Notificacao> findFirstByUsuarioDestinatarioIdAndEventoAndCanalOrderByDataCriacaoDescIdDesc(
+			Long usuarioId,
+			EventoNotificacao evento,
+			CanalNotificacao canal);
+
+	long countByUsuarioDestinatarioIdAndEventoAndCanal(
+			Long usuarioId,
+			EventoNotificacao evento,
+			CanalNotificacao canal);
 
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("""

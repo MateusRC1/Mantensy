@@ -17,8 +17,6 @@ import br.com.mantensy.repository.NotificacaoRepository;
 @Service
 public class NotificacaoService {
 
-	private static final int VERSAO_CONFIRMACAO_INICIAL = 1;
-
 	private final NotificacaoRepository notificacaoRepository;
 	private final Clock clock;
 
@@ -29,21 +27,60 @@ public class NotificacaoService {
 
 	@Transactional(propagation = Propagation.MANDATORY)
 	public Notificacao registrarConfirmacaoCadastro(Usuario usuario) {
+		return registrar(
+				usuario,
+				EventoNotificacao.CONFIRMACAO_CADASTRO,
+				CanalNotificacao.EMAIL,
+				usuario.getEmail());
+	}
+
+	@Transactional(propagation = Propagation.MANDATORY)
+	public Notificacao registrarReenvioConfirmacaoCadastro(Usuario usuario) {
+		return registrar(
+				usuario,
+				EventoNotificacao.CONFIRMACAO_CADASTRO,
+				CanalNotificacao.EMAIL,
+				usuario.getEmail());
+	}
+
+	@Transactional(propagation = Propagation.MANDATORY)
+	public Notificacao registrarConfirmacaoAlteracaoEmail(Usuario usuario, String emailDestino) {
+		return registrar(
+				usuario,
+				EventoNotificacao.CONFIRMACAO_ALTERACAO_EMAIL,
+				CanalNotificacao.EMAIL,
+				emailDestino);
+	}
+
+	private Notificacao registrar(
+			Usuario usuario,
+			EventoNotificacao evento,
+			CanalNotificacao canal,
+			String destino) {
+		long versao = notificacaoRepository.countByUsuarioDestinatarioIdAndEventoAndCanal(
+				usuario.getId(),
+				evento,
+				canal) + 1;
 		Notificacao notificacao = new Notificacao();
 		notificacao.setUsuarioDestinatario(usuario);
-		notificacao.setEvento(EventoNotificacao.CONFIRMACAO_CADASTRO);
-		notificacao.setCanal(CanalNotificacao.EMAIL);
+		notificacao.setEvento(evento);
+		notificacao.setCanal(canal);
 		notificacao.setStatus(StatusNotificacao.PENDENTE);
 		notificacao.setDataCriacao(LocalDateTime.now(clock));
 		notificacao.setTentativas(0);
-		notificacao.setChaveIdempotencia(criarChaveConfirmacaoCadastro(usuario.getId()));
+		notificacao.setDestino(destino);
+		notificacao.setChaveIdempotencia(criarChave(evento, usuario.getId(), canal, versao));
 		return notificacaoRepository.save(notificacao);
 	}
 
-	private String criarChaveConfirmacaoCadastro(Long usuarioId) {
-		return EventoNotificacao.CONFIRMACAO_CADASTRO.name()
+	private String criarChave(
+			EventoNotificacao evento,
+			Long usuarioId,
+			CanalNotificacao canal,
+			long versao) {
+		return evento.name()
 				+ ":" + usuarioId
-				+ ":" + CanalNotificacao.EMAIL.name()
-				+ ":" + VERSAO_CONFIRMACAO_INICIAL;
+				+ ":" + canal.name()
+				+ ":" + versao;
 	}
 }

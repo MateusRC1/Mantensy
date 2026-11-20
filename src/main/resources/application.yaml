@@ -34,6 +34,7 @@ mantensy:
     from: ${MANTENSY_MAIL_FROM:no-reply@mantensy.local}
   confirmacao-email:
     expiracao-horas: ${MANTENSY_EMAIL_CONFIRMATION_EXPIRATION_HOURS:24}
+    intervalo-reenvio-segundos: ${MANTENSY_EMAIL_CONFIRMATION_RESEND_SECONDS:60}
   notificacoes:
     worker:
       habilitado: ${MANTENSY_NOTIFICATIONS_WORKER_ENABLED:true}

@@ -22,6 +22,7 @@ const ESTADOS = {
 export default function ConfirmarEmailPage() {
   const [token] = useState(() => new URLSearchParams(window.location.search).get('token'))
   const [estado, setEstado] = useState(ESTADOS.CONFIRMANDO)
+  const [mensagemErro, setMensagemErro] = useState('Este link de confirmação é inválido ou expirou.')
   const confirmacaoRef = useRef(null)
   const navigate = useNavigate()
 
@@ -39,8 +40,13 @@ export default function ConfirmarEmailPage() {
       .then(() => {
         if (ativo) setEstado(ESTADOS.SUCESSO)
       })
-      .catch(() => {
-        if (ativo) setEstado(ESTADOS.ERRO)
+      .catch((falha) => {
+        if (ativo) {
+          if (falha.response?.data?.codigo === 'EMAIL_NAO_DISPONIVEL') {
+            setMensagemErro('Este endereço de e-mail não está mais disponível.')
+          }
+          setEstado(ESTADOS.ERRO)
+        }
       })
 
     return () => {
@@ -87,10 +93,10 @@ export default function ConfirmarEmailPage() {
             {estado === ESTADOS.ERRO && (
               <>
                 <Alert severity="error" sx={{ width: '100%' }}>
-                  Este link de confirmação é inválido ou expirou.
+                  {mensagemErro}
                 </Alert>
                 <Button variant="outlined" size="large" onClick={() => navigate('/login', { replace: true })}>
-                  Voltar ao login
+                  Voltar para o login
                 </Button>
               </>
             )}

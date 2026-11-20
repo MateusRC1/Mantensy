@@ -83,8 +83,8 @@ export function AuthProvider({ children }) {
   const atualizarUsuario = useCallback((usuarioAtualizado) => {
     if (!usuarioAtualizado) return
 
-    const { id, nome, email, tipoUsuario } = usuarioAtualizado
-    setUsuario({ id, nome, email, tipoUsuario })
+    const { id, nome, email, emailPendente, tipoUsuario } = usuarioAtualizado
+    setUsuario({ id, nome, email, emailPendente, tipoUsuario })
   }, [])
 
   const valor = useMemo(

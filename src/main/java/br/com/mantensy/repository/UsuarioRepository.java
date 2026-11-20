@@ -16,6 +16,12 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
 
 	Optional<Usuario> findByEmail(String email);
 
+	boolean existsByEmailAndIdNot(String email, Long id);
+
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select u from Usuario u where u.email = :email")
+	Optional<Usuario> findByEmailParaAtualizacao(@Param("email") String email);
+
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select u from Usuario u where u.id = :id")
 	Optional<Usuario> findByIdParaAtualizacao(@Param("id") Long id);

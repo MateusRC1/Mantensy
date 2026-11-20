@@ -102,6 +102,33 @@ public class TratadorGlobalExcecoes {
 		return ResponseEntity.status(status).body(resposta);
 	}
 
+	@ExceptionHandler(EmailConfirmacaoIndisponivelException.class)
+	public ResponseEntity<RespostaErro> tratarEmailConfirmacaoIndisponivel(
+			EmailConfirmacaoIndisponivelException exception) {
+		HttpStatus status = HttpStatus.CONFLICT;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Conflito",
+				exception.getMessage(),
+				Map.of(),
+				"EMAIL_NAO_DISPONIVEL");
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
+	@ExceptionHandler(EmailAlteracaoInvalidaException.class)
+	public ResponseEntity<RespostaErro> tratarEmailAlteracaoInvalida(
+			EmailAlteracaoInvalidaException exception) {
+		HttpStatus status = HttpStatus.BAD_REQUEST;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Requisição inválida",
+				exception.getMessage(),
+				Map.of());
+
+		return ResponseEntity.status(status).body(resposta);
+	}
+
 	@ExceptionHandler(UsuarioNaoEncontradoException.class)
 	public ResponseEntity<RespostaErro> tratarUsuarioNaoEncontrado(UsuarioNaoEncontradoException exception) {
 		HttpStatus status = HttpStatus.NOT_FOUND;

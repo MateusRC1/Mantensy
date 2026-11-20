@@ -11,8 +11,11 @@ import org.springframework.web.bind.annotation.RestController;
 import br.com.mantensy.dto.ConfirmacaoEmailRequest;
 import br.com.mantensy.dto.LoginRequest;
 import br.com.mantensy.dto.LoginResponse;
+import br.com.mantensy.dto.MensagemResponse;
+import br.com.mantensy.dto.ReenvioConfirmacaoEmailRequest;
 import br.com.mantensy.dto.UsuarioAutenticadoResponse;
 import br.com.mantensy.service.AuthService;
+import br.com.mantensy.service.ReenvioConfirmacaoEmailService;
 import br.com.mantensy.service.TokenConfirmacaoEmailService;
 import jakarta.validation.Valid;
 
@@ -22,10 +25,15 @@ public class AuthController {
 
 	private final AuthService authService;
 	private final TokenConfirmacaoEmailService tokenConfirmacaoEmailService;
+	private final ReenvioConfirmacaoEmailService reenvioConfirmacaoEmailService;
 
-	public AuthController(AuthService authService, TokenConfirmacaoEmailService tokenConfirmacaoEmailService) {
+	public AuthController(
+			AuthService authService,
+			TokenConfirmacaoEmailService tokenConfirmacaoEmailService,
+			ReenvioConfirmacaoEmailService reenvioConfirmacaoEmailService) {
 		this.authService = authService;
 		this.tokenConfirmacaoEmailService = tokenConfirmacaoEmailService;
+		this.reenvioConfirmacaoEmailService = reenvioConfirmacaoEmailService;
 	}
 
 	@PostMapping("/login")
@@ -42,5 +50,14 @@ public class AuthController {
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void confirmarEmail(@Valid @RequestBody ConfirmacaoEmailRequest request) {
 		tokenConfirmacaoEmailService.confirmar(request.getToken());
+	}
+
+	@PostMapping("/reenviar-confirmacao")
+	@ResponseStatus(HttpStatus.ACCEPTED)
+	public MensagemResponse reenviarConfirmacao(
+			@Valid @RequestBody ReenvioConfirmacaoEmailRequest request) {
+		reenvioConfirmacaoEmailService.solicitar(request.getEmail());
+		return new MensagemResponse(
+				"Se houver uma conta pendente de confirmação para este e-mail, uma nova mensagem será enviada.");
 	}
 }

@@ -5,6 +5,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import br.com.mantensy.dto.AlteracaoEmailRequest;
+import br.com.mantensy.dto.AlteracaoEmailResponse;
 import br.com.mantensy.dto.AlteracaoSenhaRequest;
 import br.com.mantensy.dto.UsuarioAutenticadoResponse;
 import br.com.mantensy.dto.UsuarioCadastroRequest;
@@ -14,8 +15,10 @@ import br.com.mantensy.entity.Usuario;
 import br.com.mantensy.enums.TipoUsuario;
 import br.com.mantensy.exception.ConfirmacaoSenhaInvalidaException;
 import br.com.mantensy.exception.EmailJaCadastradoException;
+import br.com.mantensy.exception.EmailAlteracaoInvalidaException;
 import br.com.mantensy.exception.SenhaAtualInvalidaException;
 import br.com.mantensy.exception.TipoUsuarioCadastroNaoPermitidoException;
+import br.com.mantensy.exception.UsuarioNaoEncontradoException;
 import br.com.mantensy.repository.UsuarioRepository;
 
 @Service
@@ -24,13 +27,19 @@ public class UsuarioService {
 	private final UsuarioRepository usuarioRepository;
 	private final PasswordEncoder passwordEncoder;
 	private final UsuarioAutenticadoService usuarioAutenticadoService;
+	private final NotificacaoService notificacaoService;
+	private final TokenConfirmacaoEmailService tokenConfirmacaoEmailService;
 
 	public UsuarioService(UsuarioRepository usuarioRepository,
 			PasswordEncoder passwordEncoder,
-			UsuarioAutenticadoService usuarioAutenticadoService) {
+			UsuarioAutenticadoService usuarioAutenticadoService,
+			NotificacaoService notificacaoService,
+			TokenConfirmacaoEmailService tokenConfirmacaoEmailService) {
 		this.usuarioRepository = usuarioRepository;
 		this.passwordEncoder = passwordEncoder;
 		this.usuarioAutenticadoService = usuarioAutenticadoService;
+		this.notificacaoService = notificacaoService;
+		this.tokenConfirmacaoEmailService = tokenConfirmacaoEmailService;
 	}
 
 	@Transactional
@@ -82,26 +91,29 @@ public class UsuarioService {
 	}
 
 	@Transactional
-	public UsuarioAutenticadoResponse alterarEmail(AlteracaoEmailRequest request) {
-		Usuario usuario = usuarioAutenticadoService.getUsuario();
+	public AlteracaoEmailResponse alterarEmail(AlteracaoEmailRequest request) {
+		Usuario usuarioAutenticado = usuarioAutenticadoService.getUsuario();
+		Usuario usuario = usuarioRepository.findByIdParaAtualizacao(usuarioAutenticado.getId())
+				.orElseThrow(() -> new UsuarioNaoEncontradoException(usuarioAutenticado.getId()));
 		validarSenhaAtual(request.getSenhaAtual(), usuario);
 
 		String novoEmail = NormalizadorEmail.normalizar(request.getNovoEmail());
 		String emailAtualNormalizado = NormalizadorEmail.normalizar(usuario.getEmail());
 		if (novoEmail.equals(emailAtualNormalizado)) {
-			if (!novoEmail.equals(usuario.getEmail())) {
-				usuario.setEmail(novoEmail);
-				usuarioRepository.save(usuario);
-			}
-			return converterParaUsuarioAutenticadoResponse(usuario);
+			throw new EmailAlteracaoInvalidaException();
 		}
 
-		if (usuarioRepository.existsByEmail(novoEmail)) {
+		if (usuarioRepository.existsByEmailAndIdNot(novoEmail, usuario.getId())) {
 			throw new EmailJaCadastradoException();
 		}
 
-		usuario.setEmail(novoEmail);
-		return converterParaUsuarioAutenticadoResponse(usuarioRepository.save(usuario));
+		tokenConfirmacaoEmailService.revogarTokensPendentesAlteracaoEmail(usuario.getId());
+		usuario.setEmailPendente(novoEmail);
+		usuarioRepository.save(usuario);
+		notificacaoService.registrarConfirmacaoAlteracaoEmail(usuario, novoEmail);
+		return new AlteracaoEmailResponse(
+				"Enviamos uma confirmação para o novo endereço de e-mail.",
+				converterParaUsuarioAutenticadoResponse(usuario));
 	}
 
 	@Transactional
@@ -137,6 +149,7 @@ public class UsuarioService {
 				usuario.getId(),
 				usuario.getNome(),
 				usuario.getEmail(),
+				usuario.getEmailPendente(),
 				usuario.getTipoUsuario());
 	}
 }

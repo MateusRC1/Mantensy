@@ -27,16 +27,35 @@ public class ProcessadorEmail implements ProcessadorNotificacao {
 
 	@Override
 	public void processar(Notificacao notificacao) {
-		if (notificacao.getEvento() != EventoNotificacao.CONFIRMACAO_CADASTRO) {
-			throw new FalhaPermanenteNotificacaoException("Evento de e-mail ainda não suportado.");
+		String destino = notificacao.getDestino();
+		if (destino == null && notificacao.getEvento() == EventoNotificacao.CONFIRMACAO_CADASTRO) {
+			destino = notificacao.getUsuarioDestinatario().getEmail();
 		}
 
-		TokenConfirmacaoEmailService.TokenGerado token = tokenService
-				.gerarParaEnvio(notificacao.getUsuarioDestinatario().getId());
-		servicoEmail.enviarConfirmacaoCadastro(
-				notificacao.getUsuarioDestinatario().getEmail(),
-				notificacao.getUsuarioDestinatario().getNome(),
-				token.tokenPuro(),
-				token.validadeHoras());
+		if (notificacao.getEvento() == EventoNotificacao.CONFIRMACAO_CADASTRO) {
+			TokenConfirmacaoEmailService.TokenGerado token = tokenService.gerarParaEnvioCadastro(
+					notificacao.getUsuarioDestinatario().getId(),
+					destino);
+			servicoEmail.enviarConfirmacaoCadastro(
+					destino,
+					notificacao.getUsuarioDestinatario().getNome(),
+					token.tokenPuro(),
+					token.validadeHoras());
+			return;
+		}
+
+		if (notificacao.getEvento() == EventoNotificacao.CONFIRMACAO_ALTERACAO_EMAIL) {
+			TokenConfirmacaoEmailService.TokenGerado token = tokenService.gerarParaEnvioAlteracaoEmail(
+					notificacao.getUsuarioDestinatario().getId(),
+					destino);
+			servicoEmail.enviarConfirmacaoAlteracaoEmail(
+					destino,
+					notificacao.getUsuarioDestinatario().getNome(),
+					token.tokenPuro(),
+					token.validadeHoras());
+			return;
+		}
+
+		throw new FalhaPermanenteNotificacaoException("Evento de e-mail ainda não suportado.");
 	}
 }

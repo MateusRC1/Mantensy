@@ -45,7 +45,8 @@ public class ConfiguracaoSeguranca {
 									HttpMethod.POST,
 									"/api/cadastros",
 									"/api/auth/login",
-									"/api/auth/confirmar-email").permitAll()
+									"/api/auth/confirmar-email",
+									"/api/auth/reenviar-confirmacao").permitAll()
 						.requestMatchers("/api/**").authenticated()
 						.anyRequest().denyAll())
 				.exceptionHandling(excecoes -> excecoes

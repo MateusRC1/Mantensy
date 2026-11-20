@@ -75,6 +75,9 @@ public class Notificacao {
 	@Column(name = "chave_idempotencia", nullable = false, length = 255)
 	private String chaveIdempotencia;
 
+	@Column(length = 255)
+	private String destino;
+
 	public Notificacao() {
 	}
 
@@ -180,5 +183,13 @@ public class Notificacao {
 
 	public void setChaveIdempotencia(String chaveIdempotencia) {
 		this.chaveIdempotencia = chaveIdempotencia;
+	}
+
+	public String getDestino() {
+		return destino;
+	}
+
+	public void setDestino(String destino) {
+		this.destino = destino;
 	}
 }

@@ -37,6 +37,9 @@ public class Usuario {
 	@Column(name = "email_verificado")
 	private Boolean emailVerificado;
 
+	@Column(name = "email_pendente")
+	private String emailPendente;
+
 	public Usuario() {
 	}
 
@@ -98,5 +101,13 @@ public class Usuario {
 
 	public boolean isEmailEfetivamenteVerificado() {
 		return !Boolean.FALSE.equals(emailVerificado);
+	}
+
+	public String getEmailPendente() {
+		return emailPendente;
+	}
+
+	public void setEmailPendente(String emailPendente) {
+		this.emailPendente = emailPendente;
 	}
 }

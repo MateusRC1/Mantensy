@@ -51,6 +51,9 @@ public class TokenConfirmacaoEmail {
 	@Column(name = "data_revogacao")
 	private LocalDateTime dataRevogacao;
 
+	@Column(name = "email_destino", length = 255)
+	private String emailDestino;
+
 	public TokenConfirmacaoEmail() {
 	}
 
@@ -116,5 +119,13 @@ public class TokenConfirmacaoEmail {
 
 	public void setDataRevogacao(LocalDateTime dataRevogacao) {
 		this.dataRevogacao = dataRevogacao;
+	}
+
+	public String getEmailDestino() {
+		return emailDestino;
+	}
+
+	public void setEmailDestino(String emailDestino) {
+		this.emailDestino = emailDestino;
 	}
 }

@@ -7,4 +7,10 @@ public interface ServicoEmail {
 			String nomeDestinatario,
 			String token,
 			long validadeHoras);
+
+	void enviarConfirmacaoAlteracaoEmail(
+			String emailDestinatario,
+			String nomeDestinatario,
+			String token,
+			long validadeHoras);
 }

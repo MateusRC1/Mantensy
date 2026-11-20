@@ -33,6 +33,7 @@ class NotificacaoServiceTests {
 		NotificacaoService service = new NotificacaoService(notificacaoRepository, clock);
 		Usuario usuario = new Usuario();
 		usuario.setId(15L);
+		usuario.setEmail("usuario@email.com");
 		when(notificacaoRepository.save(org.mockito.ArgumentMatchers.any()))
 				.thenAnswer(invocacao -> invocacao.getArgument(0));
 
@@ -44,7 +45,31 @@ class NotificacaoServiceTests {
 		assertEquals(StatusNotificacao.PENDENTE, notificacao.getStatus());
 		assertEquals(0, notificacao.getTentativas());
 		assertEquals("CONFIRMACAO_CADASTRO:15:EMAIL:1", notificacao.getChaveIdempotencia());
+		assertEquals("usuario@email.com", notificacao.getDestino());
 		assertNull(notificacao.getDataProximaTentativa());
 		verify(notificacaoRepository).save(notificacao);
+	}
+
+	@Test
+	void deveVersionarReenvioEAlteracaoSemReutilizarChave() {
+		Clock clock = Clock.fixed(Instant.parse("2026-11-20T20:00:00Z"), ZoneOffset.UTC);
+		NotificacaoService service = new NotificacaoService(notificacaoRepository, clock);
+		Usuario usuario = new Usuario();
+		usuario.setId(15L);
+		usuario.setEmail("usuario@email.com");
+		when(notificacaoRepository.countByUsuarioDestinatarioIdAndEventoAndCanal(
+				15L,
+				EventoNotificacao.CONFIRMACAO_CADASTRO,
+				CanalNotificacao.EMAIL)).thenReturn(1L);
+		when(notificacaoRepository.save(org.mockito.ArgumentMatchers.any()))
+				.thenAnswer(invocacao -> invocacao.getArgument(0));
+
+		Notificacao reenvio = service.registrarReenvioConfirmacaoCadastro(usuario);
+		Notificacao alteracao = service.registrarConfirmacaoAlteracaoEmail(usuario, "novo@email.com");
+
+		assertEquals("CONFIRMACAO_CADASTRO:15:EMAIL:2", reenvio.getChaveIdempotencia());
+		assertEquals(EventoNotificacao.CONFIRMACAO_ALTERACAO_EMAIL, alteracao.getEvento());
+		assertEquals("CONFIRMACAO_ALTERACAO_EMAIL:15:EMAIL:1", alteracao.getChaveIdempotencia());
+		assertEquals("novo@email.com", alteracao.getDestino());
 	}
 }

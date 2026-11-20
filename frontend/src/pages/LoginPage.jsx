@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   Alert,
   Box,
@@ -12,6 +12,7 @@ import {
   Link as MuiLink,
 } from '@mui/material'
 import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom'
+import { reenviarConfirmacao } from '../api/auth'
 import logoMantensy from '../assets/brand/logo.png'
 import { obterRotaInicial } from '../components/RotaProtegida'
 import { useAuth } from '../contexts/AuthContext'
@@ -21,6 +22,10 @@ export default function LoginPage() {
   const [senha, setSenha] = useState('')
   const [erro, setErro] = useState('')
   const [enviando, setEnviando] = useState(false)
+  const [emailNaoVerificado, setEmailNaoVerificado] = useState(false)
+  const [reenviando, setReenviando] = useState(false)
+  const [mensagemReenvio, setMensagemReenvio] = useState('')
+  const reenviandoRef = useRef(false)
   const { login } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
@@ -30,6 +35,8 @@ export default function LoginPage() {
     evento.preventDefault()
     setErro('')
     setMensagemCadastro('')
+    setMensagemReenvio('')
+    setEmailNaoVerificado(false)
     setEnviando(true)
 
     try {
@@ -43,6 +50,7 @@ export default function LoginPage() {
         && falha.response.data?.codigo === 'EMAIL_NAO_VERIFICADO'
       ) {
         setErro('Seu e-mail ainda não foi confirmado.')
+        setEmailNaoVerificado(true)
       } else if (falha.response.status === 401) {
         setErro('E-mail ou senha inválidos.')
       } else {
@@ -50,6 +58,26 @@ export default function LoginPage() {
       }
     } finally {
       setEnviando(false)
+    }
+  }
+
+  async function solicitarReenvio() {
+    if (reenviandoRef.current) return
+
+    reenviandoRef.current = true
+    setReenviando(true)
+    setErro('')
+    setMensagemReenvio('')
+    try {
+      await reenviarConfirmacao(email)
+      setMensagemReenvio(
+        'Se houver uma conta pendente de confirmação para este e-mail, enviaremos uma nova mensagem.',
+      )
+    } catch {
+      setErro('Não foi possível solicitar o reenvio. Tente novamente.')
+    } finally {
+      reenviandoRef.current = false
+      setReenviando(false)
     }
   }
 
@@ -97,7 +125,23 @@ export default function LoginPage() {
             <Box component="form" onSubmit={enviarFormulario}>
               <Stack spacing={2.5}>
                 {mensagemCadastro && <Alert severity="success">{mensagemCadastro}</Alert>}
+                {mensagemReenvio && <Alert severity="success">{mensagemReenvio}</Alert>}
                 {erro && <Alert severity="error">{erro}</Alert>}
+
+                {emailNaoVerificado && (
+                  <Button
+                    type="button"
+                    variant="outlined"
+                    onClick={solicitarReenvio}
+                    disabled={reenviando || enviando}
+                  >
+                    {reenviando ? (
+                      <CircularProgress size={22} color="inherit" aria-label="Reenviando confirmação" />
+                    ) : (
+                      'Reenviar e-mail de confirmação'
+                    )}
+                  </Button>
+                )}
 
                 <TextField
                   label="E-mail"
@@ -108,7 +152,7 @@ export default function LoginPage() {
                   autoFocus
                   required
                   fullWidth
-                  disabled={enviando}
+                  disabled={enviando || reenviando}
                 />
                 <TextField
                   label="Senha"
@@ -118,9 +162,9 @@ export default function LoginPage() {
                   autoComplete="current-password"
                   required
                   fullWidth
-                  disabled={enviando}
+                  disabled={enviando || reenviando}
                 />
-                <Button type="submit" variant="contained" size="large" disabled={enviando}>
+                <Button type="submit" variant="contained" size="large" disabled={enviando || reenviando}>
                   {enviando ? <CircularProgress size={24} color="inherit" aria-label="Entrando" /> : 'Entrar'}
                 </Button>
               </Stack>

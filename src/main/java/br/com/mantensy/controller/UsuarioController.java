@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import br.com.mantensy.dto.AlteracaoEmailRequest;
+import br.com.mantensy.dto.AlteracaoEmailResponse;
 import br.com.mantensy.dto.AlteracaoSenhaRequest;
 import br.com.mantensy.dto.UsuarioAutenticadoResponse;
 import br.com.mantensy.dto.UsuarioCadastroRequest;
@@ -40,7 +41,7 @@ public class UsuarioController {
 	}
 
 	@PatchMapping("/me/email")
-	public UsuarioAutenticadoResponse alterarEmail(@Valid @RequestBody AlteracaoEmailRequest request) {
+	public AlteracaoEmailResponse alterarEmail(@Valid @RequestBody AlteracaoEmailRequest request) {
 		return usuarioService.alterarEmail(request);
 	}
 

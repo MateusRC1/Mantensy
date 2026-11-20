@@ -50,6 +50,7 @@ import br.com.mantensy.enums.TipoRegistro;
 import br.com.mantensy.enums.TipoUsuario;
 import br.com.mantensy.exception.AlertaResolucaoDuplicadoException;
 import br.com.mantensy.exception.EmailNaoVerificadoException;
+import br.com.mantensy.exception.EmailConfirmacaoIndisponivelException;
 import br.com.mantensy.exception.ItemResolucaoDuplicadoException;
 import br.com.mantensy.exception.RegistroDesatualizadoException;
 import br.com.mantensy.exception.SenhaAtualInvalidaException;
@@ -65,6 +66,7 @@ import br.com.mantensy.service.HistoricoManutencaoEmpresaService;
 import br.com.mantensy.service.IndicadorProprietarioService;
 import br.com.mantensy.service.RegistroQuilometragemService;
 import br.com.mantensy.service.RegistroVeiculoService;
+import br.com.mantensy.service.ReenvioConfirmacaoEmailService;
 import br.com.mantensy.service.TransferenciaVeiculoService;
 import br.com.mantensy.service.TokenConfirmacaoEmailService;
 import br.com.mantensy.service.UsuarioService;
@@ -98,6 +100,9 @@ class ConfiguracaoSegurancaTests {
 
 	@MockitoBean
 	private TokenConfirmacaoEmailService tokenConfirmacaoEmailService;
+
+	@MockitoBean
+	private ReenvioConfirmacaoEmailService reenvioConfirmacaoEmailService;
 
 	@MockitoBean
 	private CadastroPublicoService cadastroPublicoService;
@@ -252,6 +257,31 @@ class ConfiguracaoSegurancaTests {
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"token\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}"))
 				.andExpect(status().isNoContent());
+	}
+
+	@Test
+	void deveRetornarConflitoAmigavelQuandoEmailNaoEstaMaisDisponivel() throws Exception {
+		org.mockito.Mockito.doThrow(new EmailConfirmacaoIndisponivelException())
+				.when(tokenConfirmacaoEmailService)
+				.confirmar("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
+
+		mockMvc.perform(post("/api/auth/confirmar-email")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"token\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}"))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.codigo").value("EMAIL_NAO_DISPONIVEL"))
+				.andExpect(jsonPath("$.mensagem")
+						.value("Este endereço de e-mail não está mais disponível."));
+	}
+
+	@Test
+	void devePermitirReenvioSemJwtComRespostaGenerica() throws Exception {
+		mockMvc.perform(post("/api/auth/reenviar-confirmacao")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"email\":\"usuario@email.com\"}"))
+				.andExpect(status().isAccepted())
+				.andExpect(jsonPath("$.mensagem").value(
+						"Se houver uma conta pendente de confirmação para este e-mail, uma nova mensagem será enviada."));
 	}
 
 	@Test

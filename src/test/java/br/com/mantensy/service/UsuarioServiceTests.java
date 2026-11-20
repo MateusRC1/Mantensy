@@ -8,6 +8,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.Optional;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -24,6 +26,7 @@ import br.com.mantensy.entity.Usuario;
 import br.com.mantensy.enums.TipoUsuario;
 import br.com.mantensy.exception.ConfirmacaoSenhaInvalidaException;
 import br.com.mantensy.exception.EmailJaCadastradoException;
+import br.com.mantensy.exception.EmailAlteracaoInvalidaException;
 import br.com.mantensy.exception.SenhaAtualInvalidaException;
 import br.com.mantensy.exception.TipoUsuarioCadastroNaoPermitidoException;
 import br.com.mantensy.repository.UsuarioRepository;
@@ -40,6 +43,12 @@ class UsuarioServiceTests {
 	@Mock
 	private UsuarioAutenticadoService usuarioAutenticadoService;
 
+	@Mock
+	private NotificacaoService notificacaoService;
+
+	@Mock
+	private TokenConfirmacaoEmailService tokenConfirmacaoEmailService;
+
 	private UsuarioService usuarioService;
 
 	@BeforeEach
@@ -47,7 +56,9 @@ class UsuarioServiceTests {
 		usuarioService = new UsuarioService(
 				usuarioRepository,
 				passwordEncoder,
-				usuarioAutenticadoService);
+				usuarioAutenticadoService,
+				notificacaoService,
+				tokenConfirmacaoEmailService);
 	}
 
 	@Test
@@ -138,31 +149,35 @@ class UsuarioServiceTests {
 	}
 
 	@Test
-	void deveAlterarEmailComSenhaAtualValidaENormalizacao() {
+	void deveCriarEmailPendenteSemAlterarEmailAtual() {
 		Usuario usuario = criarUsuario();
 		AlteracaoEmailRequest request = criarAlteracaoEmail(" Novo@Email.COM ", "senha-atual");
-		when(usuarioAutenticadoService.getUsuario()).thenReturn(usuario);
+		prepararUsuarioAutenticado(usuario);
 		when(passwordEncoder.matches("senha-atual", usuario.getSenhaHash())).thenReturn(true);
 		when(usuarioRepository.save(usuario)).thenReturn(usuario);
 
 		var response = usuarioService.alterarEmail(request);
 
-		verify(usuarioRepository).existsByEmail("novo@email.com");
-		assertEquals("novo@email.com", usuario.getEmail());
-		assertEquals("novo@email.com", response.getEmail());
+		verify(usuarioRepository).existsByEmailAndIdNot("novo@email.com", 1L);
+		verify(tokenConfirmacaoEmailService).revogarTokensPendentesAlteracaoEmail(1L);
+		verify(notificacaoService).registrarConfirmacaoAlteracaoEmail(usuario, "novo@email.com");
+		assertEquals("usuario@email.com", usuario.getEmail());
+		assertEquals("novo@email.com", usuario.getEmailPendente());
+		assertEquals("usuario@email.com", response.getUsuario().getEmail());
+		assertEquals("novo@email.com", response.getUsuario().getEmailPendente());
+		assertEquals("Enviamos uma confirmação para o novo endereço de e-mail.", response.getMensagem());
 	}
 
 	@Test
-	void naoDeveFalharNemSalvarQuandoNovoEmailEhIgualAoAtual() {
+	void deveRejeitarQuandoNovoEmailEhIgualAoAtual() {
 		Usuario usuario = criarUsuario();
 		AlteracaoEmailRequest request = criarAlteracaoEmail(" USUARIO@EMAIL.COM ", "senha-atual");
-		when(usuarioAutenticadoService.getUsuario()).thenReturn(usuario);
+		prepararUsuarioAutenticado(usuario);
 		when(passwordEncoder.matches("senha-atual", usuario.getSenhaHash())).thenReturn(true);
 
-		var response = usuarioService.alterarEmail(request);
+		assertThrows(EmailAlteracaoInvalidaException.class, () -> usuarioService.alterarEmail(request));
 
-		assertEquals(usuario.getEmail(), response.getEmail());
-		verify(usuarioRepository, never()).existsByEmail(any());
+		verify(usuarioRepository, never()).existsByEmailAndIdNot(any(), any());
 		verify(usuarioRepository, never()).save(any());
 	}
 
@@ -170,9 +185,9 @@ class UsuarioServiceTests {
 	void deveImpedirAlteracaoParaEmailJaCadastrado() {
 		Usuario usuario = criarUsuario();
 		AlteracaoEmailRequest request = criarAlteracaoEmail("outro@email.com", "senha-atual");
-		when(usuarioAutenticadoService.getUsuario()).thenReturn(usuario);
+		prepararUsuarioAutenticado(usuario);
 		when(passwordEncoder.matches("senha-atual", usuario.getSenhaHash())).thenReturn(true);
-		when(usuarioRepository.existsByEmail("outro@email.com")).thenReturn(true);
+		when(usuarioRepository.existsByEmailAndIdNot("outro@email.com", 1L)).thenReturn(true);
 
 		assertThrows(EmailJaCadastradoException.class, () -> usuarioService.alterarEmail(request));
 		verify(usuarioRepository, never()).save(any());
@@ -182,11 +197,11 @@ class UsuarioServiceTests {
 	void deveImpedirAlteracaoDeEmailComSenhaAtualInvalida() {
 		Usuario usuario = criarUsuario();
 		AlteracaoEmailRequest request = criarAlteracaoEmail("novo@email.com", "senha-incorreta");
-		when(usuarioAutenticadoService.getUsuario()).thenReturn(usuario);
+		prepararUsuarioAutenticado(usuario);
 		when(passwordEncoder.matches("senha-incorreta", usuario.getSenhaHash())).thenReturn(false);
 
 		assertThrows(SenhaAtualInvalidaException.class, () -> usuarioService.alterarEmail(request));
-		verify(usuarioRepository, never()).existsByEmail(any());
+		verify(usuarioRepository, never()).existsByEmailAndIdNot(any(), any());
 		verify(usuarioRepository, never()).save(any());
 	}
 
@@ -240,6 +255,11 @@ class UsuarioServiceTests {
 		usuario.setTipoUsuario(TipoUsuario.PROPRIETARIO);
 		usuario.setAtivo(true);
 		return usuario;
+	}
+
+	private void prepararUsuarioAutenticado(Usuario usuario) {
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(usuario);
+		when(usuarioRepository.findByIdParaAtualizacao(usuario.getId())).thenReturn(Optional.of(usuario));
 	}
 
 	private AlteracaoEmailRequest criarAlteracaoEmail(String novoEmail, String senhaAtual) {

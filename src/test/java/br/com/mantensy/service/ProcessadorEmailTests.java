@@ -1,5 +1,8 @@
 package br.com.mantensy.service;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -32,7 +35,9 @@ class ProcessadorEmailTests {
 		Notificacao notificacao = new Notificacao();
 		notificacao.setUsuarioDestinatario(usuario);
 		notificacao.setEvento(EventoNotificacao.CONFIRMACAO_CADASTRO);
-		when(tokenService.gerarParaEnvio(7L)).thenReturn(new TokenConfirmacaoEmailService.TokenGerado(
+		notificacao.setDestino("maria@email.com");
+		when(tokenService.gerarParaEnvioCadastro(7L, "maria@email.com"))
+				.thenReturn(new TokenConfirmacaoEmailService.TokenGerado(
 				"token-puro-somente-em-memoria",
 				LocalDateTime.now().plusHours(24),
 				24));
@@ -44,5 +49,62 @@ class ProcessadorEmailTests {
 				"Maria",
 				"token-puro-somente-em-memoria",
 				24);
+	}
+
+	@Test
+	void deveEnviarAlteracaoSomenteAoEmailPendenteRegistradoNaNotificacao() {
+		Usuario usuario = new Usuario();
+		usuario.setId(7L);
+		usuario.setNome("Maria");
+		usuario.setEmail("atual@email.com");
+		usuario.setEmailPendente("novo@email.com");
+		Notificacao notificacao = new Notificacao();
+		notificacao.setUsuarioDestinatario(usuario);
+		notificacao.setEvento(EventoNotificacao.CONFIRMACAO_ALTERACAO_EMAIL);
+		notificacao.setDestino("novo@email.com");
+		when(tokenService.gerarParaEnvioAlteracaoEmail(7L, "novo@email.com"))
+				.thenReturn(new TokenConfirmacaoEmailService.TokenGerado(
+						"token-alteracao",
+						LocalDateTime.now().plusHours(24),
+						24));
+
+		new ProcessadorEmail(tokenService, servicoEmail).processar(notificacao);
+
+		verify(servicoEmail).enviarConfirmacaoAlteracaoEmail(
+				"novo@email.com",
+				"Maria",
+				"token-alteracao",
+				24);
+	}
+
+	@Test
+	void falhaSmtpNaoDeveAlterarEmailAtualOuPendente() {
+		Usuario usuario = new Usuario();
+		usuario.setId(7L);
+		usuario.setNome("Maria");
+		usuario.setEmail("atual@email.com");
+		usuario.setEmailPendente("novo@email.com");
+		Notificacao notificacao = new Notificacao();
+		notificacao.setUsuarioDestinatario(usuario);
+		notificacao.setEvento(EventoNotificacao.CONFIRMACAO_ALTERACAO_EMAIL);
+		notificacao.setDestino("novo@email.com");
+		when(tokenService.gerarParaEnvioAlteracaoEmail(7L, "novo@email.com"))
+				.thenReturn(new TokenConfirmacaoEmailService.TokenGerado(
+						"token-alteracao",
+						LocalDateTime.now().plusHours(24),
+						24));
+		doThrow(new IllegalStateException("SMTP indisponível"))
+				.when(servicoEmail).enviarConfirmacaoAlteracaoEmail(
+						"novo@email.com",
+						"Maria",
+						"token-alteracao",
+						24);
+
+		assertThrows(
+				IllegalStateException.class,
+				() -> new ProcessadorEmail(tokenService, servicoEmail).processar(notificacao));
+
+		assertEquals("atual@email.com", usuario.getEmail());
+		assertEquals("novo@email.com", usuario.getEmailPendente());
 	}
 }

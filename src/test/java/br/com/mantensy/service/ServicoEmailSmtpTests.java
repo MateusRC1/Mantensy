@@ -49,6 +49,30 @@ class ServicoEmailSmtpTests {
 		assertTrue(conteudo.contains("Ignore esta mensagem") || conteudo.contains("ignore esta mensagem"));
 	}
 
+	@Test
+	void deveMontarEmailDeAlteracaoParaONovoEndereco() throws Exception {
+		MimeMessage mensagem = new MimeMessage(Session.getInstance(new Properties()));
+		when(mailSender.createMimeMessage()).thenReturn(mensagem);
+		ServicoEmailSmtp service = new ServicoEmailSmtp(
+				mailSender,
+				"no-reply@mantensy.local",
+				"http://localhost:5173");
+
+		service.enviarConfirmacaoAlteracaoEmail(
+				"novo@email.com",
+				"Usuário Teste",
+				"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+				24);
+
+		verify(mailSender).send(mensagem);
+		assertEquals("Confirme a alteração do seu e-mail no Mantensy", mensagem.getSubject());
+		assertEquals("novo@email.com", mensagem.getRecipients(Message.RecipientType.TO)[0].toString());
+		String conteudo = extrairConteudo(mensagem.getContent());
+		assertTrue(conteudo.contains("alterar o e-mail da sua conta"));
+		assertTrue(conteudo.contains("/confirmar-email?token=BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"));
+		assertTrue(conteudo.contains("ignore esta mensagem"));
+	}
+
 	private String extrairConteudo(Object parte) throws Exception {
 		if (parte instanceof Multipart multipart) {
 			StringBuilder conteudo = new StringBuilder();

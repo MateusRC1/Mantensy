@@ -48,8 +48,10 @@ class ConfirmacaoEmailConcorrenciaTests {
 	@Test
 	void doisTokensConcorrentesDoMesmoUsuarioDevemPermitirSomenteUmaConfirmacao() throws Exception {
 		Usuario usuario = persistirUsuario();
-		String primeiroToken = tokenService.gerarParaEnvio(usuario.getId()).tokenPuro();
-		String segundoToken = tokenService.gerarParaEnvio(usuario.getId()).tokenPuro();
+		String primeiroToken = tokenService
+				.gerarParaEnvioCadastro(usuario.getId(), usuario.getEmail()).tokenPuro();
+		String segundoToken = tokenService
+				.gerarParaEnvioCadastro(usuario.getId(), usuario.getEmail()).tokenPuro();
 		CountDownLatch inicio = new CountDownLatch(1);
 		ExecutorService executor = Executors.newFixedThreadPool(2);
 		try {

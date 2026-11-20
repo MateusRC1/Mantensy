@@ -111,6 +111,23 @@ class AuthServiceTests {
 	}
 
 	@Test
+	void deveContinuarAutenticandoPeloEmailAtualEnquantoNovoEmailEstaPendente() {
+		LoginRequest request = criarRequest();
+		Usuario usuario = criarUsuario(true);
+		usuario.setEmailVerificado(true);
+		usuario.setEmailPendente("novo@email.com");
+		when(usuarioRepository.findByEmail("usuario@email.com")).thenReturn(Optional.of(usuario));
+		when(passwordEncoder.matches(request.getSenha(), usuario.getSenhaHash())).thenReturn(true);
+		when(jwtService.gerarToken(usuario)).thenReturn("token-assinado");
+
+		LoginResponse response = authService.autenticar(request);
+
+		verify(usuarioRepository).findByEmail("usuario@email.com");
+		assertEquals("usuario@email.com", response.getUsuario().getEmail());
+		assertEquals("novo@email.com", response.getUsuario().getEmailPendente());
+	}
+
+	@Test
 	void deveNormalizarEmailAntesDoLogin() {
 		LoginRequest request = new LoginRequest();
 		request.setEmail(" Usuario@Email.COM ");
@@ -177,6 +194,17 @@ class AuthServiceTests {
 		assertEquals(usuario.getNome(), response.getNome());
 		assertEquals(usuario.getEmail(), response.getEmail());
 		assertSame(usuario.getTipoUsuario(), response.getTipoUsuario());
+	}
+
+	@Test
+	void deveRetornarNovoEmailEmMeAposConfirmacaoSemDependerDaClaimDoJwt() {
+		Usuario usuario = criarUsuario(true);
+		usuario.setEmail("novo@email.com");
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(usuario);
+
+		var response = authService.buscarUsuarioAutenticado();
+
+		assertEquals("novo@email.com", response.getEmail());
 	}
 
 	private LoginRequest criarRequest() {

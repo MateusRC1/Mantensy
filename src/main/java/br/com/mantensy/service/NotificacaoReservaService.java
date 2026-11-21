@@ -18,6 +18,7 @@ import br.com.mantensy.entity.ItemRegistro;
 import br.com.mantensy.entity.Notificacao;
 import br.com.mantensy.entity.Veiculo;
 import br.com.mantensy.enums.EventoNotificacao;
+import br.com.mantensy.enums.CanalNotificacao;
 import br.com.mantensy.enums.StatusNotificacao;
 import br.com.mantensy.repository.NotificacaoRepository;
 import br.com.mantensy.repository.UsuarioRepository;
@@ -36,23 +37,33 @@ public class NotificacaoReservaService {
 	private final Clock clock;
 	private final long agrupamentoSegundos;
 	private final int maxAlertasPorLote;
+	private final int maxAlertasTelegramPorLote;
+	private final int tamanhoMaximoMensagemTelegram;
+	private final FormatadorMensagemTelegram formatadorTelegram;
 
 	public NotificacaoReservaService(
 			NotificacaoRepository notificacaoRepository,
 			UsuarioRepository usuarioRepository,
 			AgrupadorNotificacoes agrupadorNotificacoes,
+			FormatadorMensagemTelegram formatadorTelegram,
 			Clock clock,
 			@Value("${mantensy.notificacoes.agrupamento-segundos:5}") long agrupamentoSegundos,
-			@Value("${mantensy.notificacoes.max-alertas-por-lote:50}") int maxAlertasPorLote) {
-		if (agrupamentoSegundos < 0 || maxAlertasPorLote <= 0) {
+			@Value("${mantensy.notificacoes.max-alertas-por-lote:50}") int maxAlertasPorLote,
+			@Value("${mantensy.telegram.max-alertas-por-lote:8}") int maxAlertasTelegramPorLote,
+			@Value("${mantensy.telegram.max-message-characters:3800}") int tamanhoMaximoMensagemTelegram) {
+		if (agrupamentoSegundos < 0 || maxAlertasPorLote <= 0
+				|| maxAlertasTelegramPorLote <= 0 || tamanhoMaximoMensagemTelegram <= 0) {
 			throw new IllegalStateException("As configurações de agrupamento são inválidas.");
 		}
 		this.notificacaoRepository = notificacaoRepository;
 		this.usuarioRepository = usuarioRepository;
 		this.agrupadorNotificacoes = agrupadorNotificacoes;
+		this.formatadorTelegram = formatadorTelegram;
 		this.clock = clock;
 		this.agrupamentoSegundos = agrupamentoSegundos;
 		this.maxAlertasPorLote = maxAlertasPorLote;
+		this.maxAlertasTelegramPorLote = maxAlertasTelegramPorLote;
+		this.tamanhoMaximoMensagemTelegram = tamanhoMaximoMensagemTelegram;
 	}
 
 	@Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -95,7 +106,10 @@ public class NotificacaoReservaService {
 			LocalDateTime agora,
 			LocalDateTime limiteAgrupamento) {
 		inicializarDadosParaProcessamento(primeira);
-		if (!primeira.getEvento().isAgrupavel() || maxAlertasPorLote == 1) {
+		int limiteDoCanal = primeira.getCanal() == CanalNotificacao.TELEGRAM
+				? maxAlertasTelegramPorLote
+				: maxAlertasPorLote;
+		if (!primeira.getEvento().isAgrupavel() || limiteDoCanal == 1) {
 			return List.of(primeira);
 		}
 
@@ -110,9 +124,21 @@ public class NotificacaoReservaService {
 						primeira.getUsuarioDestinatario().getId(),
 						primeira.getCanal(),
 						primeira.getId(),
-						PageRequest.of(0, maxAlertasPorLote - 1));
+						PageRequest.of(0, limiteDoCanal - 1));
 		complementares.forEach(this::inicializarDadosParaProcessamento);
-		notificacoes.addAll(complementares);
+		if (primeira.getCanal() == CanalNotificacao.TELEGRAM) {
+			for (Notificacao complementar : complementares) {
+				List<Notificacao> tentativa = new ArrayList<>(notificacoes);
+				tentativa.add(complementar);
+				if (formatadorTelegram.formatar(tentativa).length() > tamanhoMaximoMensagemTelegram) {
+					break;
+				}
+				notificacoes.add(complementar);
+			}
+		}
+		else {
+			notificacoes.addAll(complementares);
+		}
 		return notificacoes;
 	}
 

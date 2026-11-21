@@ -18,3 +18,17 @@ export async function atualizarEmail(dados) {
 export async function alterarSenha(dados) {
   await api.patch('/api/usuarios/me/senha', dados)
 }
+
+export async function consultarIntegracaoTelegram() {
+  const resposta = await api.get('/api/usuarios/me/telegram')
+  return resposta.data
+}
+
+export async function gerarVinculoTelegram() {
+  const resposta = await api.post('/api/usuarios/me/telegram/vinculo')
+  return resposta.data
+}
+
+export async function desconectarTelegram() {
+  await api.delete('/api/usuarios/me/telegram')
+}

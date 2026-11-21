@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.time.Duration;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -76,6 +77,14 @@ public class NotificacaoProcessamentoService {
 
 	@Transactional
 	public void registrarFalhaTemporaria(List<Long> notificacaoIds, String erroSanitizado) {
+		registrarFalhaTemporaria(notificacaoIds, erroSanitizado, null);
+	}
+
+	@Transactional
+	public void registrarFalhaTemporaria(
+			List<Long> notificacaoIds,
+			String erroSanitizado,
+			Duration retryAfter) {
 		LocalDateTime agora = LocalDateTime.now(clock);
 		buscarProcessando(notificacaoIds).forEach(notificacao -> {
 			notificacao.setUltimoErro(sanitizarErro(erroSanitizado));
@@ -85,8 +94,10 @@ public class NotificacaoProcessamentoService {
 			}
 			else {
 				notificacao.setStatus(StatusNotificacao.PENDENTE);
-				notificacao.setDataProximaTentativa(
-						agora.plus(calculadoraRetry.calcularAtraso(notificacao.getTentativas())));
+				Duration atraso = retryAfter != null && !retryAfter.isNegative() && !retryAfter.isZero()
+						? retryAfter
+						: calculadoraRetry.calcularAtraso(notificacao.getTentativas());
+				notificacao.setDataProximaTentativa(agora.plus(atraso));
 			}
 		});
 	}

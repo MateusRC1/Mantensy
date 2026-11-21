@@ -14,15 +14,22 @@ import br.com.mantensy.enums.CanalNotificacao;
 import br.com.mantensy.enums.EventoNotificacao;
 import br.com.mantensy.enums.StatusNotificacao;
 import br.com.mantensy.repository.NotificacaoRepository;
+import br.com.mantensy.repository.IntegracaoTelegramRepository;
+import br.com.mantensy.enums.TipoUsuario;
 
 @Service
 public class NotificacaoService {
 
 	private final NotificacaoRepository notificacaoRepository;
+	private final IntegracaoTelegramRepository integracaoTelegramRepository;
 	private final Clock clock;
 
-	public NotificacaoService(NotificacaoRepository notificacaoRepository, Clock clock) {
+	public NotificacaoService(
+			NotificacaoRepository notificacaoRepository,
+			IntegracaoTelegramRepository integracaoTelegramRepository,
+			Clock clock) {
 		this.notificacaoRepository = notificacaoRepository;
+		this.integracaoTelegramRepository = integracaoTelegramRepository;
 		this.clock = clock;
 	}
 
@@ -66,15 +73,32 @@ public class NotificacaoService {
 			throw new IllegalStateException("O alerta deve estar persistido antes da notificação.");
 		}
 
-		Notificacao notificacao = criarNotificacao(
+		Notificacao notificacaoEmail = criarNotificacao(
 				usuario,
 				evento,
 				CanalNotificacao.EMAIL,
 				null);
-		notificacao.setAlerta(alerta);
-		notificacao.setChaveIdempotencia(
+		notificacaoEmail.setAlerta(alerta);
+		notificacaoEmail.setChaveIdempotencia(
 				"ALERTA:" + alerta.getId() + ":" + evento.name() + ":EMAIL");
-		return notificacaoRepository.save(notificacao);
+		notificacaoRepository.save(notificacaoEmail);
+
+		if (Boolean.TRUE.equals(usuario.getAtivo())
+				&& usuario.getTipoUsuario() == TipoUsuario.PROPRIETARIO) {
+			integracaoTelegramRepository.findByUsuarioIdAndAtivoTrue(usuario.getId())
+					.ifPresent(integracao -> {
+						Notificacao notificacaoTelegram = criarNotificacao(
+								usuario,
+								evento,
+								CanalNotificacao.TELEGRAM,
+								integracao.getChatId());
+						notificacaoTelegram.setAlerta(alerta);
+						notificacaoTelegram.setChaveIdempotencia(
+								"ALERTA:" + alerta.getId() + ":" + evento.name() + ":TELEGRAM");
+						notificacaoRepository.save(notificacaoTelegram);
+					});
+		}
+		return notificacaoEmail;
 	}
 
 	private Notificacao registrar(

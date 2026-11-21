@@ -5,5 +5,6 @@ public enum StatusNotificacao {
 	PENDENTE,
 	PROCESSANDO,
 	ENVIADA,
-	FALHA
+	FALHA,
+	CANCELADA
 }

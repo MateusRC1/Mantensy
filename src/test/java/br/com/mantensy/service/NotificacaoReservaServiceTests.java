@@ -24,6 +24,11 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import br.com.mantensy.entity.Notificacao;
+import br.com.mantensy.entity.Alerta;
+import br.com.mantensy.entity.ItemRegistro;
+import br.com.mantensy.entity.RegistroVeiculo;
+import br.com.mantensy.entity.Veiculo;
+import br.com.mantensy.enums.MotivoAlerta;
 import br.com.mantensy.entity.Usuario;
 import br.com.mantensy.enums.CanalNotificacao;
 import br.com.mantensy.enums.EventoNotificacao;
@@ -125,6 +130,51 @@ class NotificacaoReservaServiceTests {
 		assertEquals(CanalNotificacao.TELEGRAM, lote.canal());
 	}
 
+	@Test
+	void dezAlertasTelegramDevemReservarOitoEDeixarDoisPendentes() {
+		NotificacaoReservaService service = criarService(5, 50);
+		List<Notificacao> notificacoes = criarNotificacoesAlerta(10, usuario, 1L);
+		notificacoes.forEach(notificacao -> {
+			notificacao.setCanal(CanalNotificacao.TELEGRAM);
+			notificacao.setDestino("12345");
+			adicionarDadosAlerta(notificacao, "Item " + notificacao.getId());
+		});
+		prepararPrimeira(notificacoes.getFirst());
+		when(notificacaoRepository.findAgrupaveisDoGrupoParaProcessamento(
+				any(), any(), any(), anyCollection(), any(), any(), any(), any()))
+				.thenReturn(notificacoes.subList(1, 8));
+
+		LoteNotificacao lote = service.reservarProximoLote().orElseThrow();
+
+		assertEquals(8, lote.notificacoes().size());
+		assertEquals(StatusNotificacao.PENDENTE, notificacoes.get(8).getStatus());
+		assertEquals(StatusNotificacao.PENDENTE, notificacoes.get(9).getStatus());
+	}
+
+	@Test
+	void notificacaoQueNaoCabeDevePermanecerPendenteParaOutroLote() {
+		FormatadorMensagemTelegram formatador = new FormatadorMensagemTelegram();
+		List<Notificacao> notificacoes = criarNotificacoesAlerta(2, usuario, 1L);
+		notificacoes.forEach(notificacao -> {
+			notificacao.setCanal(CanalNotificacao.TELEGRAM);
+			notificacao.setDestino("12345");
+			adicionarDadosAlerta(notificacao, "Item preventivo ".repeat(15) + notificacao.getId());
+		});
+		int tamanhoPrimeira = formatador.formatar(List.of(notificacoes.getFirst())).length();
+		NotificacaoReservaService service = new NotificacaoReservaService(
+				notificacaoRepository, usuarioRepository, new AgrupadorNotificacoes(), formatador,
+				clock, 5, 50, 8, tamanhoPrimeira);
+		prepararPrimeira(notificacoes.getFirst());
+		when(notificacaoRepository.findAgrupaveisDoGrupoParaProcessamento(
+				any(), any(), any(), anyCollection(), any(), any(), any(), any()))
+				.thenReturn(List.of(notificacoes.get(1)));
+
+		LoteNotificacao lote = service.reservarProximoLote().orElseThrow();
+
+		assertEquals(1, lote.notificacoes().size());
+		assertEquals(StatusNotificacao.PENDENTE, notificacoes.get(1).getStatus());
+	}
+
 	private void prepararPrimeira(Notificacao primeira) {
 		when(notificacaoRepository.findPrimeiraElegivelParaProcessamento(
 				eq(StatusNotificacao.PENDENTE), any(), any(), anyCollection(), any()))
@@ -140,9 +190,12 @@ class NotificacaoReservaServiceTests {
 				notificacaoRepository,
 				usuarioRepository,
 				new AgrupadorNotificacoes(),
+				new FormatadorMensagemTelegram(),
 				clock,
 				janelaSegundos,
-				maxAlertas);
+				maxAlertas,
+				8,
+				3800);
 	}
 
 	private List<Notificacao> criarNotificacoesAlerta(
@@ -179,5 +232,24 @@ class NotificacaoReservaServiceTests {
 		novoUsuario.setNome("Usuário " + id);
 		novoUsuario.setEmail("usuario" + id + "@email.com");
 		return novoUsuario;
+	}
+
+	private void adicionarDadosAlerta(Notificacao notificacao, String nomeItem) {
+		Veiculo veiculo = new Veiculo();
+		veiculo.setId(10L);
+		veiculo.setMarca("Volkswagen");
+		veiculo.setModelo("Polo");
+		veiculo.setPlaca("ABC1D23");
+		veiculo.setQuilometragemAtual(72500);
+		RegistroVeiculo registro = new RegistroVeiculo();
+		registro.setVeiculo(veiculo);
+		ItemRegistro item = new ItemRegistro();
+		item.setRegistro(registro);
+		item.setNomeItem(nomeItem);
+		item.setQuilometragemLimite(75000);
+		Alerta alerta = new Alerta();
+		alerta.setItemOrigem(item);
+		alerta.setMotivo(MotivoAlerta.QUILOMETRAGEM);
+		notificacao.setAlerta(alerta);
 	}
 }

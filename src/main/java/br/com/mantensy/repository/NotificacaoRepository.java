@@ -120,4 +120,20 @@ public interface NotificacaoRepository extends JpaRepository<Notificacao, Long> 
 			@Param("limite") LocalDateTime limite,
 			@Param("agora") LocalDateTime agora,
 			@Param("erro") String erro);
+
+	@Modifying
+	@Query("""
+			update Notificacao n
+			set n.status = :cancelada,
+			    n.dataProximaTentativa = null,
+			    n.ultimoErro = null
+			where n.usuarioDestinatario.id = :usuarioId
+			  and n.canal = :canal
+			  and n.status = :pendente
+			""")
+	int cancelarPendentesDoUsuarioECanal(
+			@Param("usuarioId") Long usuarioId,
+			@Param("canal") CanalNotificacao canal,
+			@Param("pendente") StatusNotificacao pendente,
+			@Param("cancelada") StatusNotificacao cancelada);
 }

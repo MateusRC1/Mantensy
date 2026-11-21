@@ -9,6 +9,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import br.com.mantensy.exception.FalhaPermanenteNotificacaoException;
+import br.com.mantensy.exception.FalhaTelegramException;
 
 @Component
 @ConditionalOnProperty(
@@ -55,6 +56,13 @@ public class NotificacaoWorker {
 					notificacaoIds.size(),
 					exception.getClass().getSimpleName());
 			processamentoService.registrarFalhaPermanente(notificacaoIds, ERRO_PERMANENTE);
+		}
+		catch (FalhaTelegramException exception) {
+			LOGGER.warn("Falha temporária no lote Telegram de {} notificações.", notificacaoIds.size());
+			processamentoService.registrarFalhaTemporaria(
+					notificacaoIds,
+					ERRO_TEMPORARIO,
+					exception.getRetryAfter());
 		}
 		catch (Exception exception) {
 			LOGGER.warn(

@@ -15,6 +15,18 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 @RestControllerAdvice
 public class TratadorGlobalExcecoes {
 
+	@ExceptionHandler(IntegracaoTelegramIndisponivelException.class)
+	public ResponseEntity<RespostaErro> tratarIntegracaoTelegramIndisponivel(
+			IntegracaoTelegramIndisponivelException exception) {
+		HttpStatus status = HttpStatus.SERVICE_UNAVAILABLE;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Serviço temporariamente indisponível",
+				exception.getMessage(),
+				Map.of());
+		return ResponseEntity.status(status).body(resposta);
+	}
+
 	@ExceptionHandler(HttpMessageNotReadableException.class)
 	public ResponseEntity<RespostaErro> tratarCorpoInvalido(HttpMessageNotReadableException exception) {
 		HttpStatus status = HttpStatus.BAD_REQUEST;

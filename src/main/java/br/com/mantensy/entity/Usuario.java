@@ -1,7 +1,10 @@
 package br.com.mantensy.entity;
 
+import java.time.LocalDateTime;
+
 import br.com.mantensy.enums.TipoUsuario;
 import jakarta.persistence.Column;
+import jakarta.persistence.CheckConstraint;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -11,7 +14,18 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 @Entity
-@Table(name = "usuario")
+@Table(name = "usuario", check = {
+		@CheckConstraint(name = "ck_usuario_telegram_proprietario",
+				constraint = "telegram_chat_id is null or tipo_usuario = 'PROPRIETARIO'"),
+		@CheckConstraint(name = "ck_usuario_telegram_estado", constraint = """
+				(telegram_chat_id is null and (
+					(telegram_data_vinculo is null and telegram_data_desvinculo is null)
+					or (telegram_data_vinculo is not null and telegram_data_desvinculo is not null)
+				))
+				or (telegram_chat_id is not null and telegram_data_vinculo is not null
+					and telegram_data_desvinculo is null)
+				""")
+})
 public class Usuario {
 
 	@Id
@@ -39,6 +53,15 @@ public class Usuario {
 
 	@Column(name = "email_pendente")
 	private String emailPendente;
+
+	@Column(name = "telegram_chat_id", unique = true, length = 30)
+	private String telegramChatId;
+
+	@Column(name = "telegram_data_vinculo")
+	private LocalDateTime telegramDataVinculo;
+
+	@Column(name = "telegram_data_desvinculo")
+	private LocalDateTime telegramDataDesvinculo;
 
 	public Usuario() {
 	}
@@ -109,5 +132,29 @@ public class Usuario {
 
 	public void setEmailPendente(String emailPendente) {
 		this.emailPendente = emailPendente;
+	}
+
+	public String getTelegramChatId() {
+		return telegramChatId;
+	}
+
+	public void setTelegramChatId(String telegramChatId) {
+		this.telegramChatId = telegramChatId;
+	}
+
+	public LocalDateTime getTelegramDataVinculo() {
+		return telegramDataVinculo;
+	}
+
+	public void setTelegramDataVinculo(LocalDateTime telegramDataVinculo) {
+		this.telegramDataVinculo = telegramDataVinculo;
+	}
+
+	public LocalDateTime getTelegramDataDesvinculo() {
+		return telegramDataDesvinculo;
+	}
+
+	public void setTelegramDataDesvinculo(LocalDateTime telegramDataDesvinculo) {
+		this.telegramDataDesvinculo = telegramDataDesvinculo;
 	}
 }

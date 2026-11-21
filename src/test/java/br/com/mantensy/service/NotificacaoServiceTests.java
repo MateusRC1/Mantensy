@@ -18,15 +18,12 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import br.com.mantensy.entity.Notificacao;
 import br.com.mantensy.entity.Alerta;
 import br.com.mantensy.entity.Usuario;
-import br.com.mantensy.entity.IntegracaoTelegram;
 import br.com.mantensy.enums.CanalNotificacao;
 import br.com.mantensy.enums.EventoNotificacao;
 import br.com.mantensy.enums.StatusNotificacao;
 import br.com.mantensy.enums.TipoUsuario;
 import br.com.mantensy.repository.NotificacaoRepository;
-import br.com.mantensy.repository.IntegracaoTelegramRepository;
 import java.util.List;
-import java.util.Optional;
 import org.mockito.ArgumentCaptor;
 
 @ExtendWith(MockitoExtension.class)
@@ -34,14 +31,12 @@ class NotificacaoServiceTests {
 
 	@Mock
 	private NotificacaoRepository notificacaoRepository;
-	@Mock
-	private IntegracaoTelegramRepository integracaoTelegramRepository;
 
 	@Test
 	void deveRegistrarConfirmacaoPendenteComChaveIdempotenteVersionada() {
 		Clock clock = Clock.fixed(Instant.parse("2026-11-19T20:00:00Z"), ZoneOffset.UTC);
 		NotificacaoService service = new NotificacaoService(
-				notificacaoRepository, integracaoTelegramRepository, clock);
+				notificacaoRepository, clock);
 		Usuario usuario = new Usuario();
 		usuario.setId(15L);
 		usuario.setEmail("usuario@email.com");
@@ -65,7 +60,7 @@ class NotificacaoServiceTests {
 	void deveVersionarReenvioEAlteracaoSemReutilizarChave() {
 		Clock clock = Clock.fixed(Instant.parse("2026-11-20T20:00:00Z"), ZoneOffset.UTC);
 		NotificacaoService service = new NotificacaoService(
-				notificacaoRepository, integracaoTelegramRepository, clock);
+				notificacaoRepository, clock);
 		Usuario usuario = new Usuario();
 		usuario.setId(15L);
 		usuario.setEmail("usuario@email.com");
@@ -89,7 +84,7 @@ class NotificacaoServiceTests {
 	void deveRegistrarAlertaComChaveDeterministicaERelacionamento() {
 		Clock clock = Clock.fixed(Instant.parse("2026-11-20T20:00:00Z"), ZoneOffset.UTC);
 		NotificacaoService service = new NotificacaoService(
-				notificacaoRepository, integracaoTelegramRepository, clock);
+				notificacaoRepository, clock);
 		Usuario usuario = new Usuario();
 		usuario.setId(15L);
 		Alerta alerta = new Alerta();
@@ -112,19 +107,14 @@ class NotificacaoServiceTests {
 	void deveRegistrarEmailETelegramComChavesIndependentesQuandoIntegracaoAtiva() {
 		Clock clock = Clock.fixed(Instant.parse("2026-11-20T20:00:00Z"), ZoneOffset.UTC);
 		NotificacaoService service = new NotificacaoService(
-				notificacaoRepository, integracaoTelegramRepository, clock);
+				notificacaoRepository, clock);
 		Usuario usuario = new Usuario();
 		usuario.setId(15L);
 		usuario.setAtivo(true);
 		usuario.setTipoUsuario(TipoUsuario.PROPRIETARIO);
 		Alerta alerta = new Alerta();
 		alerta.setId(42L);
-		IntegracaoTelegram integracao = new IntegracaoTelegram();
-		integracao.setUsuario(usuario);
-		integracao.setChatId("998877");
-		integracao.setAtivo(true);
-		when(integracaoTelegramRepository.findByUsuarioIdAndAtivoTrue(15L))
-				.thenReturn(Optional.of(integracao));
+		usuario.setTelegramChatId("998877");
 		when(notificacaoRepository.save(org.mockito.ArgumentMatchers.any()))
 				.thenAnswer(invocacao -> invocacao.getArgument(0));
 

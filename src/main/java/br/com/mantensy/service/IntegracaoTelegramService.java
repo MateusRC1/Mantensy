@@ -2,28 +2,30 @@ package br.com.mantensy.service;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import br.com.mantensy.dto.StatusIntegracaoTelegramResponse;
 import br.com.mantensy.dto.VinculoTelegramResponse;
-import br.com.mantensy.entity.IntegracaoTelegram;
-import br.com.mantensy.entity.TokenVinculoTelegram;
+import br.com.mantensy.entity.TokenUsuario;
 import br.com.mantensy.entity.Usuario;
 import br.com.mantensy.enums.CanalNotificacao;
+import br.com.mantensy.enums.FinalidadeTokenUsuario;
 import br.com.mantensy.enums.StatusNotificacao;
 import br.com.mantensy.enums.TipoUsuario;
 import br.com.mantensy.exception.AcessoNegadoException;
 import br.com.mantensy.exception.IntegracaoTelegramIndisponivelException;
 import br.com.mantensy.exception.UsuarioNaoEncontradoException;
-import br.com.mantensy.repository.IntegracaoTelegramRepository;
 import br.com.mantensy.repository.NotificacaoRepository;
-import br.com.mantensy.repository.TokenVinculoTelegramRepository;
+import br.com.mantensy.repository.TokenUsuarioCandidato;
+import br.com.mantensy.repository.TokenUsuarioRepository;
 import br.com.mantensy.repository.UsuarioRepository;
 
 @Service
@@ -32,10 +34,10 @@ public class IntegracaoTelegramService {
 	private static final Pattern FORMATO_TOKEN = Pattern.compile("^[A-Za-z0-9_-]{43}$");
 	private static final Pattern FORMATO_USERNAME = Pattern.compile("^[A-Za-z0-9_]{5,32}$");
 
-	private final IntegracaoTelegramRepository integracaoRepository;
-	private final TokenVinculoTelegramRepository tokenRepository;
+	private final TokenUsuarioRepository tokenRepository;
 	private final NotificacaoRepository notificacaoRepository;
 	private final UsuarioRepository usuarioRepository;
+	private final VinculoTelegramTransacionalService vinculoTransacionalService;
 	private final UsuarioAutenticadoService usuarioAutenticadoService;
 	private final GeradorTokenVinculoTelegram geradorToken;
 	private final Clock clock;
@@ -44,10 +46,10 @@ public class IntegracaoTelegramService {
 	private final long expiracaoMinutos;
 
 	public IntegracaoTelegramService(
-			IntegracaoTelegramRepository integracaoRepository,
-			TokenVinculoTelegramRepository tokenRepository,
+			TokenUsuarioRepository tokenRepository,
 			NotificacaoRepository notificacaoRepository,
 			UsuarioRepository usuarioRepository,
+			VinculoTelegramTransacionalService vinculoTransacionalService,
 			UsuarioAutenticadoService usuarioAutenticadoService,
 			GeradorTokenVinculoTelegram geradorToken,
 			Clock clock,
@@ -57,10 +59,10 @@ public class IntegracaoTelegramService {
 		if (expiracaoMinutos <= 0) {
 			throw new IllegalStateException("A validade do vínculo Telegram deve ser maior que zero.");
 		}
-		this.integracaoRepository = integracaoRepository;
 		this.tokenRepository = tokenRepository;
 		this.notificacaoRepository = notificacaoRepository;
 		this.usuarioRepository = usuarioRepository;
+		this.vinculoTransacionalService = vinculoTransacionalService;
 		this.usuarioAutenticadoService = usuarioAutenticadoService;
 		this.geradorToken = geradorToken;
 		this.clock = clock;
@@ -78,11 +80,13 @@ public class IntegracaoTelegramService {
 		validarProprietarioAtivo(usuario);
 
 		LocalDateTime agora = LocalDateTime.now(clock);
-		tokenRepository.revogarValidosDoUsuario(usuario.getId(), agora);
+		revogarTokensPendentes(usuario.getId(), agora);
 		GeradorTokenVinculoTelegram.TokenGerado tokenGerado = geradorToken.gerar();
-		TokenVinculoTelegram token = new TokenVinculoTelegram();
+		TokenUsuario token = new TokenUsuario();
 		token.setUsuario(usuario);
 		token.setTokenHash(tokenGerado.tokenHash());
+		token.setFinalidade(FinalidadeTokenUsuario.VINCULO_TELEGRAM);
+		token.setEmailDestino(null);
 		token.setDataCriacao(agora);
 		token.setDataExpiracao(agora.plusMinutes(expiracaoMinutos));
 		tokenRepository.save(token);
@@ -95,21 +99,20 @@ public class IntegracaoTelegramService {
 	public StatusIntegracaoTelegramResponse consultarStatus() {
 		Usuario usuario = usuarioAutenticadoService.getUsuario();
 		validarProprietarioAtivo(usuario);
-		return integracaoRepository.findByUsuarioIdAndAtivoTrue(usuario.getId())
-				.map(integracao -> new StatusIntegracaoTelegramResponse(
-						true,
-						integracao.getDataVinculo()))
-				.orElseGet(() -> new StatusIntegracaoTelegramResponse(false, null));
+		return new StatusIntegracaoTelegramResponse(
+				usuario.getTelegramChatId() != null,
+				usuario.getTelegramChatId() == null ? null : usuario.getTelegramDataVinculo());
 	}
 
 	@Transactional
 	public void desconectarUsuarioAutenticado() {
-		Usuario usuario = usuarioAutenticadoService.getUsuario();
+		Usuario usuarioAutenticado = usuarioAutenticadoService.getUsuario();
+		Usuario usuario = usuarioRepository.findByIdParaAtualizacao(usuarioAutenticado.getId())
+				.orElseThrow(() -> new UsuarioNaoEncontradoException(usuarioAutenticado.getId()));
 		validarProprietarioAtivo(usuario);
-		desativarDoUsuario(usuario.getId());
+		desativar(usuario);
 	}
 
-	@Transactional
 	public ResultadoVinculo vincular(String tokenPuro, String chatId, String tipoChat) {
 		if (tokenPuro == null || !FORMATO_TOKEN.matcher(tokenPuro).matches()) {
 			return ResultadoVinculo.TOKEN_INVALIDO;
@@ -119,92 +122,62 @@ public class IntegracaoTelegramService {
 		}
 
 		String tokenHash = geradorToken.calcularHash(tokenPuro);
-		Optional<TokenVinculoTelegram> tokenEncontrado = tokenRepository
-				.findByTokenHashParaAtualizacao(tokenHash);
-		if (tokenEncontrado.isEmpty()) {
+		Optional<TokenUsuarioCandidato> candidato = tokenRepository.findCandidatoByTokenHash(tokenHash);
+		if (candidato.isEmpty()) {
 			return ResultadoVinculo.TOKEN_INVALIDO;
 		}
 
-		TokenVinculoTelegram token = tokenEncontrado.get();
-		LocalDateTime agora = LocalDateTime.now(clock);
-		if (token.getDataUtilizacao() != null
-				|| token.getDataRevogacao() != null
-				|| !agora.isBefore(token.getDataExpiracao())) {
-			return ResultadoVinculo.TOKEN_INVALIDO;
+		try {
+			return vinculoTransacionalService.vincular(candidato.get(), tokenHash, chatId);
 		}
-
-		Usuario usuario = usuarioRepository.findByIdParaAtualizacao(token.getUsuario().getId())
-				.orElse(null);
-		if (usuario == null || !Boolean.TRUE.equals(usuario.getAtivo())
-				|| usuario.getTipoUsuario() != TipoUsuario.PROPRIETARIO) {
-			return ResultadoVinculo.USUARIO_INVALIDO;
-		}
-
-		Optional<IntegracaoTelegram> integracaoDoChat = integracaoRepository
-				.findAtivaByChatIdParaAtualizacao(chatId);
-		if (integracaoDoChat.isPresent()
-				&& !integracaoDoChat.get().getUsuario().getId().equals(usuario.getId())) {
+		catch (DataIntegrityViolationException exception) {
 			return ResultadoVinculo.CHAT_VINCULADO_A_OUTRO_USUARIO;
 		}
-
-		IntegracaoTelegram integracao = integracaoRepository
-				.findByUsuarioIdParaAtualizacao(usuario.getId())
-				.orElseGet(IntegracaoTelegram::new);
-		if (integracao.getId() != null
-				&& Boolean.TRUE.equals(integracao.getAtivo())
-				&& !chatId.equals(integracao.getChatId())) {
-			cancelarPendentes(usuario.getId());
-		}
-		integracao.setUsuario(usuario);
-		integracao.setChatId(chatId);
-		integracao.setAtivo(true);
-		integracao.setDataVinculo(agora);
-		integracao.setDataDesvinculo(null);
-		integracaoRepository.save(integracao);
-		token.setDataUtilizacao(agora);
-		return ResultadoVinculo.SUCESSO;
 	}
 
 	@Transactional(readOnly = true)
 	public boolean estaVinculado(String chatId) {
-		return integracaoRepository.findByChatIdAndAtivoTrue(chatId).isPresent();
+		return usuarioRepository.findByTelegramChatId(chatId).isPresent();
 	}
 
 	@Transactional
 	public boolean desconectarPorChat(String chatId) {
-		Optional<IntegracaoTelegram> integracao = integracaoRepository
-				.findAtivaByChatIdParaAtualizacao(chatId);
-		if (integracao.isEmpty()) {
+		Optional<Usuario> usuario = usuarioRepository.findByTelegramChatIdParaAtualizacao(chatId);
+		if (usuario.isEmpty()) {
 			return false;
 		}
-		desativar(integracao.get());
+		desativar(usuario.get());
 		return true;
 	}
 
 	@Transactional(propagation = Propagation.REQUIRES_NEW)
 	public void desativarDestinoInvalido(Long usuarioId, String chatId) {
-		integracaoRepository.findByUsuarioIdParaAtualizacao(usuarioId)
-				.filter(integracao -> Boolean.TRUE.equals(integracao.getAtivo()))
-				.filter(integracao -> chatId.equals(integracao.getChatId()))
+		usuarioRepository.findByIdParaAtualizacao(usuarioId)
+				.filter(usuario -> chatId.equals(usuario.getTelegramChatId()))
 				.ifPresent(this::desativar);
 	}
 
 	@Transactional(readOnly = true)
-	public Optional<IntegracaoTelegram> buscarAtivaDoUsuario(Long usuarioId) {
-		return integracaoRepository.findByUsuarioIdAndAtivoTrue(usuarioId);
+	public Optional<Usuario> buscarAtivaDoUsuario(Long usuarioId) {
+		return usuarioRepository.findById(usuarioId)
+				.filter(usuario -> usuario.getTelegramChatId() != null);
 	}
 
-	private void desativarDoUsuario(Long usuarioId) {
-		integracaoRepository.findByUsuarioIdParaAtualizacao(usuarioId)
-				.filter(integracao -> Boolean.TRUE.equals(integracao.getAtivo()))
-				.ifPresent(this::desativar);
+	private void desativar(Usuario usuario) {
+		if (usuario.getTelegramChatId() == null) {
+			return;
+		}
+		cancelarPendentes(usuario.getId());
+		usuario.setTelegramChatId(null);
+		usuario.setTelegramDataDesvinculo(LocalDateTime.now(clock));
 	}
 
-	private void desativar(IntegracaoTelegram integracao) {
-		cancelarPendentes(integracao.getUsuario().getId());
-		integracao.setAtivo(false);
-		integracao.setDataDesvinculo(LocalDateTime.now(clock));
-		integracao.setChatId(null);
+	private void revogarTokensPendentes(Long usuarioId, LocalDateTime agora) {
+		List<TokenUsuario> tokens = tokenRepository
+				.findByUsuarioIdAndFinalidadeAndDataUtilizacaoIsNullAndDataRevogacaoIsNull(
+						usuarioId,
+						FinalidadeTokenUsuario.VINCULO_TELEGRAM);
+		tokens.forEach(token -> token.setDataRevogacao(agora));
 	}
 
 	private void cancelarPendentes(Long usuarioId) {

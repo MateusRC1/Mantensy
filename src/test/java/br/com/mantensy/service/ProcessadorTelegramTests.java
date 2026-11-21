@@ -18,7 +18,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import br.com.mantensy.entity.Alerta;
-import br.com.mantensy.entity.IntegracaoTelegram;
 import br.com.mantensy.entity.ItemRegistro;
 import br.com.mantensy.entity.Notificacao;
 import br.com.mantensy.entity.RegistroVeiculo;
@@ -48,11 +47,8 @@ class ProcessadorTelegramTests {
 						EventoNotificacao.ALERTA_VENCIDO, "Óleo 5W-30 Sintético"),
 				notificacao(3L, usuario, veiculo(20L, "Chevrolet", "Onix", "DEF2G34"),
 						EventoNotificacao.ALERTA_VENCIDO, "Filtro de óleo"));
-		IntegracaoTelegram integracao = new IntegracaoTelegram();
-		integracao.setUsuario(usuario);
-		integracao.setChatId("12345");
-		integracao.setAtivo(true);
-		when(integracaoService.buscarAtivaDoUsuario(1L)).thenReturn(Optional.of(integracao));
+		usuario.setTelegramChatId("12345");
+		when(integracaoService.buscarAtivaDoUsuario(1L)).thenReturn(Optional.of(usuario));
 		ProcessadorTelegram processador = new ProcessadorTelegram(
 				telegramClient, integracaoService, new FormatadorMensagemTelegram(), 3800);
 
@@ -73,11 +69,8 @@ class ProcessadorTelegramTests {
 		List<Notificacao> notificacoes = List.of(notificacao(
 				1L, usuario, veiculo(10L, "Volkswagen", "Polo", "ABC1D23"),
 				EventoNotificacao.ALERTA_VENCIDO, "Óleo"));
-		IntegracaoTelegram integracao = new IntegracaoTelegram();
-		integracao.setUsuario(usuario);
-		integracao.setChatId("12345");
-		integracao.setAtivo(true);
-		when(integracaoService.buscarAtivaDoUsuario(1L)).thenReturn(Optional.of(integracao));
+		usuario.setTelegramChatId("12345");
+		when(integracaoService.buscarAtivaDoUsuario(1L)).thenReturn(Optional.of(usuario));
 		doThrow(new FalhaTelegramException(
 				FalhaTelegramException.Tipo.DESTINO_INVALIDO, "sanitizada"))
 				.when(telegramClient).enviarMensagem(

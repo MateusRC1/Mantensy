@@ -16,6 +16,8 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
 
 	Optional<Usuario> findByEmail(String email);
 
+	Optional<Usuario> findByTelegramChatId(String telegramChatId);
+
 	boolean existsByEmailAndIdNot(String email, Long id);
 
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -25,4 +27,8 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select u from Usuario u where u.id = :id")
 	Optional<Usuario> findByIdParaAtualizacao(@Param("id") Long id);
+
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select u from Usuario u where u.telegramChatId = :chatId")
+	Optional<Usuario> findByTelegramChatIdParaAtualizacao(@Param("chatId") String chatId);
 }

@@ -10,21 +10,21 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-import br.com.mantensy.entity.TokenConfirmacaoEmail;
+import br.com.mantensy.entity.TokenUsuario;
 import br.com.mantensy.entity.Usuario;
-import br.com.mantensy.enums.FinalidadeTokenConfirmacaoEmail;
+import br.com.mantensy.enums.FinalidadeTokenUsuario;
 import br.com.mantensy.exception.EmailConfirmacaoIndisponivelException;
 import br.com.mantensy.exception.FalhaPermanenteNotificacaoException;
 import br.com.mantensy.exception.TokenConfirmacaoEmailInvalidoException;
 import br.com.mantensy.exception.UsuarioNaoEncontradoException;
-import br.com.mantensy.repository.TokenConfirmacaoEmailCandidato;
-import br.com.mantensy.repository.TokenConfirmacaoEmailRepository;
+import br.com.mantensy.repository.TokenUsuarioCandidato;
+import br.com.mantensy.repository.TokenUsuarioRepository;
 import br.com.mantensy.repository.UsuarioRepository;
 
 @Service
 public class TokenConfirmacaoEmailService {
 
-	private final TokenConfirmacaoEmailRepository tokenRepository;
+	private final TokenUsuarioRepository tokenRepository;
 	private final UsuarioRepository usuarioRepository;
 	private final GeradorTokenConfirmacaoEmail geradorToken;
 	private final IdentificadorTokenConfirmacaoEmail identificadorToken;
@@ -32,7 +32,7 @@ public class TokenConfirmacaoEmailService {
 	private final long expiracaoHoras;
 
 	public TokenConfirmacaoEmailService(
-			TokenConfirmacaoEmailRepository tokenRepository,
+			TokenUsuarioRepository tokenRepository,
 			UsuarioRepository usuarioRepository,
 			GeradorTokenConfirmacaoEmail geradorToken,
 			IdentificadorTokenConfirmacaoEmail identificadorToken,
@@ -51,17 +51,17 @@ public class TokenConfirmacaoEmailService {
 
 	@Transactional
 	public TokenGerado gerarParaEnvioCadastro(Long usuarioId, String emailDestino) {
-		return gerarParaEnvio(usuarioId, FinalidadeTokenConfirmacaoEmail.CADASTRO, emailDestino);
+		return gerarParaEnvio(usuarioId, FinalidadeTokenUsuario.CONFIRMACAO_CADASTRO, emailDestino);
 	}
 
 	@Transactional
 	public TokenGerado gerarParaEnvioAlteracaoEmail(Long usuarioId, String emailDestino) {
-		return gerarParaEnvio(usuarioId, FinalidadeTokenConfirmacaoEmail.ALTERACAO_EMAIL, emailDestino);
+		return gerarParaEnvio(usuarioId, FinalidadeTokenUsuario.CONFIRMACAO_ALTERACAO_EMAIL, emailDestino);
 	}
 
 	private TokenGerado gerarParaEnvio(
 			Long usuarioId,
-			FinalidadeTokenConfirmacaoEmail finalidade,
+			FinalidadeTokenUsuario finalidade,
 			String emailDestino) {
 		Usuario usuario = usuarioRepository.findByIdParaAtualizacao(usuarioId)
 				.orElseThrow(() -> new UsuarioNaoEncontradoException(usuarioId));
@@ -71,7 +71,7 @@ public class TokenConfirmacaoEmailService {
 		LocalDateTime expiracao = agora.plusHours(expiracaoHoras);
 		revogarTokensPendentes(usuarioId, finalidade, agora);
 
-		TokenConfirmacaoEmail token = new TokenConfirmacaoEmail();
+		TokenUsuario token = new TokenUsuario();
 		token.setUsuario(usuario);
 		token.setTokenHash(identificadorToken.gerarHash(tokenPuro));
 		token.setFinalidade(finalidade);
@@ -86,20 +86,20 @@ public class TokenConfirmacaoEmailService {
 	@Transactional
 	public void confirmar(String tokenPuro) {
 		String tokenHash = identificadorToken.gerarHash(tokenPuro);
-		TokenConfirmacaoEmailCandidato candidato = tokenRepository.findCandidatoByTokenHash(tokenHash)
+		TokenUsuarioCandidato candidato = tokenRepository.findCandidatoByTokenHash(tokenHash)
 				.orElseThrow(TokenConfirmacaoEmailInvalidoException::new);
 
 		Usuario usuario = usuarioRepository.findByIdParaAtualizacao(candidato.getUsuarioId())
 				.orElseThrow(TokenConfirmacaoEmailInvalidoException::new);
-		TokenConfirmacaoEmail token = tokenRepository.findByIdParaAtualizacao(candidato.getId())
+		TokenUsuario token = tokenRepository.findByIdParaAtualizacao(candidato.getId())
 				.orElseThrow(TokenConfirmacaoEmailInvalidoException::new);
 		LocalDateTime agora = LocalDateTime.now(clock);
 
 		validarToken(token, agora);
-		if (token.getFinalidade() == FinalidadeTokenConfirmacaoEmail.CADASTRO) {
+		if (token.getFinalidade() == FinalidadeTokenUsuario.CONFIRMACAO_CADASTRO) {
 			confirmarCadastro(usuario, token);
 		}
-		else if (token.getFinalidade() == FinalidadeTokenConfirmacaoEmail.ALTERACAO_EMAIL) {
+		else if (token.getFinalidade() == FinalidadeTokenUsuario.CONFIRMACAO_ALTERACAO_EMAIL) {
 			confirmarAlteracaoEmail(usuario, token);
 		}
 		else {
@@ -110,7 +110,7 @@ public class TokenConfirmacaoEmailService {
 		revogarOutrosTokens(usuario.getId(), token.getId(), token.getFinalidade(), agora);
 	}
 
-	private void validarToken(TokenConfirmacaoEmail token, LocalDateTime agora) {
+	private void validarToken(TokenUsuario token, LocalDateTime agora) {
 		if (token.getDataUtilizacao() != null
 				|| token.getDataRevogacao() != null
 				|| !agora.isBefore(token.getDataExpiracao())) {
@@ -118,15 +118,15 @@ public class TokenConfirmacaoEmailService {
 		}
 	}
 
-	private void confirmarCadastro(Usuario usuario, TokenConfirmacaoEmail token) {
-		if (token.getEmailDestino() != null
-				&& !token.getEmailDestino().equals(NormalizadorEmail.normalizar(usuario.getEmail()))) {
+	private void confirmarCadastro(Usuario usuario, TokenUsuario token) {
+		if (token.getEmailDestino() == null
+				|| !token.getEmailDestino().equals(NormalizadorEmail.normalizar(usuario.getEmail()))) {
 			throw new TokenConfirmacaoEmailInvalidoException();
 		}
 		usuario.setEmailVerificado(true);
 	}
 
-	private void confirmarAlteracaoEmail(Usuario usuario, TokenConfirmacaoEmail token) {
+	private void confirmarAlteracaoEmail(Usuario usuario, TokenUsuario token) {
 		String emailDestino = NormalizadorEmail.normalizar(token.getEmailDestino());
 		String emailPendente = NormalizadorEmail.normalizar(usuario.getEmailPendente());
 		if (emailDestino == null || !emailDestino.equals(emailPendente)) {
@@ -151,16 +151,16 @@ public class TokenConfirmacaoEmailService {
 	public void revogarTokensPendentesAlteracaoEmail(Long usuarioId) {
 		revogarTokensPendentes(
 				usuarioId,
-				FinalidadeTokenConfirmacaoEmail.ALTERACAO_EMAIL,
+				FinalidadeTokenUsuario.CONFIRMACAO_ALTERACAO_EMAIL,
 				LocalDateTime.now(clock));
 	}
 
 	private String definirDestino(
 			Usuario usuario,
-			FinalidadeTokenConfirmacaoEmail finalidade,
+			FinalidadeTokenUsuario finalidade,
 			String emailDestino) {
 		String destinoNormalizado = NormalizadorEmail.normalizar(emailDestino);
-		if (finalidade == FinalidadeTokenConfirmacaoEmail.CADASTRO) {
+		if (finalidade == FinalidadeTokenUsuario.CONFIRMACAO_CADASTRO) {
 			String emailAtual = NormalizadorEmail.normalizar(usuario.getEmail());
 			if (destinoNormalizado == null) {
 				return emailAtual;
@@ -180,9 +180,9 @@ public class TokenConfirmacaoEmailService {
 
 	private void revogarTokensPendentes(
 			Long usuarioId,
-			FinalidadeTokenConfirmacaoEmail finalidade,
+			FinalidadeTokenUsuario finalidade,
 			LocalDateTime agora) {
-		List<TokenConfirmacaoEmail> tokensPendentes = tokenRepository
+		List<TokenUsuario> tokensPendentes = tokenRepository
 				.findByUsuarioIdAndFinalidadeAndDataUtilizacaoIsNullAndDataRevogacaoIsNull(
 						usuarioId,
 						finalidade);
@@ -192,9 +192,9 @@ public class TokenConfirmacaoEmailService {
 	private void revogarOutrosTokens(
 			Long usuarioId,
 			Long tokenUtilizadoId,
-			FinalidadeTokenConfirmacaoEmail finalidade,
+			FinalidadeTokenUsuario finalidade,
 			LocalDateTime agora) {
-		List<TokenConfirmacaoEmail> tokensPendentes = tokenRepository
+		List<TokenUsuario> tokensPendentes = tokenRepository
 				.findByUsuarioIdAndFinalidadeAndDataUtilizacaoIsNullAndDataRevogacaoIsNull(
 						usuarioId,
 						finalidade);

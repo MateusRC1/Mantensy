@@ -1,6 +1,6 @@
 package br.com.mantensy.repository;
 
-public interface TokenConfirmacaoEmailCandidato {
+public interface TokenUsuarioCandidato {
 
 	Long getId();
 

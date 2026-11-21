@@ -17,12 +17,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
-import br.com.mantensy.entity.TokenConfirmacaoEmail;
+import br.com.mantensy.entity.TokenUsuario;
 import br.com.mantensy.entity.Usuario;
-import br.com.mantensy.enums.FinalidadeTokenConfirmacaoEmail;
+import br.com.mantensy.enums.FinalidadeTokenUsuario;
 import br.com.mantensy.enums.TipoUsuario;
 import br.com.mantensy.exception.TokenConfirmacaoEmailInvalidoException;
-import br.com.mantensy.repository.TokenConfirmacaoEmailRepository;
+import br.com.mantensy.repository.TokenUsuarioRepository;
 import br.com.mantensy.repository.UsuarioRepository;
 
 @SpringBootTest
@@ -32,7 +32,7 @@ class ConfirmacaoEmailConcorrenciaTests {
 	private TokenConfirmacaoEmailService tokenService;
 
 	@Autowired
-	private TokenConfirmacaoEmailRepository tokenRepository;
+	private TokenUsuarioRepository tokenRepository;
 
 	@Autowired
 	private UsuarioRepository usuarioRepository;
@@ -65,10 +65,10 @@ class ConfirmacaoEmailConcorrenciaTests {
 
 			assertEquals(1, sucessos);
 			assertTrue(usuarioRepository.findById(usuario.getId()).orElseThrow().isEmailEfetivamenteVerificado());
-			List<TokenConfirmacaoEmail> tokens = tokenRepository
+			List<TokenUsuario> tokens = tokenRepository
 					.findByUsuarioIdAndFinalidadeAndDataUtilizacaoIsNullAndDataRevogacaoIsNull(
 							usuario.getId(),
-							FinalidadeTokenConfirmacaoEmail.CADASTRO);
+							FinalidadeTokenUsuario.CONFIRMACAO_CADASTRO);
 			assertTrue(tokens.isEmpty());
 		}
 		finally {

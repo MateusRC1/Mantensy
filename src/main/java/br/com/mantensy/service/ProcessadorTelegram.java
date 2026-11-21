@@ -3,8 +3,8 @@ package br.com.mantensy.service;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-import br.com.mantensy.entity.IntegracaoTelegram;
 import br.com.mantensy.entity.Notificacao;
+import br.com.mantensy.entity.Usuario;
 import br.com.mantensy.enums.CanalNotificacao;
 import br.com.mantensy.exception.FalhaPermanenteNotificacaoException;
 import br.com.mantensy.exception.FalhaTelegramException;
@@ -48,9 +48,9 @@ public class ProcessadorTelegram implements ProcessadorNotificacao {
 				.anyMatch(notificacao -> !destino.equals(notificacao.getDestino()))) {
 			throw new FalhaPermanenteNotificacaoException("Destino Telegram ausente ou inconsistente.");
 		}
-		IntegracaoTelegram integracao = integracaoService
+		Usuario usuario = integracaoService
 				.buscarAtivaDoUsuario(lote.usuarioDestinatario().getId())
-				.filter(atual -> destino.equals(atual.getChatId()))
+				.filter(atual -> destino.equals(atual.getTelegramChatId()))
 				.orElseThrow(() -> new FalhaPermanenteNotificacaoException(
 						"Integração Telegram não está mais ativa."));
 		String mensagem = formatador.formatar(lote.notificacoes());
@@ -59,7 +59,7 @@ public class ProcessadorTelegram implements ProcessadorNotificacao {
 		}
 
 		try {
-			telegramClient.enviarMensagem(integracao.getChatId(), mensagem);
+			telegramClient.enviarMensagem(usuario.getTelegramChatId(), mensagem);
 		}
 		catch (FalhaTelegramException exception) {
 			if (exception.getTipo() == Tipo.DESTINO_INVALIDO) {

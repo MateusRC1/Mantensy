@@ -25,7 +25,7 @@ import br.com.mantensy.enums.TipoUsuario;
 import br.com.mantensy.exception.EmailConfirmacaoIndisponivelException;
 import br.com.mantensy.exception.TokenConfirmacaoEmailInvalidoException;
 import br.com.mantensy.repository.NotificacaoRepository;
-import br.com.mantensy.repository.TokenConfirmacaoEmailRepository;
+import br.com.mantensy.repository.TokenUsuarioRepository;
 import br.com.mantensy.repository.UsuarioRepository;
 
 @SpringBootTest
@@ -44,7 +44,7 @@ class AlteracaoEmailIntegracaoTests {
 	private NotificacaoRepository notificacaoRepository;
 
 	@Autowired
-	private TokenConfirmacaoEmailRepository tokenRepository;
+	private TokenUsuarioRepository tokenRepository;
 
 	@Autowired
 	private PasswordEncoder passwordEncoder;

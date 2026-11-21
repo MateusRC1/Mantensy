@@ -36,6 +36,8 @@ mantensy:
     expiracao-horas: ${MANTENSY_EMAIL_CONFIRMATION_EXPIRATION_HOURS:24}
     intervalo-reenvio-segundos: ${MANTENSY_EMAIL_CONFIRMATION_RESEND_SECONDS:60}
   notificacoes:
+    agrupamento-segundos: ${MANTENSY_NOTIFICACOES_AGRUPAMENTO_SEGUNDOS:5}
+    max-alertas-por-lote: ${MANTENSY_NOTIFICACOES_MAX_ALERTAS_POR_LOTE:50}
     worker:
       habilitado: ${MANTENSY_NOTIFICATIONS_WORKER_ENABLED:true}
       intervalo-ms: ${MANTENSY_NOTIFICATIONS_WORKER_INTERVAL_MS:5000}

@@ -1,6 +1,7 @@
 package br.com.mantensy.repository;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -9,6 +10,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.QueryHints;
 import org.springframework.data.repository.query.Param;
 
 import br.com.mantensy.entity.Notificacao;
@@ -16,6 +18,7 @@ import br.com.mantensy.enums.CanalNotificacao;
 import br.com.mantensy.enums.EventoNotificacao;
 import br.com.mantensy.enums.StatusNotificacao;
 import jakarta.persistence.LockModeType;
+import jakarta.persistence.QueryHint;
 
 public interface NotificacaoRepository extends JpaRepository<Notificacao, Long> {
 
@@ -33,23 +36,74 @@ public interface NotificacaoRepository extends JpaRepository<Notificacao, Long> 
 			EventoNotificacao evento,
 			CanalNotificacao canal);
 
-	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("""
 			select n
 			from Notificacao n
 			join fetch n.usuarioDestinatario
 			where n.status = :status
 			  and (n.dataProximaTentativa is null or n.dataProximaTentativa <= :agora)
+			  and (n.evento not in :eventosAgrupaveis or n.dataCriacao <= :limiteAgrupamento)
 			order by n.dataCriacao asc, n.id asc
 			""")
-	List<Notificacao> findProntasParaProcessamento(
+	List<Notificacao> findPrimeiraElegivelParaProcessamento(
 			@Param("status") StatusNotificacao status,
 			@Param("agora") LocalDateTime agora,
+			@Param("limiteAgrupamento") LocalDateTime limiteAgrupamento,
+			@Param("eventosAgrupaveis") Collection<EventoNotificacao> eventosAgrupaveis,
+			Pageable pageable);
+
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "-2"))
+	@Query("""
+			select n
+			from Notificacao n
+			join fetch n.usuarioDestinatario
+			where n.status = :status
+			  and (n.dataProximaTentativa is null or n.dataProximaTentativa <= :agora)
+			  and (n.evento not in :eventosAgrupaveis or n.dataCriacao <= :limiteAgrupamento)
+			  and n.usuarioDestinatario.id = :usuarioId
+			order by n.dataCriacao asc, n.id asc
+			""")
+	List<Notificacao> findPrimeiraElegivelDoUsuarioParaProcessamento(
+			@Param("status") StatusNotificacao status,
+			@Param("agora") LocalDateTime agora,
+			@Param("limiteAgrupamento") LocalDateTime limiteAgrupamento,
+			@Param("eventosAgrupaveis") Collection<EventoNotificacao> eventosAgrupaveis,
+			@Param("usuarioId") Long usuarioId,
+			Pageable pageable);
+
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "-2"))
+	@Query("""
+			select n
+			from Notificacao n
+			join fetch n.usuarioDestinatario
+			where n.status = :status
+			  and (n.dataProximaTentativa is null or n.dataProximaTentativa <= :agora)
+			  and n.dataCriacao <= :limiteAgrupamento
+			  and n.evento in :eventosAgrupaveis
+			  and n.usuarioDestinatario.id = :usuarioId
+			  and n.canal = :canal
+			  and n.id <> :notificacaoInicialId
+			order by n.dataCriacao asc, n.id asc
+			""")
+	List<Notificacao> findAgrupaveisDoGrupoParaProcessamento(
+			@Param("status") StatusNotificacao status,
+			@Param("agora") LocalDateTime agora,
+			@Param("limiteAgrupamento") LocalDateTime limiteAgrupamento,
+			@Param("eventosAgrupaveis") Collection<EventoNotificacao> eventosAgrupaveis,
+			@Param("usuarioId") Long usuarioId,
+			@Param("canal") CanalNotificacao canal,
+			@Param("notificacaoInicialId") Long notificacaoInicialId,
 			Pageable pageable);
 
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select n from Notificacao n where n.id = :id")
 	Optional<Notificacao> findByIdParaAtualizacao(@Param("id") Long id);
+
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select n from Notificacao n where n.id in :ids order by n.id")
+	List<Notificacao> findTodasPorIdParaAtualizacao(@Param("ids") Collection<Long> ids);
 
 	@Modifying
 	@Query("""

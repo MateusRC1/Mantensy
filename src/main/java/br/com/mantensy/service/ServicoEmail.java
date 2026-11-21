@@ -1,5 +1,7 @@
 package br.com.mantensy.service;
 
+import java.util.List;
+
 public interface ServicoEmail {
 
 	void enviarConfirmacaoCadastro(
@@ -14,7 +16,8 @@ public interface ServicoEmail {
 			String token,
 			long validadeHoras);
 
-	void enviarAlertaProximo(DadosEmailAlerta dados);
-
-	void enviarAlertaVencido(DadosEmailAlerta dados);
+	void enviarResumoAlertas(
+			String emailDestinatario,
+			String nomeDestinatario,
+			List<DadosEmailAlerta> alertas);
 }

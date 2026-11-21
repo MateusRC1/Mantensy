@@ -1,7 +1,14 @@
 package br.com.mantensy.service;
 
 import java.nio.charset.StandardCharsets;
+import java.text.NumberFormat;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -12,6 +19,7 @@ import org.springframework.web.util.HtmlUtils;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import br.com.mantensy.enums.MotivoAlerta;
+import br.com.mantensy.enums.EventoNotificacao;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 
@@ -21,9 +29,17 @@ public class ServicoEmailSmtp implements ServicoEmail {
 
 	private static final String ASSUNTO_CONFIRMACAO = "Confirme seu e-mail no Mantensy";
 	private static final String ASSUNTO_ALTERACAO = "Confirme a alteração do seu e-mail no Mantensy";
-	private static final String ASSUNTO_ALERTA_PROXIMO = "Mantensy — Manutenção próxima";
-	private static final String ASSUNTO_ALERTA_VENCIDO = "Mantensy — Manutenção vencida";
+	private static final String ASSUNTO_RESUMO_ALERTAS = "Mantensy — %d %s de manutenção";
 	private static final DateTimeFormatter FORMATADOR_DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+	private static final Comparator<DadosEmailAlerta> ORDENACAO_ALERTAS = Comparator
+			.comparingInt((DadosEmailAlerta dados) ->
+					dados.evento() == EventoNotificacao.ALERTA_VENCIDO ? 0 : 1)
+			.thenComparing(
+					DadosEmailAlerta::dataCriacao,
+					Comparator.nullsLast(Comparator.naturalOrder()))
+			.thenComparing(
+					DadosEmailAlerta::notificacaoId,
+					Comparator.nullsLast(Comparator.naturalOrder()));
 
 	private final JavaMailSender mailSender;
 	private final String remetente;
@@ -67,21 +83,20 @@ public class ServicoEmailSmtp implements ServicoEmail {
 	}
 
 	@Override
-	public void enviarAlertaProximo(DadosEmailAlerta dados) {
+	public void enviarResumoAlertas(
+			String emailDestinatario,
+			String nomeDestinatario,
+			List<DadosEmailAlerta> alertas) {
+		if (alertas == null || alertas.isEmpty()) {
+			throw new IllegalArgumentException("O resumo deve possuir ao menos um alerta.");
+		}
+		List<GrupoVeiculoEmail> veiculos = agruparPorVeiculo(alertas);
+		String substantivo = alertas.size() == 1 ? "alerta" : "alertas";
 		enviar(
-				dados.emailDestinatario(),
-				ASSUNTO_ALERTA_PROXIMO,
-				criarConteudoTextoAlerta(dados, false),
-				criarConteudoHtmlAlerta(dados, false));
-	}
-
-	@Override
-	public void enviarAlertaVencido(DadosEmailAlerta dados) {
-		enviar(
-				dados.emailDestinatario(),
-				ASSUNTO_ALERTA_VENCIDO,
-				criarConteudoTextoAlerta(dados, true),
-				criarConteudoHtmlAlerta(dados, true));
+				emailDestinatario,
+				ASSUNTO_RESUMO_ALERTAS.formatted(alertas.size(), substantivo),
+				criarConteudoTextoAlertas(nomeDestinatario, alertas.size(), veiculos),
+				criarConteudoHtmlAlertas(nomeDestinatario, alertas.size(), veiculos));
 	}
 
 	private void enviar(String emailDestinatario, String assunto, String texto, String html) {
@@ -98,7 +113,7 @@ public class ServicoEmailSmtp implements ServicoEmail {
 			mailSender.send(mensagem);
 		}
 		catch (MessagingException exception) {
-			throw new IllegalStateException("Não foi possível preparar a mensagem de confirmação.", exception);
+			throw new IllegalStateException("Não foi possível preparar a mensagem de e-mail.", exception);
 		}
 	}
 
@@ -189,33 +204,61 @@ public class ServicoEmailSmtp implements ServicoEmail {
 				""".formatted(nomeSeguro, linkSeguro, validadeHoras);
 	}
 
-	private String criarConteudoTextoAlerta(DadosEmailAlerta dados, boolean vencido) {
+	private String criarConteudoTextoAlertas(
+			String nomeDestinatario,
+			int quantidade,
+			List<GrupoVeiculoEmail> veiculos) {
 		StringBuilder conteudo = new StringBuilder();
 		conteudo.append("Mantensy\n\n")
-				.append("Olá, ").append(dados.nomeDestinatario()).append(".\n\n")
-				.append(vencido
-						? "A manutenção abaixo atingiu ou ultrapassou o limite recomendado.\n\n"
-						: "Uma manutenção do seu veículo está se aproximando do limite recomendado.\n\n")
-				.append("Veículo:\n")
-				.append(dados.marca()).append(" ").append(dados.modelo()).append("\n")
-				.append(dados.placa()).append("\n\n")
-				.append("Item:\n").append(dados.nomeItem()).append("\n\n")
-				.append("Motivo:\n").append(formatarMotivo(dados)).append("\n");
-		adicionarLimitesTexto(conteudo, dados);
+				.append("Olá, ").append(nomeDestinatario).append(".\n\n")
+				.append("Você possui ").append(quantidade)
+				.append(quantidade == 1 ? " alerta" : " alertas")
+				.append(" de manutenção.\n");
+		for (GrupoVeiculoEmail veiculo : veiculos) {
+			conteudo.append("\n================================\n\n")
+					.append(veiculo.marca()).append(" ").append(veiculo.modelo()).append("\n\n")
+					.append("Placa:\n").append(veiculo.placa()).append("\n\n")
+					.append("Quilometragem atual:\n")
+					.append(formatarQuilometragem(veiculo.quilometragemAtual())).append(" km\n");
+			adicionarCategoriaTexto(
+					conteudo,
+					"MANUTENÇÕES VENCIDAS",
+					veiculo.alertas().stream()
+							.filter(this::isVencido)
+							.toList());
+			adicionarCategoriaTexto(
+					conteudo,
+					"MANUTENÇÕES PRÓXIMAS",
+					veiculo.alertas().stream()
+							.filter(dados -> !isVencido(dados))
+							.toList());
+		}
 		return conteudo.toString();
 	}
 
-	private String criarConteudoHtmlAlerta(DadosEmailAlerta dados, boolean vencido) {
-		StringBuilder detalhes = new StringBuilder();
-		if (incluiQuilometragem(dados)) {
-			detalhes.append("<p><strong>Limite:</strong> ")
-					.append(dados.quilometragemLimite()).append(" km<br>")
-					.append("<strong>Quilometragem atual:</strong> ")
-					.append(dados.quilometragemAtual()).append(" km</p>");
-		}
-		if (incluiTempo(dados)) {
-			detalhes.append("<p><strong>Data limite:</strong> ")
-					.append(dados.dataLimite().format(FORMATADOR_DATA)).append("</p>");
+	private String criarConteudoHtmlAlertas(
+			String nomeDestinatario,
+			int quantidade,
+			List<GrupoVeiculoEmail> veiculos) {
+		StringBuilder secoes = new StringBuilder();
+		for (GrupoVeiculoEmail veiculo : veiculos) {
+			secoes.append("<section style=\"margin:24px 0;padding:18px;border:1px solid #d1d5db;border-radius:8px\">")
+					.append("<h2 style=\"margin-top:0\">")
+					.append(HtmlUtils.htmlEscape(veiculo.marca())).append(" ")
+					.append(HtmlUtils.htmlEscape(veiculo.modelo())).append("</h2>")
+					.append("<p><strong>Placa:</strong><br>")
+					.append(HtmlUtils.htmlEscape(veiculo.placa())).append("</p>")
+					.append("<p><strong>Quilometragem atual:</strong><br>")
+					.append(formatarQuilometragem(veiculo.quilometragemAtual())).append(" km</p>");
+			adicionarCategoriaHtml(
+					secoes,
+					"MANUTENÇÕES VENCIDAS",
+					veiculo.alertas().stream().filter(this::isVencido).toList());
+			adicionarCategoriaHtml(
+					secoes,
+					"MANUTENÇÕES PRÓXIMAS",
+					veiculo.alertas().stream().filter(dados -> !isVencido(dados)).toList());
+			secoes.append("</section>");
 		}
 
 		return """
@@ -224,36 +267,99 @@ public class ServicoEmailSmtp implements ServicoEmail {
 				<body style="font-family:Arial,sans-serif;color:#1f2937;line-height:1.5">
 				  <h1 style="color:#2457c5">Mantensy</h1>
 				  <p>Olá, %s.</p>
-				  <p>%s</p>
-				  <p><strong>Veículo:</strong><br>%s %s<br>%s</p>
-				  <p><strong>Item:</strong><br>%s</p>
-				  <p><strong>Motivo:</strong><br>%s</p>
+				  <p>Você possui %d %s de manutenção.</p>
 				  %s
 				</body>
 				</html>
 				""".formatted(
-				HtmlUtils.htmlEscape(dados.nomeDestinatario()),
-				vencido
-						? "A manutenção abaixo atingiu ou ultrapassou o limite recomendado."
-						: "Uma manutenção do seu veículo está se aproximando do limite recomendado.",
-				HtmlUtils.htmlEscape(dados.marca()),
-				HtmlUtils.htmlEscape(dados.modelo()),
-				HtmlUtils.htmlEscape(dados.placa()),
-				HtmlUtils.htmlEscape(dados.nomeItem()),
-				formatarMotivo(dados),
-				detalhes);
+				HtmlUtils.htmlEscape(nomeDestinatario),
+				quantidade,
+				quantidade == 1 ? "alerta" : "alertas",
+				secoes);
+	}
+
+	private void adicionarCategoriaTexto(
+			StringBuilder conteudo,
+			String titulo,
+			List<DadosEmailAlerta> alertas) {
+		if (alertas.isEmpty()) {
+			return;
+		}
+		conteudo.append("\n").append(titulo).append("\n");
+		for (DadosEmailAlerta dados : alertas) {
+			conteudo.append("\n- ").append(dados.nomeItem()).append("\n")
+					.append("  Motivo: ").append(formatarMotivo(dados)).append("\n");
+			adicionarLimitesTexto(conteudo, dados);
+		}
 	}
 
 	private void adicionarLimitesTexto(StringBuilder conteudo, DadosEmailAlerta dados) {
 		if (incluiQuilometragem(dados)) {
-			conteudo.append("\nLimite:\n").append(dados.quilometragemLimite()).append(" km\n")
-					.append("Quilometragem atual:\n")
-					.append(dados.quilometragemAtual()).append(" km\n");
+			conteudo.append("  Limite: ")
+					.append(formatarQuilometragem(dados.quilometragemLimite())).append(" km\n");
 		}
 		if (incluiTempo(dados)) {
-			conteudo.append("\nData limite:\n")
+			conteudo.append("  Data limite: ")
 					.append(dados.dataLimite().format(FORMATADOR_DATA)).append("\n");
 		}
+	}
+
+	private void adicionarCategoriaHtml(
+			StringBuilder conteudo,
+			String titulo,
+			List<DadosEmailAlerta> alertas) {
+		if (alertas.isEmpty()) {
+			return;
+		}
+		conteudo.append("<h3 style=\"margin-bottom:8px\">")
+				.append(titulo).append("</h3><ul style=\"padding-left:20px\">");
+		for (DadosEmailAlerta dados : alertas) {
+			conteudo.append("<li style=\"margin-bottom:12px\"><strong>")
+					.append(HtmlUtils.htmlEscape(dados.nomeItem())).append("</strong><br>")
+					.append("Motivo: ").append(formatarMotivo(dados));
+			if (incluiQuilometragem(dados)) {
+				conteudo.append("<br>Limite: ")
+						.append(formatarQuilometragem(dados.quilometragemLimite())).append(" km");
+			}
+			if (incluiTempo(dados)) {
+				conteudo.append("<br>Data limite: ")
+						.append(dados.dataLimite().format(FORMATADOR_DATA));
+			}
+			conteudo.append("</li>");
+		}
+		conteudo.append("</ul>");
+	}
+
+	private List<GrupoVeiculoEmail> agruparPorVeiculo(List<DadosEmailAlerta> alertas) {
+		Map<Long, List<DadosEmailAlerta>> porVeiculo = alertas.stream()
+				.collect(Collectors.groupingBy(DadosEmailAlerta::veiculoId));
+		List<GrupoVeiculoEmail> veiculos = new ArrayList<>();
+		porVeiculo.forEach((veiculoId, itens) -> {
+			List<DadosEmailAlerta> ordenados = itens.stream().sorted(ORDENACAO_ALERTAS).toList();
+			DadosEmailAlerta referencia = ordenados.getFirst();
+			veiculos.add(new GrupoVeiculoEmail(
+					veiculoId,
+					referencia.marca(),
+					referencia.modelo(),
+					referencia.placa(),
+					referencia.quilometragemAtual(),
+					ordenados));
+		});
+		veiculos.sort(Comparator
+				.comparing(GrupoVeiculoEmail::marca, String.CASE_INSENSITIVE_ORDER)
+				.thenComparing(GrupoVeiculoEmail::modelo, String.CASE_INSENSITIVE_ORDER)
+				.thenComparing(GrupoVeiculoEmail::placa, String.CASE_INSENSITIVE_ORDER)
+				.thenComparing(GrupoVeiculoEmail::veiculoId));
+		return veiculos;
+	}
+
+	private boolean isVencido(DadosEmailAlerta dados) {
+		return dados.evento() == EventoNotificacao.ALERTA_VENCIDO;
+	}
+
+	private String formatarQuilometragem(Integer quilometragem) {
+		return NumberFormat.getIntegerInstance(Locale.forLanguageTag("pt-BR"))
+				.format(quilometragem);
 	}
 
 	private boolean incluiQuilometragem(DadosEmailAlerta dados) {
@@ -276,5 +382,14 @@ public class ServicoEmailSmtp implements ServicoEmail {
 
 	private String removerBarraFinal(String url) {
 		return url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
+	}
+
+	private record GrupoVeiculoEmail(
+			Long veiculoId,
+			String marca,
+			String modelo,
+			String placa,
+			Integer quilometragemAtual,
+			List<DadosEmailAlerta> alertas) {
 	}
 }

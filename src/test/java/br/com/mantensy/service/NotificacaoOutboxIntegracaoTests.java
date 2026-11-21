@@ -71,17 +71,50 @@ class NotificacaoOutboxIntegracaoTests {
 		CountDownLatch inicio = new CountDownLatch(1);
 		ExecutorService executor = Executors.newFixedThreadPool(2);
 		try {
-			Future<List<Notificacao>> primeiro = executor.submit(() -> reservarAposSinal(inicio));
-			Future<List<Notificacao>> segundo = executor.submit(() -> reservarAposSinal(inicio));
+			Future<List<LoteNotificacao>> primeiro = executor.submit(() -> reservarAposSinal(inicio));
+			Future<List<LoteNotificacao>> segundo = executor.submit(() -> reservarAposSinal(inicio));
 			inicio.countDown();
 
-			long quantidadeReservada = primeiro.get(10, TimeUnit.SECONDS).size()
-					+ segundo.get(10, TimeUnit.SECONDS).size();
+			long quantidadeReservada = contarNotificacoes(primeiro.get(10, TimeUnit.SECONDS))
+					+ contarNotificacoes(segundo.get(10, TimeUnit.SECONDS));
 
 			assertEquals(1, quantidadeReservada);
 			assertEquals(
 					StatusNotificacao.PROCESSANDO,
 					notificacaoRepository.findById(notificacao.getId()).orElseThrow().getStatus());
+		}
+		finally {
+			executor.shutdownNow();
+		}
+	}
+
+	@Test
+	void duasReservasConcorrentesNaoDevemDividirGrupoDoMesmoDestinatario() throws Exception {
+		Usuario usuario = persistirUsuario();
+		for (int indice = 0; indice < 10; indice++) {
+			notificacaoRepository.save(criarNotificacaoAlerta(
+					usuario,
+					"ALERTA-CONCORRENCIA-" + indice + "-" + UUID.randomUUID(),
+					indice % 2 == 0
+							? EventoNotificacao.ALERTA_PROXIMO
+							: EventoNotificacao.ALERTA_VENCIDO));
+		}
+		notificacaoRepository.flush();
+		CountDownLatch inicio = new CountDownLatch(1);
+		ExecutorService executor = Executors.newFixedThreadPool(2);
+		try {
+			Future<List<LoteNotificacao>> primeiro = executor.submit(() -> reservarAposSinal(inicio));
+			Future<List<LoteNotificacao>> segundo = executor.submit(() -> reservarAposSinal(inicio));
+			inicio.countDown();
+
+			List<LoteNotificacao> primeirosLotes = primeiro.get(10, TimeUnit.SECONDS);
+			List<LoteNotificacao> segundosLotes = segundo.get(10, TimeUnit.SECONDS);
+			long quantidadeReservada = contarNotificacoes(primeirosLotes)
+					+ contarNotificacoes(segundosLotes);
+			long quantidadeLotes = primeirosLotes.size() + segundosLotes.size();
+
+			assertEquals(10, quantidadeReservada);
+			assertEquals(1, quantidadeLotes);
 		}
 		finally {
 			executor.shutdownNow();
@@ -101,7 +134,7 @@ class NotificacaoOutboxIntegracaoTests {
 			}
 
 			@Override
-			public void processar(Notificacao ignorada) {
+			public void processar(LoteNotificacao ignorado) {
 				transacaoAtivaDuranteEnvio.set(TransactionSynchronizationManager.isActualTransactionActive());
 			}
 		};
@@ -126,7 +159,7 @@ class NotificacaoOutboxIntegracaoTests {
 			}
 
 			@Override
-			public void processar(Notificacao ignorada) {
+			public void processar(LoteNotificacao ignorado) {
 				throw new IllegalStateException("SMTP indisponível");
 			}
 		};
@@ -139,9 +172,13 @@ class NotificacaoOutboxIntegracaoTests {
 		assertTrue(usuarioRepository.findById(usuario.getId()).isPresent());
 	}
 
-	private List<Notificacao> reservarAposSinal(CountDownLatch inicio) throws InterruptedException {
+	private List<LoteNotificacao> reservarAposSinal(CountDownLatch inicio) throws InterruptedException {
 		inicio.await(5, TimeUnit.SECONDS);
-		return processamentoService.reservarLote();
+		return processamentoService.reservarLotes();
+	}
+
+	private long contarNotificacoes(List<LoteNotificacao> lotes) {
+		return lotes.stream().mapToLong(lote -> lote.notificacoes().size()).sum();
 	}
 
 	private Usuario persistirUsuario() {
@@ -164,6 +201,16 @@ class NotificacaoOutboxIntegracaoTests {
 		notificacao.setDataCriacao(LocalDateTime.now());
 		notificacao.setTentativas(0);
 		notificacao.setChaveIdempotencia(chave);
+		return notificacao;
+	}
+
+	private Notificacao criarNotificacaoAlerta(
+			Usuario usuario,
+			String chave,
+			EventoNotificacao evento) {
+		Notificacao notificacao = criarNotificacao(usuario, chave);
+		notificacao.setEvento(evento);
+		notificacao.setDataCriacao(LocalDateTime.now().minusSeconds(10));
 		return notificacao;
 	}
 }

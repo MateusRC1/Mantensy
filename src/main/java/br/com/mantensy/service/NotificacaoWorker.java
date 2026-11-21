@@ -8,7 +8,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-import br.com.mantensy.entity.Notificacao;
 import br.com.mantensy.exception.FalhaPermanenteNotificacaoException;
 
 @Component
@@ -36,32 +35,33 @@ public class NotificacaoWorker {
 	@Scheduled(fixedDelayString = "${mantensy.notificacoes.worker.intervalo-ms:5000}")
 	public void processarPendentes() {
 		processamentoService.recuperarProcessamentosInterrompidos();
-		processamentoService.reservarLote().forEach(this::processarNotificacao);
+		processamentoService.reservarLotes().forEach(this::processarLote);
 	}
 
-	private void processarNotificacao(Notificacao notificacao) {
+	private void processarLote(LoteNotificacao lote) {
+		List<Long> notificacaoIds = lote.idsNotificacoes();
 		try {
 			ProcessadorNotificacao processador = processadores.stream()
-					.filter(candidato -> candidato.suporta(notificacao.getCanal()))
+					.filter(candidato -> candidato.suporta(lote.canal()))
 					.findFirst()
 					.orElseThrow(() -> new FalhaPermanenteNotificacaoException(
 							"Canal de notificação sem processador."));
-			processador.processar(notificacao);
-			processamentoService.registrarSucesso(notificacao.getId());
+			processador.processar(lote);
+			processamentoService.registrarSucesso(notificacaoIds);
 		}
 		catch (FalhaPermanenteNotificacaoException exception) {
 			LOGGER.warn(
-					"Falha permanente na notificação {} ({})",
-					notificacao.getId(),
+					"Falha permanente no lote de {} notificações ({})",
+					notificacaoIds.size(),
 					exception.getClass().getSimpleName());
-			processamentoService.registrarFalhaPermanente(notificacao.getId(), ERRO_PERMANENTE);
+			processamentoService.registrarFalhaPermanente(notificacaoIds, ERRO_PERMANENTE);
 		}
 		catch (Exception exception) {
 			LOGGER.warn(
-					"Falha temporária na notificação {} ({})",
-					notificacao.getId(),
+					"Falha temporária no lote de {} notificações ({})",
+					notificacaoIds.size(),
 					exception.getClass().getSimpleName());
-			processamentoService.registrarFalhaTemporaria(notificacao.getId(), ERRO_TEMPORARIO);
+			processamentoService.registrarFalhaTemporaria(notificacaoIds, ERRO_TEMPORARIO);
 		}
 	}
 }

@@ -1,5 +1,7 @@
 package br.com.mantensy.service;
 
+import java.util.List;
+
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
@@ -30,7 +32,16 @@ public class ProcessadorEmail implements ProcessadorNotificacao {
 	}
 
 	@Override
-	public void processar(Notificacao notificacao) {
+	public void processar(LoteNotificacao lote) {
+		if (lote.isAgrupavel()) {
+			processarAlertas(lote);
+			return;
+		}
+		if (lote.notificacoes().size() != 1) {
+			throw new FalhaPermanenteNotificacaoException(
+					"Evento individual recebido em lote com múltiplas notificações.");
+		}
+		Notificacao notificacao = lote.notificacoes().getFirst();
 		String destino = notificacao.getDestino();
 		if (destino == null && notificacao.getEvento() == EventoNotificacao.CONFIRMACAO_CADASTRO) {
 			destino = notificacao.getUsuarioDestinatario().getEmail();
@@ -60,22 +71,27 @@ public class ProcessadorEmail implements ProcessadorNotificacao {
 			return;
 		}
 
-		if (notificacao.getEvento() == EventoNotificacao.ALERTA_PROXIMO
-				|| notificacao.getEvento() == EventoNotificacao.ALERTA_VENCIDO) {
-			processarAlerta(notificacao);
-			return;
-		}
-
 		throw new FalhaPermanenteNotificacaoException("Evento de e-mail ainda não suportado.");
 	}
 
-	private void processarAlerta(Notificacao notificacao) {
-		Usuario usuario = notificacao.getUsuarioDestinatario();
+	private void processarAlertas(LoteNotificacao lote) {
+		Usuario usuario = lote.usuarioDestinatario();
 		if (!Boolean.TRUE.equals(usuario.getAtivo())) {
 			throw new FalhaPermanenteNotificacaoException("Destinatário inativo.");
 		}
 		if (!usuario.isEmailEfetivamenteVerificado()) {
 			throw new FalhaPermanenteNotificacaoException("E-mail do destinatário não confirmado.");
+		}
+		List<DadosEmailAlerta> dados = lote.notificacoes().stream()
+				.map(this::converterAlerta)
+				.toList();
+		servicoEmail.enviarResumoAlertas(usuario.getEmail(), usuario.getNome(), dados);
+	}
+
+	private DadosEmailAlerta converterAlerta(Notificacao notificacao) {
+		if (!notificacao.getEvento().isAgrupavel()) {
+			throw new FalhaPermanenteNotificacaoException(
+					"Evento individual presente em lote de alertas.");
 		}
 		Alerta alerta = notificacao.getAlerta();
 		if (alerta == null) {
@@ -84,9 +100,11 @@ public class ProcessadorEmail implements ProcessadorNotificacao {
 
 		ItemRegistro item = alerta.getItemOrigem();
 		Veiculo veiculo = item.getRegistro().getVeiculo();
-		DadosEmailAlerta dados = new DadosEmailAlerta(
-				usuario.getEmail(),
-				usuario.getNome(),
+		return new DadosEmailAlerta(
+				notificacao.getId(),
+				notificacao.getDataCriacao(),
+				notificacao.getEvento(),
+				veiculo.getId(),
 				veiculo.getMarca(),
 				veiculo.getModelo(),
 				veiculo.getPlaca(),
@@ -95,12 +113,5 @@ public class ProcessadorEmail implements ProcessadorNotificacao {
 				item.getQuilometragemLimite(),
 				veiculo.getQuilometragemAtual(),
 				item.getDataLimite());
-
-		if (notificacao.getEvento() == EventoNotificacao.ALERTA_PROXIMO) {
-			servicoEmail.enviarAlertaProximo(dados);
-		}
-		else {
-			servicoEmail.enviarAlertaVencido(dados);
-		}
 	}
 }

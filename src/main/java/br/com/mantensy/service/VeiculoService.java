@@ -134,6 +134,7 @@ public class VeiculoService {
 				veiculo.getAno(),
 				veiculo.getQuilometragemAtual(),
 				veiculo.getTipoCombustivel(),
-				proprietarioId);
+				proprietarioId,
+				veiculo.getFotoArquivo() != null);
 	}
 }

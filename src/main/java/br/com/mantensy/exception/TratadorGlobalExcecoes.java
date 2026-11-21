@@ -7,6 +7,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -14,6 +15,52 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 
 @RestControllerAdvice
 public class TratadorGlobalExcecoes {
+
+	@ExceptionHandler(FotoVeiculoInvalidaException.class)
+	public ResponseEntity<RespostaErro> tratarFotoVeiculoInvalida(FotoVeiculoInvalidaException exception) {
+		HttpStatus status = HttpStatus.BAD_REQUEST;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Foto inválida",
+				exception.getMessage(),
+				Map.of());
+		return ResponseEntity.status(status).body(resposta);
+	}
+
+	@ExceptionHandler({FotoVeiculoExcedeLimiteException.class, MaxUploadSizeExceededException.class})
+	public ResponseEntity<RespostaErro> tratarFotoVeiculoAcimaDoLimite(RuntimeException exception) {
+		HttpStatus status = HttpStatus.PAYLOAD_TOO_LARGE;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Foto acima do limite",
+				"A foto excede os limites permitidos.",
+				Map.of());
+		return ResponseEntity.status(status).body(resposta);
+	}
+
+	@ExceptionHandler(FotoVeiculoNaoEncontradaException.class)
+	public ResponseEntity<RespostaErro> tratarFotoVeiculoNaoEncontrada(
+			FotoVeiculoNaoEncontradaException exception) {
+		HttpStatus status = HttpStatus.NOT_FOUND;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Não encontrado",
+				exception.getMessage(),
+				Map.of());
+		return ResponseEntity.status(status).body(resposta);
+	}
+
+	@ExceptionHandler(FalhaArmazenamentoFotoVeiculoException.class)
+	public ResponseEntity<RespostaErro> tratarFalhaArmazenamentoFotoVeiculo(
+			FalhaArmazenamentoFotoVeiculoException exception) {
+		HttpStatus status = HttpStatus.INTERNAL_SERVER_ERROR;
+		RespostaErro resposta = new RespostaErro(
+				status.value(),
+				"Falha ao processar foto",
+				exception.getMessage(),
+				Map.of());
+		return ResponseEntity.status(status).body(resposta);
+	}
 
 	@ExceptionHandler(IntegracaoTelegramIndisponivelException.class)
 	public ResponseEntity<RespostaErro> tratarIntegracaoTelegramIndisponivel(

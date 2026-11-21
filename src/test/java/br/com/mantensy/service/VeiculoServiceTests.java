@@ -2,6 +2,8 @@ package br.com.mantensy.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
@@ -155,6 +157,22 @@ class VeiculoServiceTests {
 
 		assertEquals(veiculo.getId(), response.getId());
 		assertEquals(proprietario.getId(), response.getProprietarioId());
+		assertFalse(response.isPossuiFoto());
+	}
+
+	@Test
+	void deveInformarSomenteAExistenciaDaFotoNoResponse() {
+		Usuario proprietario = criarProprietario(1L);
+		Veiculo veiculo = criarVeiculo(10L);
+		veiculo.setFotoArquivo("00000000-0000-0000-0000-000000000001.jpg");
+		when(veiculoRepository.findById(veiculo.getId())).thenReturn(Optional.of(veiculo));
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(proprietario);
+		when(propriedadeVeiculoRepository.findByVeiculoIdAndDataFimIsNull(veiculo.getId()))
+				.thenReturn(Optional.of(criarPropriedade(proprietario, veiculo)));
+
+		var response = veiculoService.buscarPorId(veiculo.getId());
+
+		assertTrue(response.isPossuiFoto());
 	}
 
 	@Test

@@ -17,6 +17,10 @@ spring:
     baseline-on-migrate: ${MANTENSY_FLYWAY_BASELINE_ON_MIGRATE:false}
     baseline-version: 1
     locations: classpath:db/migration
+  servlet:
+    multipart:
+      max-file-size: ${MANTENSY_FOTO_VEICULO_MAX_TAMANHO:5MB}
+      max-request-size: ${MANTENSY_FOTO_VEICULO_MAX_REQUISICAO:6MB}
   mail:
     host: ${MANTENSY_MAIL_HOST:localhost}
     port: ${MANTENSY_MAIL_PORT:1025}
@@ -34,6 +38,12 @@ spring:
 
 mantensy:
   frontend-url: ${MANTENSY_FRONTEND_URL:http://localhost:5173}
+  fotos-veiculos:
+    diretorio: ${MANTENSY_FOTO_VEICULO_DIRETORIO:./dados/fotos-veiculos}
+    tamanho-maximo: ${MANTENSY_FOTO_VEICULO_MAX_TAMANHO:5MB}
+    largura-maxima: ${MANTENSY_FOTO_VEICULO_LARGURA_MAXIMA:4096}
+    altura-maxima: ${MANTENSY_FOTO_VEICULO_ALTURA_MAXIMA:4096}
+    pixels-maximos: ${MANTENSY_FOTO_VEICULO_PIXELS_MAXIMOS:16777216}
   mail:
     enabled: ${MANTENSY_MAIL_ENABLED:true}
     from: ${MANTENSY_MAIL_FROM:no-reply@mantensy.local}

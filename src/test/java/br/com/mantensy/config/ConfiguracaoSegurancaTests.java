@@ -1,9 +1,12 @@
 package br.com.mantensy.config;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -18,11 +21,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.BadJwtException;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 
 import br.com.mantensy.controller.AlertaController;
@@ -62,6 +67,7 @@ import br.com.mantensy.service.AutorizacaoOficinaService;
 import br.com.mantensy.service.CadastroPublicoService;
 import br.com.mantensy.service.EmpresaService;
 import br.com.mantensy.service.EncerramentoPropriedadeService;
+import br.com.mantensy.service.FotoVeiculoService;
 import br.com.mantensy.service.HistoricoManutencaoEmpresaService;
 import br.com.mantensy.service.IndicadorProprietarioService;
 import br.com.mantensy.service.RegistroQuilometragemService;
@@ -71,6 +77,7 @@ import br.com.mantensy.service.TransferenciaVeiculoService;
 import br.com.mantensy.service.TokenConfirmacaoEmailService;
 import br.com.mantensy.service.UsuarioService;
 import br.com.mantensy.service.VeiculoService;
+import br.com.mantensy.service.ArmazenamentoFotoVeiculo.ConteudoFotoVeiculo;
 
 @WebMvcTest(controllers = {
 		AuthController.class,
@@ -121,6 +128,9 @@ class ConfiguracaoSegurancaTests {
 
 	@MockitoBean
 	private RegistroQuilometragemService registroQuilometragemService;
+
+	@MockitoBean
+	private FotoVeiculoService fotoVeiculoService;
 
 	@MockitoBean
 	private RegistroVeiculoService registroVeiculoService;
@@ -782,7 +792,7 @@ class ConfiguracaoSegurancaTests {
 	@Test
 	void devePermitirSomenteProprietarioEditarVeiculo() throws Exception {
 		when(veiculoService.atualizar(any(), any())).thenReturn(new VeiculoResponse(
-				10L, "ABC1D23", "Honda", "Civic", 2022, 10000, TipoCombustivel.FLEX, 1L));
+				10L, "ABC1D23", "Honda", "Civic", 2022, 10000, TipoCombustivel.FLEX, 1L, false));
 		String corpo = """
 				{
 				  "marca": "Honda",
@@ -800,12 +810,64 @@ class ConfiguracaoSegurancaTests {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.id").value(10))
 				.andExpect(jsonPath("$.placa").value("ABC1D23"))
-				.andExpect(jsonPath("$.tipoCombustivel").value("FLEX"));
+				.andExpect(jsonPath("$.tipoCombustivel").value("FLEX"))
+				.andExpect(jsonPath("$.possuiFoto").value(false))
+				.andExpect(jsonPath("$.fotoArquivo").doesNotExist());
 
 		mockMvc.perform(patch("/api/veiculos/10")
 				.with(jwtEmpresa())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(corpo))
+				.andExpect(status().isForbidden());
+	}
+
+	@Test
+	void devePermitirSomenteProprietarioAdicionarOuSubstituirFoto() throws Exception {
+		MockMultipartFile foto = new MockMultipartFile(
+				"foto", "foto.jpg", MediaType.IMAGE_JPEG_VALUE, new byte[] {1, 2, 3});
+
+		mockMvc.perform(multipart(HttpMethod.PUT, "/api/veiculos/10/foto")
+				.file(foto)
+				.with(jwtProprietario()))
+				.andExpect(status().isNoContent());
+		verify(fotoVeiculoService).adicionarOuSubstituir(any(), any());
+
+		mockMvc.perform(multipart(HttpMethod.PUT, "/api/veiculos/10/foto")
+				.file(foto)
+				.with(jwtEmpresa()))
+				.andExpect(status().isForbidden());
+
+		mockMvc.perform(multipart(HttpMethod.PUT, "/api/veiculos/10/foto").file(foto))
+				.andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void deveConsultarFotoProtegidaSemExporCaminhoFisico() throws Exception {
+		when(fotoVeiculoService.consultar(10L))
+				.thenReturn(new ConteudoFotoVeiculo(new byte[] {1, 2, 3}, MediaType.IMAGE_PNG));
+
+		mockMvc.perform(get("/api/veiculos/10/foto").with(jwtProprietario()))
+				.andExpect(status().isOk())
+				.andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+						.header().string("Content-Type", MediaType.IMAGE_PNG_VALUE))
+				.andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+						.header().string("X-Content-Type-Options", "nosniff"))
+				.andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+						.header().string("Content-Disposition", "inline; filename=\"foto-veiculo\""))
+				.andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+						.content().bytes(new byte[] {1, 2, 3}));
+
+		mockMvc.perform(get("/api/veiculos/10/foto").with(jwtEmpresa()))
+				.andExpect(status().isForbidden());
+	}
+
+	@Test
+	void devePermitirSomenteProprietarioRemoverFoto() throws Exception {
+		mockMvc.perform(delete("/api/veiculos/10/foto").with(jwtProprietario()))
+				.andExpect(status().isNoContent());
+		verify(fotoVeiculoService).remover(10L);
+
+		mockMvc.perform(delete("/api/veiculos/10/foto").with(jwtEmpresa()))
 				.andExpect(status().isForbidden());
 	}
 

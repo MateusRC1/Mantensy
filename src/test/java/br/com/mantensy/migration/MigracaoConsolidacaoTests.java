@@ -48,13 +48,26 @@ class MigracaoConsolidacaoTests {
 		assertTrue(existeColuna("usuario", "telegram_chat_id"));
 		assertTrue(existeTabela("token_usuario"));
 		assertTrue(existeTabela("estado_polling_telegram"));
+		assertTrue(existeColuna("veiculo", "foto_arquivo"));
+		assertEquals("YES", valorTexto("SELECT is_nullable FROM information_schema.columns "
+				+ "WHERE table_schema = '" + schema + "' AND table_name = 'veiculo' "
+				+ "AND column_name = 'foto_arquivo'"));
+		assertEquals("1", valorTexto("SELECT COUNT(*) FROM pg_constraint "
+				+ "WHERE conrelid = 'veiculo'::regclass AND conname = 'uk_veiculo_foto_arquivo' "
+				+ "AND contype = 'u'"));
+		executarNoSchema("INSERT INTO veiculo (marca, modelo, placa, quilometragem_atual, foto_arquivo) "
+				+ "VALUES ('Marca', 'Modelo', 'FOT0001', 0, '00000000-0000-0000-0000-000000000001.jpg')");
+		assertThrows(SQLException.class, () -> executarNoSchema(
+				"INSERT INTO veiculo (marca, modelo, placa, quilometragem_atual, foto_arquivo) "
+						+ "VALUES ('Outra', 'Outro', 'FOT0002', 0, "
+						+ "'00000000-0000-0000-0000-000000000001.jpg')"));
 		assertFalse(existeTabela("integracao_telegram"));
 		assertFalse(existeTabela("token_confirmacao_email"));
 		assertFalse(existeTabela("token_vinculo_telegram"));
 		assertEquals("1", valorTexto("SELECT COUNT(*) FROM notificacao WHERE status = 'CANCELADA'"));
 		assertEquals("1", valorTexto("SELECT COUNT(*) FROM flyway_schema_history "
 				+ "WHERE version = '1.1' AND success"));
-		assertEquals("3", valorTexto("SELECT MAX(version) FROM flyway_schema_history WHERE success"));
+		assertEquals("4", valorTexto("SELECT MAX(version) FROM flyway_schema_history WHERE success"));
 	}
 
 	@Test
@@ -133,6 +146,9 @@ class MigracaoConsolidacaoTests {
 				+ "FROM autorizacao_oficina WHERE id = 1"));
 		assertEquals("1", valorTexto("SELECT COUNT(*) FROM flyway_schema_history "
 				+ "WHERE version = '3' AND success"));
+		assertEquals("1", valorTexto("SELECT COUNT(*) FROM flyway_schema_history "
+				+ "WHERE version = '4' AND success"));
+		assertTrue(existeColuna("veiculo", "foto_arquivo"));
 	}
 
 	@Test

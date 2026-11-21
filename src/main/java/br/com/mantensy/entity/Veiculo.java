@@ -36,6 +36,9 @@ public class Veiculo {
 	@Column(name = "quilometragem_atual", nullable = false)
 	private Integer quilometragemAtual;
 
+	@Column(name = "foto_arquivo", length = 255, unique = true)
+	private String fotoArquivo;
+
 	public Veiculo() {
 	}
 
@@ -93,5 +96,13 @@ public class Veiculo {
 
 	public void setQuilometragemAtual(Integer quilometragemAtual) {
 		this.quilometragemAtual = quilometragemAtual;
+	}
+
+	public String getFotoArquivo() {
+		return fotoArquivo;
+	}
+
+	public void setFotoArquivo(String fotoArquivo) {
+		this.fotoArquivo = fotoArquivo;
 	}
 }

@@ -12,9 +12,11 @@ public class VeiculoResponse {
 	private final Integer quilometragemAtual;
 	private final TipoCombustivel tipoCombustivel;
 	private final Long proprietarioId;
+	private final boolean possuiFoto;
 
 	public VeiculoResponse(Long id, String placa, String marca, String modelo, Integer ano,
-			Integer quilometragemAtual, TipoCombustivel tipoCombustivel, Long proprietarioId) {
+			Integer quilometragemAtual, TipoCombustivel tipoCombustivel, Long proprietarioId,
+			boolean possuiFoto) {
 		this.id = id;
 		this.placa = placa;
 		this.marca = marca;
@@ -23,6 +25,7 @@ public class VeiculoResponse {
 		this.quilometragemAtual = quilometragemAtual;
 		this.tipoCombustivel = tipoCombustivel;
 		this.proprietarioId = proprietarioId;
+		this.possuiFoto = possuiFoto;
 	}
 
 	public Long getId() {
@@ -55,5 +58,9 @@ public class VeiculoResponse {
 
 	public Long getProprietarioId() {
 		return proprietarioId;
+	}
+
+	public boolean isPossuiFoto() {
+		return possuiFoto;
 	}
 }

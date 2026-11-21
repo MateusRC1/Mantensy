@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
 
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -16,11 +18,14 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
+import javax.imageio.ImageIO;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import br.com.mantensy.dto.TransferenciaVeiculoResponse;
@@ -50,6 +55,12 @@ class TransferenciaVeiculoIntegracaoTests {
 
 	@Autowired
 	private AutorizacaoVeiculoService autorizacaoVeiculoService;
+
+	@Autowired
+	private FotoVeiculoService fotoVeiculoService;
+
+	@Autowired
+	private ArmazenamentoFotoVeiculo armazenamentoFotoVeiculo;
 
 	@Autowired
 	private UsuarioRepository usuarioRepository;
@@ -119,6 +130,15 @@ class TransferenciaVeiculoIntegracaoTests {
 
 	@AfterEach
 	void limparCenario() {
+		if (veiculo != null && veiculo.getId() != null) {
+			veiculoRepository.findById(veiculo.getId()).ifPresent(veiculoPersistido -> {
+				if (veiculoPersistido.getFotoArquivo() != null) {
+					armazenamentoFotoVeiculo.remover(veiculoPersistido.getFotoArquivo());
+					veiculoPersistido.setFotoArquivo(null);
+					veiculoRepository.saveAndFlush(veiculoPersistido);
+				}
+			});
+		}
 		if (transferencia != null && transferencia.getId() != null) {
 			transferenciaVeiculoRepository.deleteById(transferencia.getId());
 		}
@@ -167,6 +187,26 @@ class TransferenciaVeiculoIntegracaoTests {
 				() -> autorizacaoVeiculoService.validarProprietarioAtual(veiculo.getId(), solicitante));
 		assertEquals(destinatario.getId(), autorizacaoVeiculoService
 				.validarProprietarioAtual(veiculo.getId(), destinatario).getUsuario().getId());
+	}
+
+	@Test
+	void devePreservarFotoETransferirAcessoAoNovoProprietario() throws Exception {
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(solicitante);
+		fotoVeiculoService.adicionarOuSubstituir(
+				veiculo.getId(),
+				new MockMultipartFile("foto", "foto.png", "image/png", criarImagemPng()));
+		String arquivoAntesDaTransferencia = veiculoRepository.findById(veiculo.getId())
+				.orElseThrow().getFotoArquivo();
+
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(destinatario);
+		transferenciaVeiculoService.aceitar(transferencia.getId());
+
+		assertEquals(arquivoAntesDaTransferencia,
+				veiculoRepository.findById(veiculo.getId()).orElseThrow().getFotoArquivo());
+		assertEquals("image/png", fotoVeiculoService.consultar(veiculo.getId()).tipoConteudo().toString());
+
+		when(usuarioAutenticadoService.getUsuario()).thenReturn(solicitante);
+		assertThrows(AcessoNegadoException.class, () -> fotoVeiculoService.consultar(veiculo.getId()));
 	}
 
 	@Test
@@ -219,5 +259,12 @@ class TransferenciaVeiculoIntegracaoTests {
 		usuario.setTipoUsuario(TipoUsuario.PROPRIETARIO);
 		usuario.setAtivo(true);
 		return usuarioRepository.saveAndFlush(usuario);
+	}
+
+	private byte[] criarImagemPng() throws Exception {
+		BufferedImage imagem = new BufferedImage(20, 20, BufferedImage.TYPE_INT_ARGB);
+		ByteArrayOutputStream saida = new ByteArrayOutputStream();
+		ImageIO.write(imagem, "png", saida);
+		return saida.toByteArray();
 	}
 }

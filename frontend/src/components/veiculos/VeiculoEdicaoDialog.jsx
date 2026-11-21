@@ -17,7 +17,7 @@ import {
   useMediaQuery,
 } from '@mui/material'
 import { useTheme } from '@mui/material/styles'
-import { atualizarVeiculo } from '../../api/veiculos'
+import { atualizarVeiculo, enviarFotoVeiculo } from '../../api/veiculos'
 import { apresentarTipoCombustivel, TIPOS_COMBUSTIVEL_VEICULO } from '../../utils/formatadores'
 import {
   ANO_MINIMO_VEICULO,
@@ -26,6 +26,8 @@ import {
   TAMANHO_MAXIMO_TEXTO_VEICULO,
   validarDadosCadastraisVeiculo,
 } from '../../utils/validacoesVeiculo'
+import { obterMensagemErroFoto, validarArquivoFotoVeiculo } from '../../utils/fotoVeiculo'
+import SeletorFotoVeiculo from './SeletorFotoVeiculo'
 
 const DADOS_VAZIOS = {
   marca: '',
@@ -39,6 +41,9 @@ export default function VeiculoEdicaoDialog({ aberto, veiculo, aoFechar, aoAtual
   const [dados, setDados] = useState(DADOS_VAZIOS)
   const [erros, setErros] = useState({})
   const [erroGeral, setErroGeral] = useState('')
+  const [erroFoto, setErroFoto] = useState('')
+  const [arquivoFoto, setArquivoFoto] = useState(null)
+  const [veiculoAtualizadoSalvo, setVeiculoAtualizadoSalvo] = useState(null)
   const [enviando, setEnviando] = useState(false)
   const enviandoRef = useRef(false)
   const theme = useTheme()
@@ -56,9 +61,12 @@ export default function VeiculoEdicaoDialog({ aberto, veiculo, aoFechar, aoAtual
     })
     setErros({})
     setErroGeral('')
+    setErroFoto('')
+    setArquivoFoto(null)
+    setVeiculoAtualizadoSalvo(null)
     setEnviando(false)
     enviandoRef.current = false
-  }, [aberto, veiculo])
+  }, [aberto, veiculo?.id])
 
   function alterarCampo(campo, valor) {
     setDados((atuais) => ({ ...atuais, [campo]: valor }))
@@ -74,6 +82,38 @@ export default function VeiculoEdicaoDialog({ aberto, veiculo, aoFechar, aoAtual
     evento.preventDefault()
     if (enviandoRef.current) return
 
+    if (veiculoAtualizadoSalvo) {
+      if (!arquivoFoto) {
+        aoAtualizar(veiculoAtualizadoSalvo, {
+          mensagem: 'Veículo atualizado sem alterar a foto.',
+        })
+        return
+      }
+
+      const erroArquivo = validarArquivoFotoVeiculo(arquivoFoto)
+      if (erroArquivo) {
+        setErroFoto(erroArquivo)
+        return
+      }
+
+      enviandoRef.current = true
+      setEnviando(true)
+      setErroFoto('')
+      try {
+        await enviarFotoVeiculo(veiculo.id, arquivoFoto)
+        aoAtualizar({ ...veiculoAtualizadoSalvo, possuiFoto: true }, {
+          mensagem: 'Veículo e foto atualizados com sucesso.',
+          fotoAtualizada: true,
+        })
+      } catch (falha) {
+        setErroFoto(obterMensagemErroFoto(falha))
+      } finally {
+        enviandoRef.current = false
+        setEnviando(false)
+      }
+      return
+    }
+
     const errosValidacao = validarDadosCadastraisVeiculo(dados)
     if (Object.keys(errosValidacao).length > 0) {
       setErros(errosValidacao)
@@ -83,6 +123,7 @@ export default function VeiculoEdicaoDialog({ aberto, veiculo, aoFechar, aoAtual
     enviandoRef.current = true
     setEnviando(true)
     setErroGeral('')
+    setErroFoto('')
 
     const payload = {
       marca: dados.marca.trim(),
@@ -94,7 +135,27 @@ export default function VeiculoEdicaoDialog({ aberto, veiculo, aoFechar, aoAtual
 
     try {
       const veiculoAtualizado = await atualizarVeiculo(veiculo.id, payload)
-      aoAtualizar(veiculoAtualizado)
+      if (!arquivoFoto) {
+        aoAtualizar(veiculoAtualizado)
+        return
+      }
+
+      try {
+        await enviarFotoVeiculo(veiculo.id, arquivoFoto)
+        aoAtualizar({ ...veiculoAtualizado, possuiFoto: true }, {
+          mensagem: 'Veículo e foto atualizados com sucesso.',
+          fotoAtualizada: true,
+        })
+      } catch (falhaFoto) {
+        setVeiculoAtualizadoSalvo(veiculoAtualizado)
+        setErroFoto(
+          `Os dados do veículo foram atualizados, mas a foto não foi enviada. ${obterMensagemErroFoto(falhaFoto)}`,
+        )
+        aoAtualizar(veiculoAtualizado, {
+          manterAberto: true,
+          mensagem: 'Dados atualizados, mas a foto não foi enviada.',
+        })
+      }
     } catch (erro) {
       const status = erro.response?.status
       const resposta = erro.response?.data
@@ -113,7 +174,7 @@ export default function VeiculoEdicaoDialog({ aberto, veiculo, aoFechar, aoAtual
       } else if (status !== 401) {
         setErroGeral('Não foi possível atualizar o veículo. Tente novamente.')
       }
-
+    } finally {
       enviandoRef.current = false
       setEnviando(false)
     }
@@ -128,10 +189,13 @@ export default function VeiculoEdicaoDialog({ aberto, veiculo, aoFechar, aoAtual
       fullScreen={telaPequena}
       slotProps={{ paper: { component: 'form', onSubmit: enviarFormulario } }}
     >
-      <DialogTitle fontWeight={800}>Editar veículo</DialogTitle>
+      <DialogTitle fontWeight={800}>
+        {veiculoAtualizadoSalvo ? 'Dados salvos — concluir foto' : 'Editar veículo'}
+      </DialogTitle>
       <DialogContent dividers>
         <Stack spacing={2.5} sx={{ pt: 1 }}>
           {erroGeral && <Alert severity="error">{erroGeral}</Alert>}
+          {erroFoto && <Alert severity={veiculoAtualizadoSalvo ? 'warning' : 'error'}>{erroFoto}</Alert>}
 
           <TextField
             label="Marca"
@@ -143,7 +207,7 @@ export default function VeiculoEdicaoDialog({ aberto, veiculo, aoFechar, aoAtual
             autoComplete="off"
             required
             autoFocus
-            disabled={enviando}
+            disabled={enviando || Boolean(veiculoAtualizadoSalvo)}
           />
           <TextField
             label="Modelo"
@@ -154,7 +218,7 @@ export default function VeiculoEdicaoDialog({ aberto, veiculo, aoFechar, aoAtual
             slotProps={{ htmlInput: { maxLength: TAMANHO_MAXIMO_TEXTO_VEICULO } }}
             autoComplete="off"
             required
-            disabled={enviando}
+            disabled={enviando || Boolean(veiculoAtualizadoSalvo)}
           />
           <TextField
             label="Placa"
@@ -164,7 +228,7 @@ export default function VeiculoEdicaoDialog({ aberto, veiculo, aoFechar, aoAtual
             helperText={erros.placa || 'Padrão antigo ou Mercosul'}
             autoComplete="off"
             required
-            disabled={enviando}
+            disabled={enviando || Boolean(veiculoAtualizadoSalvo)}
           />
           <TextField
             label="Ano"
@@ -180,9 +244,13 @@ export default function VeiculoEdicaoDialog({ aberto, veiculo, aoFechar, aoAtual
                 step: 1,
               },
             }}
-            disabled={enviando}
+            disabled={enviando || Boolean(veiculoAtualizadoSalvo)}
           />
-          <FormControl required error={Boolean(erros.tipoCombustivel)} disabled={enviando}>
+          <FormControl
+            required
+            error={Boolean(erros.tipoCombustivel)}
+            disabled={enviando || Boolean(veiculoAtualizadoSalvo)}
+          >
             <InputLabel id="edicao-tipo-combustivel-label">Combustível</InputLabel>
             <Select
               labelId="edicao-tipo-combustivel-label"
@@ -202,6 +270,15 @@ export default function VeiculoEdicaoDialog({ aberto, veiculo, aoFechar, aoAtual
             </Select>
             {erros.tipoCombustivel && <FormHelperText>{erros.tipoCombustivel}</FormHelperText>}
           </FormControl>
+
+          <SeletorFotoVeiculo
+            arquivo={arquivoFoto}
+            aoSelecionar={(arquivo) => {
+              setArquivoFoto(arquivo)
+              setErroFoto('')
+            }}
+            desabilitado={enviando}
+          />
         </Stack>
       </DialogContent>
       <DialogActions sx={{ p: 2.5 }}>
@@ -209,7 +286,11 @@ export default function VeiculoEdicaoDialog({ aberto, veiculo, aoFechar, aoAtual
           Cancelar
         </Button>
         <Button type="submit" variant="contained" disabled={enviando}>
-          {enviando ? <CircularProgress size={22} color="inherit" aria-label="Salvando" /> : 'Salvar alterações'}
+          {enviando ? (
+            <CircularProgress size={22} color="inherit" aria-label="Salvando" />
+          ) : veiculoAtualizadoSalvo ? (
+            arquivoFoto ? 'Tentar enviar foto novamente' : 'Concluir sem alterar foto'
+          ) : 'Salvar alterações'}
         </Button>
       </DialogActions>
     </Dialog>

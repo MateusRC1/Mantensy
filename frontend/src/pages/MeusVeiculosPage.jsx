@@ -22,12 +22,15 @@ function ListaCarregando() {
       sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: 3 }}
     >
       {[1, 2, 3].map((item) => (
-        <Paper key={item} variant="outlined" sx={{ p: 3 }}>
-          <Skeleton variant="text" width="65%" height={32} />
-          <Skeleton variant="rounded" width={92} height={26} sx={{ my: 1.5 }} />
-          <Skeleton variant="text" width="45%" />
-          <Skeleton variant="text" width="58%" height={32} />
-          <Skeleton variant="rounded" height={42} sx={{ mt: 2 }} />
+        <Paper key={item} variant="outlined" sx={{ overflow: 'hidden' }}>
+          <Skeleton variant="rectangular" height={155} />
+          <Box sx={{ p: 3 }}>
+            <Skeleton variant="text" width="65%" height={32} />
+            <Skeleton variant="rounded" width={92} height={26} sx={{ my: 1.5 }} />
+            <Skeleton variant="text" width="45%" />
+            <Skeleton variant="text" width="58%" height={32} />
+            <Skeleton variant="rounded" height={42} sx={{ mt: 2 }} />
+          </Box>
         </Paper>
       ))}
     </Box>
@@ -74,10 +77,19 @@ export default function MeusVeiculosPage() {
     navigate(location.pathname, { replace: true, state: null })
   }, [location.pathname, location.state, navigate])
 
-  function concluirCadastro(veiculo) {
-    setVeiculos((atuais) => [...atuais, veiculo])
-    setDialogAberto(false)
-    setMensagemSucesso('Veículo cadastrado com sucesso.')
+  function concluirCadastro(veiculo, opcoes = {}) {
+    setVeiculos((atuais) => {
+      const existente = atuais.find((item) => item.id === veiculo.id)
+      if (!existente) {
+        return [...atuais, { ...veiculo, fotoVersao: veiculo.possuiFoto ? 1 : 0 }]
+      }
+
+      return atuais.map((item) => item.id === veiculo.id
+        ? { ...item, ...veiculo, fotoVersao: (item.fotoVersao || 0) + 1 }
+        : item)
+    })
+    if (!opcoes.manterAberto) setDialogAberto(false)
+    setMensagemSucesso(opcoes.mensagem || 'Veículo cadastrado com sucesso.')
   }
 
   return (

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   Alert,
   Button,
@@ -17,7 +17,7 @@ import {
   useMediaQuery,
 } from '@mui/material'
 import { useTheme } from '@mui/material/styles'
-import { cadastrarVeiculo } from '../../api/veiculos'
+import { cadastrarVeiculo, enviarFotoVeiculo } from '../../api/veiculos'
 import { apresentarTipoCombustivel, TIPOS_COMBUSTIVEL_VEICULO } from '../../utils/formatadores'
 import {
   ANO_MINIMO_VEICULO,
@@ -26,6 +26,8 @@ import {
   TAMANHO_MAXIMO_TEXTO_VEICULO,
   validarDadosCadastraisVeiculo,
 } from '../../utils/validacoesVeiculo'
+import { obterMensagemErroFoto, validarArquivoFotoVeiculo } from '../../utils/fotoVeiculo'
+import SeletorFotoVeiculo from './SeletorFotoVeiculo'
 
 const DADOS_INICIAIS = {
   placa: '',
@@ -55,7 +57,11 @@ export default function VeiculoCadastroDialog({ aberto, aoFechar, aoCadastrar })
   const [dados, setDados] = useState(DADOS_INICIAIS)
   const [erros, setErros] = useState({})
   const [erroGeral, setErroGeral] = useState('')
+  const [erroFoto, setErroFoto] = useState('')
+  const [arquivoFoto, setArquivoFoto] = useState(null)
+  const [veiculoCadastrado, setVeiculoCadastrado] = useState(null)
   const [enviando, setEnviando] = useState(false)
+  const enviandoRef = useRef(false)
   const theme = useTheme()
   const telaPequena = useMediaQuery(theme.breakpoints.down('sm'))
 
@@ -64,6 +70,11 @@ export default function VeiculoCadastroDialog({ aberto, aoFechar, aoCadastrar })
       setDados(DADOS_INICIAIS)
       setErros({})
       setErroGeral('')
+      setErroFoto('')
+      setArquivoFoto(null)
+      setVeiculoCadastrado(null)
+      setEnviando(false)
+      enviandoRef.current = false
     }
   }, [aberto])
 
@@ -74,11 +85,44 @@ export default function VeiculoCadastroDialog({ aberto, aoFechar, aoCadastrar })
   }
 
   function solicitarFechamento() {
-    if (!enviando) aoFechar()
+    if (!enviandoRef.current) aoFechar()
   }
 
   async function enviarFormulario(evento) {
     evento.preventDefault()
+    if (enviandoRef.current) return
+
+    if (veiculoCadastrado) {
+      if (!arquivoFoto) {
+        aoCadastrar(veiculoCadastrado, {
+          mensagem: 'Veículo cadastrado sem foto.',
+        })
+        return
+      }
+
+      const erroArquivo = validarArquivoFotoVeiculo(arquivoFoto)
+      if (erroArquivo) {
+        setErroFoto(erroArquivo)
+        return
+      }
+
+      enviandoRef.current = true
+      setEnviando(true)
+      setErroFoto('')
+      try {
+        await enviarFotoVeiculo(veiculoCadastrado.id, arquivoFoto)
+        aoCadastrar({ ...veiculoCadastrado, possuiFoto: true }, {
+          mensagem: 'Veículo cadastrado e foto enviada com sucesso.',
+        })
+      } catch (falha) {
+        setErroFoto(obterMensagemErroFoto(falha))
+      } finally {
+        enviandoRef.current = false
+        setEnviando(false)
+      }
+      return
+    }
+
     const errosValidacao = validar(dados)
 
     if (Object.keys(errosValidacao).length > 0) {
@@ -86,8 +130,10 @@ export default function VeiculoCadastroDialog({ aberto, aoFechar, aoCadastrar })
       return
     }
 
+    enviandoRef.current = true
     setEnviando(true)
     setErroGeral('')
+    setErroFoto('')
 
     const payload = {
       placa: dados.placa.trim(),
@@ -100,7 +146,26 @@ export default function VeiculoCadastroDialog({ aberto, aoFechar, aoCadastrar })
 
     try {
       const veiculo = await cadastrarVeiculo(payload)
-      aoCadastrar(veiculo)
+      if (!arquivoFoto) {
+        aoCadastrar(veiculo)
+        return
+      }
+
+      try {
+        await enviarFotoVeiculo(veiculo.id, arquivoFoto)
+        aoCadastrar({ ...veiculo, possuiFoto: true }, {
+          mensagem: 'Veículo cadastrado e foto enviada com sucesso.',
+        })
+      } catch (falhaFoto) {
+        setVeiculoCadastrado(veiculo)
+        setErroFoto(
+          `O veículo foi cadastrado, mas a foto não foi enviada. ${obterMensagemErroFoto(falhaFoto)}`,
+        )
+        aoCadastrar(veiculo, {
+          manterAberto: true,
+          mensagem: 'Veículo cadastrado, mas a foto não foi enviada.',
+        })
+      }
     } catch (erro) {
       const status = erro.response?.status
       const resposta = erro.response?.data
@@ -118,6 +183,7 @@ export default function VeiculoCadastroDialog({ aberto, aoFechar, aoCadastrar })
         setErroGeral('Não foi possível cadastrar o veículo. Tente novamente.')
       }
     } finally {
+      enviandoRef.current = false
       setEnviando(false)
     }
   }
@@ -131,10 +197,13 @@ export default function VeiculoCadastroDialog({ aberto, aoFechar, aoCadastrar })
       fullScreen={telaPequena}
       slotProps={{ paper: { component: 'form', onSubmit: enviarFormulario } }}
     >
-      <DialogTitle fontWeight={800}>Cadastrar novo veículo</DialogTitle>
+      <DialogTitle fontWeight={800}>
+        {veiculoCadastrado ? 'Veículo cadastrado — concluir foto' : 'Cadastrar novo veículo'}
+      </DialogTitle>
       <DialogContent dividers>
         <Stack spacing={2.5} sx={{ pt: 1 }}>
           {erroGeral && <Alert severity="error">{erroGeral}</Alert>}
+          {erroFoto && <Alert severity={veiculoCadastrado ? 'warning' : 'error'}>{erroFoto}</Alert>}
 
           <TextField
             label="Placa"
@@ -145,7 +214,7 @@ export default function VeiculoCadastroDialog({ aberto, aoFechar, aoCadastrar })
             autoComplete="off"
             required
             autoFocus
-            disabled={enviando}
+            disabled={enviando || Boolean(veiculoCadastrado)}
           />
           <TextField
             label="Marca"
@@ -156,7 +225,7 @@ export default function VeiculoCadastroDialog({ aberto, aoFechar, aoCadastrar })
             slotProps={{ htmlInput: { maxLength: TAMANHO_MAXIMO_TEXTO_VEICULO } }}
             autoComplete="off"
             required
-            disabled={enviando}
+            disabled={enviando || Boolean(veiculoCadastrado)}
           />
           <TextField
             label="Modelo"
@@ -167,7 +236,7 @@ export default function VeiculoCadastroDialog({ aberto, aoFechar, aoCadastrar })
             slotProps={{ htmlInput: { maxLength: TAMANHO_MAXIMO_TEXTO_VEICULO } }}
             autoComplete="off"
             required
-            disabled={enviando}
+            disabled={enviando || Boolean(veiculoCadastrado)}
           />
           <TextField
             label="Ano"
@@ -183,9 +252,13 @@ export default function VeiculoCadastroDialog({ aberto, aoFechar, aoCadastrar })
                 step: 1,
               },
             }}
-            disabled={enviando}
+            disabled={enviando || Boolean(veiculoCadastrado)}
           />
-          <FormControl required error={Boolean(erros.tipoCombustivel)} disabled={enviando}>
+          <FormControl
+            required
+            error={Boolean(erros.tipoCombustivel)}
+            disabled={enviando || Boolean(veiculoCadastrado)}
+          >
             <InputLabel id="cadastro-tipo-combustivel-label">Combustível</InputLabel>
             <Select
               labelId="cadastro-tipo-combustivel-label"
@@ -214,7 +287,16 @@ export default function VeiculoCadastroDialog({ aberto, aoFechar, aoCadastrar })
             helperText={erros.quilometragemAtual}
             slotProps={{ htmlInput: { min: 0, step: 1 } }}
             required
-            disabled={enviando}
+            disabled={enviando || Boolean(veiculoCadastrado)}
+          />
+
+          <SeletorFotoVeiculo
+            arquivo={arquivoFoto}
+            aoSelecionar={(arquivo) => {
+              setArquivoFoto(arquivo)
+              setErroFoto('')
+            }}
+            desabilitado={enviando}
           />
         </Stack>
       </DialogContent>
@@ -223,7 +305,11 @@ export default function VeiculoCadastroDialog({ aberto, aoFechar, aoCadastrar })
           Cancelar
         </Button>
         <Button type="submit" variant="contained" disabled={enviando}>
-          {enviando ? <CircularProgress size={22} color="inherit" aria-label="Cadastrando" /> : 'Cadastrar'}
+          {enviando ? (
+            <CircularProgress size={22} color="inherit" aria-label="Processando cadastro" />
+          ) : veiculoCadastrado ? (
+            arquivoFoto ? 'Tentar enviar foto novamente' : 'Concluir sem foto'
+          ) : 'Cadastrar'}
         </Button>
       </DialogActions>
     </Dialog>

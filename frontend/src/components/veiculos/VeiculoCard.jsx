@@ -1,10 +1,22 @@
 import { Box, Button, Card, CardActions, CardContent, Chip, Stack, Typography } from '@mui/material'
 import { Link } from 'react-router-dom'
 import { apresentarTipoCombustivel, formatarQuilometragem } from '../../utils/formatadores'
+import FotoVeiculo from './FotoVeiculo'
 
 export default function VeiculoCard({ veiculo }) {
   return (
-    <Card variant="outlined" sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+    <Card
+      variant="outlined"
+      sx={{ height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
+    >
+      <FotoVeiculo
+        veiculoId={veiculo.id}
+        possuiFoto={Boolean(veiculo.possuiFoto)}
+        chaveAtualizacao={veiculo.fotoVersao || 0}
+        alt={`Foto de ${veiculo.marca} ${veiculo.modelo}`}
+        altura={155}
+        sx={{ borderBottom: 1, borderColor: 'divider' }}
+      />
       <CardContent sx={{ flexGrow: 1, p: 3 }}>
         <Stack spacing={2}>
           <Box>

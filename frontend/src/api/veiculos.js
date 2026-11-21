@@ -20,6 +20,27 @@ export async function atualizarVeiculo(id, dados) {
   return resposta.data
 }
 
+export async function enviarFotoVeiculo(id, arquivo) {
+  const formulario = new FormData()
+  formulario.append('foto', arquivo)
+
+  await api.put(`/api/veiculos/${id}/foto`, formulario, {
+    headers: { 'Content-Type': undefined },
+  })
+}
+
+export async function obterFotoVeiculo(id, signal) {
+  const resposta = await api.get(`/api/veiculos/${id}/foto`, {
+    responseType: 'blob',
+    signal,
+  })
+  return resposta.data
+}
+
+export async function removerFotoVeiculo(id) {
+  await api.delete(`/api/veiculos/${id}/foto`)
+}
+
 export async function atualizarQuilometragem(id, quilometragem) {
   const resposta = await api.patch(`/api/veiculos/${id}/quilometragem`, { quilometragem })
   return resposta.data

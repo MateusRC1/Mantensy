@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Alert,
   Box,
   Button,
+  CircularProgress,
   Container,
   Divider,
   Grid,
@@ -16,7 +17,12 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { listarAlertasPorVeiculo } from '../api/alertas'
 import { listarRegistrosPorVeiculo } from '../api/registros'
 import { cancelarTransferencia, listarTransferenciasPendentesEnviadas } from '../api/transferencias'
-import { buscarVeiculoPorId, listarHistoricoQuilometragem } from '../api/veiculos'
+import {
+  buscarVeiculoPorId,
+  enviarFotoVeiculo,
+  listarHistoricoQuilometragem,
+  removerFotoVeiculo,
+} from '../api/veiculos'
 import AlertasVeiculo from '../components/alertas/AlertasVeiculo'
 import HistoricoManutencoes from '../components/registros/HistoricoManutencoes'
 import RegistroVeiculoCadastroDialog from '../components/registros/RegistroVeiculoCadastroDialog'
@@ -25,8 +31,12 @@ import TransferirVeiculoDialog from '../components/transferencias/TransferirVeic
 import AutorizacaoOficinaDialog from '../components/veiculos/AutorizacaoOficinaDialog'
 import AtualizarQuilometragemDialog from '../components/veiculos/AtualizarQuilometragemDialog'
 import EncerrarPropriedadeDialog from '../components/veiculos/EncerrarPropriedadeDialog'
+import ConfirmacaoRemocaoFotoDialog from '../components/veiculos/ConfirmacaoRemocaoFotoDialog'
+import FotoVeiculo from '../components/veiculos/FotoVeiculo'
+import FotoVeiculoAmpliadaDialog from '../components/veiculos/FotoVeiculoAmpliadaDialog'
 import HistoricoQuilometragem from '../components/veiculos/HistoricoQuilometragem'
 import VeiculoEdicaoDialog from '../components/veiculos/VeiculoEdicaoDialog'
+import { obterMensagemErroFoto, validarArquivoFotoVeiculo } from '../utils/fotoVeiculo'
 import { apresentarTipoCombustivel, formatarQuilometragem } from '../utils/formatadores'
 
 function DetalhesCarregando() {
@@ -127,6 +137,13 @@ export default function VeiculoDetalhesPage() {
   const [erroTransferencia, setErroTransferencia] = useState('')
   const [alertaInicialRegistro, setAlertaInicialRegistro] = useState(null)
   const [mensagemSucesso, setMensagemSucesso] = useState('')
+  const [chaveAtualizacaoFoto, setChaveAtualizacaoFoto] = useState(0)
+  const [urlFoto, setUrlFoto] = useState('')
+  const [erroOperacaoFoto, setErroOperacaoFoto] = useState('')
+  const [processandoFoto, setProcessandoFoto] = useState(false)
+  const [fotoAmpliadaAberta, setFotoAmpliadaAberta] = useState(false)
+  const [confirmacaoRemocaoFotoAberta, setConfirmacaoRemocaoFotoAberta] = useState(false)
+  const processandoFotoRef = useRef(false)
 
   const carregarHistorico = useCallback(async () => {
     setCarregandoHistorico(true)
@@ -206,6 +223,9 @@ export default function VeiculoDetalhesPage() {
       setErroAlertas('')
       setTransferenciaPendente(null)
       setErroTransferencia('')
+      setErroOperacaoFoto('')
+      setUrlFoto('')
+      setFotoAmpliadaAberta(false)
 
       try {
         const resposta = await buscarVeiculoPorId(id)
@@ -250,10 +270,63 @@ export default function VeiculoDetalhesPage() {
     carregarAlertas()
   }
 
-  function concluirEdicao(veiculoAtualizado) {
+  function concluirEdicao(veiculoAtualizado, opcoes = {}) {
     setVeiculo(veiculoAtualizado)
-    setDialogEdicaoAberto(false)
-    setMensagemSucesso('Veículo atualizado com sucesso.')
+    if (opcoes.fotoAtualizada) {
+      setChaveAtualizacaoFoto((atual) => atual + 1)
+    }
+    if (!opcoes.manterAberto) setDialogEdicaoAberto(false)
+    setMensagemSucesso(opcoes.mensagem || 'Veículo atualizado com sucesso.')
+  }
+
+  async function alterarFoto(evento) {
+    const arquivo = evento.target.files?.[0] || null
+    evento.target.value = ''
+    if (!arquivo || processandoFotoRef.current) return
+
+    const erroArquivo = validarArquivoFotoVeiculo(arquivo)
+    if (erroArquivo) {
+      setErroOperacaoFoto(erroArquivo)
+      return
+    }
+
+    processandoFotoRef.current = true
+    setProcessandoFoto(true)
+    setErroOperacaoFoto('')
+    try {
+      await enviarFotoVeiculo(veiculo.id, arquivo)
+      setVeiculo((atual) => ({ ...atual, possuiFoto: true }))
+      setChaveAtualizacaoFoto((atual) => atual + 1)
+      setMensagemSucesso(veiculo.possuiFoto
+        ? 'Foto substituída com sucesso.'
+        : 'Foto adicionada com sucesso.')
+    } catch (falha) {
+      setErroOperacaoFoto(obterMensagemErroFoto(falha))
+    } finally {
+      processandoFotoRef.current = false
+      setProcessandoFoto(false)
+    }
+  }
+
+  async function confirmarRemocaoFoto() {
+    if (processandoFotoRef.current) return
+
+    processandoFotoRef.current = true
+    setProcessandoFoto(true)
+    setErroOperacaoFoto('')
+    try {
+      await removerFotoVeiculo(veiculo.id)
+      setVeiculo((atual) => ({ ...atual, possuiFoto: false }))
+      setChaveAtualizacaoFoto((atual) => atual + 1)
+      setConfirmacaoRemocaoFotoAberta(false)
+      setFotoAmpliadaAberta(false)
+      setMensagemSucesso('Foto removida com sucesso.')
+    } catch (falha) {
+      setErroOperacaoFoto(obterMensagemErroFoto(falha, 'remover'))
+    } finally {
+      processandoFotoRef.current = false
+      setProcessandoFoto(false)
+    }
   }
 
   function abrirCadastroRegistro(alerta = null) {
@@ -327,22 +400,90 @@ export default function VeiculoDetalhesPage() {
               }}
             >
               <Stack spacing={3}>
-                <Box>
-                  <Typography component="h2" variant="h4" fontWeight={800}>
-                    {veiculo.marca} {veiculo.modelo}
-                  </Typography>
-                  <Typography color="primary.main" fontWeight={800} sx={{ mt: 0.5 }}>
-                    {veiculo.placa}
-                  </Typography>
-                  {veiculo.ano != null && (
-                    <Typography color="text.secondary" sx={{ mt: 1 }}>
-                      Ano {veiculo.ano}
+                <Stack
+                  direction={{ xs: 'column', md: 'row' }}
+                  alignItems={{ xs: 'stretch', md: 'flex-start' }}
+                  spacing={3}
+                >
+                  <Box sx={{ width: { xs: '100%', md: 330 }, flexShrink: 0 }}>
+                    <FotoVeiculo
+                      veiculoId={veiculo.id}
+                      possuiFoto={Boolean(veiculo.possuiFoto)}
+                      chaveAtualizacao={chaveAtualizacaoFoto}
+                      alt={`Foto de ${veiculo.marca} ${veiculo.modelo}`}
+                      altura={210}
+                      aoAmpliar={() => setFotoAmpliadaAberta(true)}
+                      aoUrlAlterada={setUrlFoto}
+                      sx={{ borderRadius: 2, border: 1, borderColor: 'divider' }}
+                    />
+
+                    <Stack direction={{ xs: 'column', sm: 'row', md: 'column', lg: 'row' }} spacing={1} sx={{ mt: 1.5 }}>
+                      <Button
+                        component="label"
+                        variant="outlined"
+                        size="small"
+                        disabled={processandoFoto}
+                        sx={{ flex: 1 }}
+                      >
+                        {processandoFoto ? (
+                          <CircularProgress size={18} color="inherit" aria-label="Enviando foto" />
+                        ) : veiculo.possuiFoto ? 'Alterar foto' : 'Adicionar foto'}
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png"
+                          hidden
+                          disabled={processandoFoto}
+                          onChange={alterarFoto}
+                        />
+                      </Button>
+                      {veiculo.possuiFoto && (
+                        <Button
+                          variant="text"
+                          size="small"
+                          disabled={!urlFoto || processandoFoto}
+                          onClick={() => setFotoAmpliadaAberta(true)}
+                        >
+                          Ampliar
+                        </Button>
+                      )}
+                      {veiculo.possuiFoto && (
+                        <Button
+                          color="error"
+                          size="small"
+                          disabled={processandoFoto}
+                          onClick={() => {
+                            setErroOperacaoFoto('')
+                            setConfirmacaoRemocaoFotoAberta(true)
+                          }}
+                        >
+                          Remover
+                        </Button>
+                      )}
+                    </Stack>
+                    {erroOperacaoFoto && (
+                      <Alert severity="error" sx={{ mt: 1.5 }}>
+                        {erroOperacaoFoto}
+                      </Alert>
+                    )}
+                  </Box>
+
+                  <Box sx={{ flexGrow: 1 }}>
+                    <Typography component="h2" variant="h4" fontWeight={800}>
+                      {veiculo.marca} {veiculo.modelo}
                     </Typography>
-                  )}
-                  <Typography color="text.secondary" sx={{ mt: veiculo.ano == null ? 1 : 0.5 }}>
-                    Combustível: {apresentarTipoCombustivel(veiculo.tipoCombustivel)}
-                  </Typography>
-                </Box>
+                    <Typography color="primary.main" fontWeight={800} sx={{ mt: 0.5 }}>
+                      {veiculo.placa}
+                    </Typography>
+                    {veiculo.ano != null && (
+                      <Typography color="text.secondary" sx={{ mt: 1 }}>
+                        Ano {veiculo.ano}
+                      </Typography>
+                    )}
+                    <Typography color="text.secondary" sx={{ mt: veiculo.ano == null ? 1 : 0.5 }}>
+                      Combustível: {apresentarTipoCombustivel(veiculo.tipoCombustivel)}
+                    </Typography>
+                  </Box>
+                </Stack>
 
                 <Divider />
 
@@ -522,6 +663,24 @@ export default function VeiculoDetalhesPage() {
               aoConfirmar={() => cancelarTransferencia(transferenciaPendente.id)}
               aoFechar={() => setConfirmacaoCancelamentoAberta(false)}
               aoConcluir={concluirCancelamentoTransferencia}
+            />
+
+            <FotoVeiculoAmpliadaDialog
+              aberto={fotoAmpliadaAberta}
+              url={urlFoto}
+              alt={`Foto ampliada de ${veiculo.marca} ${veiculo.modelo}`}
+              aoFechar={() => setFotoAmpliadaAberta(false)}
+            />
+
+            <ConfirmacaoRemocaoFotoDialog
+              aberto={confirmacaoRemocaoFotoAberta}
+              processando={processandoFoto}
+              erro={erroOperacaoFoto}
+              aoConfirmar={confirmarRemocaoFoto}
+              aoFechar={() => {
+                setConfirmacaoRemocaoFotoAberta(false)
+                setErroOperacaoFoto('')
+              }}
             />
           </>
         )}

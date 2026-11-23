@@ -97,11 +97,11 @@ export default function LoginPage() {
           <Stack spacing={3.5}>
             <Box
               sx={{
-                position: 'relative',
                 width: '100%',
-                maxWidth: 390,
                 height: { xs: 90, sm: 108 },
-                mx: 'auto',
+                display: 'flex',
+                justifyContent: 'center',
+                alignItems: 'center',
                 overflow: 'hidden',
               }}
             >
@@ -109,7 +109,7 @@ export default function LoginPage() {
                 component="img"
                 src={logoMantensy}
                 alt="Mantensy — Gestão de Manutenção Veicular"
-                sx={{ position: 'absolute', top: '50%', width: '100%', transform: 'translateY(-50%)' }}
+                sx={{ width: '100%', maxWidth: 390, height: 'auto', display: 'block', flexShrink: 0 }}
               />
             </Box>
 
